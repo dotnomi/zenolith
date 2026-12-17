@@ -2,10 +2,17 @@
 // Tests for the image core: tiles, history, compositor, layer stack.
 #include <zen/core/Compositor.h>
 #include <zen/core/Document.h>
+#include <zen/core/Clipboard.h>
+#include <zen/core/ImageOperations.h>
 #include <zen/core/LayerOperations.h>
+#include <zen/core/Raster.h>
+#include <zen/core/SelectionOperations.h>
 #include <zen/core/TileDiffHistoryItem.h>
+#include <zen/core/Transform.h>
 
 #include <QTest>
+
+#include <numbers>
 
 using namespace zen::core;
 
@@ -22,6 +29,15 @@ char* toString(const ColorBgra& c) {
     return qstrdup(QByteArray("BGRA(") + QByteArray::number(c.b) + ',' + QByteArray::number(c.g) + ',' +
                    QByteArray::number(c.r) + ',' + QByteArray::number(c.a) + ')');
 }
+char* toString(const Size& s) {
+    return qstrdup(QByteArray::number(s.width) + 'x' + QByteArray::number(s.height));
+}
+char* toString(const Selection& s) {
+    const Rect r = s.bounds();
+    return qstrdup(QByteArray("Selection(") + QByteArray::number(r.x) + ',' + QByteArray::number(r.y) + ' ' +
+                   QByteArray::number(r.width) + 'x' + QByteArray::number(r.height) + (s.isRectangle() ? " rect)" : ")"));
+}
+char* toString(const Point& p) { return qstrdup(QByteArray::number(p.x) + ',' + QByteArray::number(p.y)); }
 char* toString(const Rect& r) {
     return qstrdup(QByteArray("Rect(") + QByteArray::number(r.x) + ',' + QByteArray::number(r.y) + ' ' +
                    QByteArray::number(r.width) + 'x' + QByteArray::number(r.height) + ')');
@@ -195,6 +211,387 @@ private slots:
         doc->removeListener(id);
         doc->notifyPixelsChanged(0, {0, 0, 1, 1});
         QCOMPARE(pixels, 1);
+    }
+
+    // --- Selection ------------------------------------------------------------------------------
+
+    void selectionShapes() {
+        const Selection rect = Selection::fromRect({2, 3, 4, 5});
+        QCOMPARE(rect.bounds(), (Rect{2, 3, 4, 5}));
+        QVERIFY(rect.contains(2, 3) && rect.contains(5, 7) && !rect.contains(6, 7) && !rect.contains(2, 8));
+        QVERIFY(rect.isRectangle());
+
+        const Selection ellipse = Selection::fromEllipse(0, 0, 10, 10);
+        QCOMPARE(ellipse.bounds(), (Rect{0, 0, 10, 10}));
+        QVERIFY(ellipse.contains(5, 5) && !ellipse.contains(0, 0) && !ellipse.contains(9, 9));
+        QVERIFY(!ellipse.isRectangle());
+
+        // Triangle: pixel centers inside
+        const Selection tri = Selection::fromPolygon({{0, 0}, {10, 0}, {0, 10}});
+        QVERIFY(tri.contains(0, 0) && tri.contains(8, 0) && !tri.contains(9, 9) && !tri.contains(5, 5));
+
+        std::vector<std::uint8_t> mask(16, 0);
+        mask[5] = mask[6] = mask[10] = 1;
+        const Selection fromMask = Selection::fromMask(mask, {4, 4});
+        QCOMPARE(fromMask.bounds(), (Rect{1, 1, 2, 2}));
+        QVERIFY(fromMask.contains(2, 2) && !fromMask.contains(1, 2));
+        QVERIFY(Selection::fromRect({0, 0, 0, 5}).isEmpty());
+    }
+
+    void selectionCombine() {
+        const Selection a = Selection::fromRect({0, 0, 4, 4});
+        const Selection b = Selection::fromRect({2, 2, 4, 4});
+        QCOMPARE(a.combined(b, SelectionMode::Replace), b);
+        QCOMPARE(a.combined(b, SelectionMode::Union).bounds(), (Rect{0, 0, 6, 6}));
+        QVERIFY(!a.combined(b, SelectionMode::Union).contains(5, 0));
+        QCOMPARE(a.combined(b, SelectionMode::Intersect), Selection::fromRect({2, 2, 2, 2}));
+        const Selection excl = a.combined(b, SelectionMode::Exclude);
+        QVERIFY(excl.contains(1, 1) && !excl.contains(3, 3) && excl.contains(3, 1));
+        const Selection x = a.combined(b, SelectionMode::Xor);
+        QVERIFY(x.contains(0, 0) && !x.contains(2, 2) && x.contains(5, 5));
+        QVERIFY(Selection{}.combined(a, SelectionMode::Intersect).isEmpty());
+        QCOMPARE(Selection{}.combined(a, SelectionMode::Union), a);
+
+        const Selection inv = a.inverted({8, 8});
+        QVERIFY(!inv.contains(0, 0) && inv.contains(4, 0) && inv.contains(7, 7));
+        QCOMPARE(inv.inverted({8, 8}), a);
+        QCOMPARE(a.translated(3, -1).bounds(), (Rect{3, -1, 4, 4}));
+        QCOMPARE(a.translated(3, -1).clipped({0, 0, 5, 5}).bounds(), (Rect{3, 0, 2, 3}));
+    }
+
+    void selectionOutline() {
+        const auto rect = Selection::fromRect({1, 1, 3, 2}).outline();
+        QCOMPARE(int(rect.size()), 1);
+        QCOMPARE(int(rect[0].size()), 4);
+        // Ring: outer and inner outline
+        const Selection ring = Selection::fromRect({0, 0, 5, 5}).combined(Selection::fromRect({1, 1, 3, 3}),
+                                                                          SelectionMode::Exclude);
+        QCOMPARE(int(ring.outline().size()), 2);
+        // Two pixels touching only at a corner: two separate outlines
+        std::vector<std::uint8_t> mask = {1, 0, 0, 1};
+        const auto diagonal = Selection::fromMask(mask, {2, 2}).outline();
+        QCOMPARE(int(diagonal.size()), 2);
+        QCOMPARE(int(diagonal[0].size()), 4);
+        QVERIFY(Selection{}.outline().empty());
+    }
+
+    void selectionCommands() {
+        auto doc = Document::createBlank({20, 10});
+        QVERIFY(!deselect(*doc));
+        QVERIFY(!eraseSelection(*doc)); // nothing selected
+        QVERIFY(selectAll(*doc));
+        QCOMPARE(doc->selection().bounds(), doc->bounds());
+        QVERIFY(changeSelection(*doc, Selection::fromRect({2, 2, 5, 5}), "Rectangle Select", "rectSelect"));
+        QVERIFY(fillSelection(*doc, kRed));
+        QCOMPARE(doc->layer(0).surface.pixel(2, 2), kRed);
+        QCOMPARE(doc->layer(0).surface.pixel(7, 2), ColorBgra::white());
+        QVERIFY(invertSelection(*doc));
+        QVERIFY(eraseSelection(*doc));
+        QCOMPARE(int(doc->layer(0).surface.pixel(0, 0).a), 0);
+        QCOMPARE(doc->layer(0).surface.pixel(3, 3), kRed);
+        QCOMPARE(doc->history().count(), 5);
+        doc->undo(); // erase
+        doc->undo(); // invert
+        QCOMPARE(doc->selection(), Selection::fromRect({2, 2, 5, 5}));
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), ColorBgra::white());
+        doc->undo(); // fill
+        QCOMPARE(doc->layer(0).surface.pixel(2, 2), ColorBgra::white());
+    }
+
+    void cropToSelectionAndUndo() {
+        auto doc = Document::createBlank({40, 30});
+        doc->layer(0).surface.setPixel(12, 11, kBlue);
+        int sizeChanges = 0;
+        doc->addListener([&](const DocumentChange& c) { sizeChanges += c.kind == DocumentChange::Kind::Size; });
+        QVERIFY(changeSelection(*doc, Selection::fromEllipse(10, 10, 20, 16), "Ellipse Select", "ellipseSelect"));
+        QVERIFY(cropToSelection(*doc));
+        QCOMPARE(doc->size(), (Size{10, 6}));
+        QCOMPARE(sizeChanges, 1);
+        QCOMPARE(doc->layer(0).surface.pixel(2, 1), kBlue);
+        QCOMPARE(int(doc->layer(0).surface.pixel(0, 0).a), 0); // outside the ellipse
+        QCOMPARE(doc->layer(0).surface.pixel(5, 3), ColorBgra::white());
+        QCOMPARE(doc->selection().bounds(), (Rect{0, 0, 10, 6}));
+        doc->undo();
+        QCOMPARE(doc->size(), (Size{40, 30}));
+        QCOMPARE(doc->layer(0).surface.pixel(12, 11), kBlue);
+        QCOMPARE(doc->selection().bounds(), (Rect{10, 10, 10, 6}));
+        doc->redo();
+        QCOMPARE(doc->size(), (Size{10, 6}));
+    }
+
+    void strokeRespectsSelection() {
+        auto doc = Document::createBlank({20, 20});
+        doc->setSelection(Selection::fromRect({0, 0, 10, 20}));
+        StrokeRasterizer stroke(*doc, 0, kRed, PaintBlend::Normal);
+        stroke.addPixelLine(0, 5, 19, 5);
+        QCOMPARE(doc->layer(0).surface.pixel(9, 5), kRed);
+        QCOMPARE(doc->layer(0).surface.pixel(10, 5), ColorBgra::white());
+    }
+
+    // --- Phase 3: blend modes, resampling, image and layers -------------------------------------
+
+    void blendModeChannels() {
+        // Known values of the standard formulas (b = bottom, s = top)
+        QCOMPARE(blendChannel(BlendMode::Multiply, 255, 128), 128);
+        QCOMPARE(blendChannel(BlendMode::Multiply, 128, 128), 64);
+        QCOMPARE(blendChannel(BlendMode::Additive, 200, 100), 255);
+        QCOMPARE(blendChannel(BlendMode::Screen, 0, 128), 128);
+        QCOMPARE(blendChannel(BlendMode::Screen, 128, 128), 192);
+        QCOMPARE(blendChannel(BlendMode::Difference, 30, 200), 170);
+        QCOMPARE(blendChannel(BlendMode::Negation, 200, 200), 110); // 255 − |255 − 400|
+        QCOMPARE(blendChannel(BlendMode::Lighten, 30, 200), 200);
+        QCOMPARE(blendChannel(BlendMode::Darken, 30, 200), 30);
+        QCOMPARE(blendChannel(BlendMode::Xor, 0b1100, 0b1010), 0b0110);
+        QCOMPARE(blendChannel(BlendMode::Overlay, 64, 128), 64);
+        QCOMPARE(blendChannel(BlendMode::Overlay, 255, 0), 255);
+        QCOMPARE(blendChannel(BlendMode::ColorDodge, 128, 255), 255);
+        QCOMPARE(blendChannel(BlendMode::ColorBurn, 128, 0), 0);
+        QCOMPARE(blendChannel(BlendMode::Reflect, 128, 128), 129); // 128² / 127
+        QCOMPARE(blendChannel(BlendMode::Glow, 128, 128), 129);
+        for (int m = 0; m < kBlendModeCount; ++m) {
+            QVERIFY(QByteArray(blendModeName(BlendMode(m))).size() > 0);
+        }
+    }
+
+    void blendLayerAlpha() {
+        // Opaque over opaque: pure blend function
+        ColorBgra d = ColorBgra::fromRgba(200, 100, 50);
+        const ColorBgra s = ColorBgra::fromRgba(100, 100, 100);
+        blendLayer(BlendMode::Multiply, &d, &s, 1, 255);
+        QCOMPARE(d, ColorBgra::fromRgba(78, 39, 20));
+        // Over transparent: the top color unchanged
+        ColorBgra t = ColorBgra::transparent();
+        blendLayer(BlendMode::Difference, &t, &s, 1, 255);
+        QCOMPARE(t, s);
+        // Half opacity: between bottom and blend result
+        ColorBgra h = ColorBgra::fromRgba(200, 200, 200);
+        const ColorBgra k = ColorBgra::black();
+        blendLayer(BlendMode::Screen, &h, &k, 1, 128); // Screen with black changes nothing
+        QCOMPARE(h, ColorBgra::fromRgba(200, 200, 200));
+        // In the document the top layer's mode applies
+        auto doc = Document::createBlank({4, 4}, ColorBgra::fromRgba(200, 100, 50));
+        Layer top;
+        top.name = "top";
+        top.blendMode = BlendMode::Multiply;
+        top.surface = TiledSurface({4, 4});
+        top.surface.fill(ColorBgra::fromRgba(100, 100, 100));
+        doc->addLayer(std::move(top));
+        QCOMPARE(flatten(*doc)[0], ColorBgra::fromRgba(78, 39, 20));
+    }
+
+    void resampleModes() {
+        ImageBuffer src({4, 4}, ColorBgra::white());
+        src.at(0, 0) = ColorBgra::black();
+        for (int m = 0; m < kResamplingModeCount; ++m) {
+            const auto mode = ResamplingMode(m);
+            const ImageBuffer up = resample(src, {8, 8}, mode, true);
+            QCOMPARE(up.size, (Size{8, 8}));
+            const ImageBuffer down = resample(src, {2, 2}, mode, false);
+            QCOMPARE(down.size, (Size{2, 2}));
+            QVERIFY2(QByteArray(resamplingModeName(mode)).size() > 0, resamplingModeName(mode));
+        }
+        // Nearest neighbor doubles exactly
+        const ImageBuffer nn = resample(src, {8, 8}, ResamplingMode::NearestNeighbor, false);
+        QCOMPARE(nn.at(1, 1), ColorBgra::black());
+        QCOMPARE(nn.at(2, 1), ColorBgra::white());
+        // Fant when halving = mean of a 2×2 block (without gamma correction)
+        const ImageBuffer fant = resample(src, {2, 2}, ResamplingMode::Fant, false);
+        QCOMPARE(fant.at(0, 0), ColorBgra::fromRgba(191, 191, 191));
+        QCOMPARE(fant.at(1, 1), ColorBgra::white());
+        // With gamma correction the mean gets brighter (averaged linearly)
+        const ImageBuffer gamma = resample(src, {2, 2}, ResamplingMode::Fant, true);
+        QVERIFY(gamma.at(0, 0).r > 191);
+        // A uniform area stays the same (also at the edges)
+        const ImageBuffer flat({5, 3}, ColorBgra::fromRgba(10, 20, 30, 200));
+        for (int m = 0; m < kResamplingModeCount; ++m) {
+            const ImageBuffer r = resample(flat, {13, 7}, ResamplingMode(m), true);
+            QCOMPARE(r.at(0, 0), ColorBgra::fromRgba(10, 20, 30, 200));
+            QCOMPARE(r.at(12, 6), ColorBgra::fromRgba(10, 20, 30, 200));
+        }
+    }
+
+    void flipAndRotateImage() {
+        auto doc = Document::createBlank({3, 2});
+        doc->layer(0).surface.setPixel(0, 0, kRed);
+        doc->setSelection(Selection::fromRect({0, 0, 1, 1}));
+        QVERIFY(flipImage(*doc, FlipDirection::Horizontal));
+        QCOMPARE(doc->layer(0).surface.pixel(2, 0), kRed);
+        QCOMPARE(doc->selection().bounds(), (Rect{2, 0, 1, 1}));
+        doc->undo();
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), kRed);
+
+        QVERIFY(rotateImage(*doc, 1)); // clockwise: top left → top right
+        QCOMPARE(doc->size(), (Size{2, 3}));
+        QCOMPARE(doc->layer(0).surface.pixel(1, 0), kRed);
+        QCOMPARE(doc->selection().bounds(), (Rect{1, 0, 1, 1}));
+        QCOMPARE(QString::fromStdString(doc->history().item(doc->history().position() - 1).name()),
+                 QStringLiteral("Rotate 90° Clockwise"));
+        doc->undo();
+        QVERIFY(rotateImage(*doc, 3)); // counterclockwise: top left → bottom left
+        QCOMPARE(doc->layer(0).surface.pixel(0, 2), kRed);
+        doc->undo();
+        QVERIFY(rotateImage(*doc, 2));
+        QCOMPARE(doc->size(), (Size{3, 2}));
+        QCOMPARE(doc->layer(0).surface.pixel(2, 1), kRed);
+        doc->undo();
+        QCOMPARE(doc->size(), (Size{3, 2}));
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), kRed);
+    }
+
+    void resizeAndCanvas() {
+        auto doc = Document::createBlank({10, 10});
+        doc->setSelection(Selection::fromRect({0, 0, 5, 5}));
+        QVERIFY(resizeImage(*doc, {20, 30}, ResamplingMode::Bicubic, true, 96, 96));
+        QCOMPARE(doc->size(), (Size{20, 30}));
+        QCOMPARE(doc->selection().bounds(), (Rect{0, 0, 10, 15}));
+        QCOMPARE(doc->layer(0).surface.pixel(19, 29), ColorBgra::white());
+        QVERIFY(!resizeImage(*doc, {20, 30}, ResamplingMode::Bicubic, true, 96, 96)); // no change
+        doc->undo();
+        QCOMPARE(doc->size(), (Size{10, 10}));
+
+        // Canvas, center anchor, new area in the base color
+        QCOMPARE(anchorOffset({10, 10}, {14, 13}, Anchor::Center), (Point{2, 1}));
+        QCOMPARE(anchorOffset({10, 10}, {14, 13}, Anchor::BottomRight), (Point{4, 3}));
+        Layer top;
+        top.name = "top";
+        top.surface = TiledSurface({10, 10});
+        doc->addLayer(std::move(top));
+        QVERIFY(resizeCanvas(*doc, {14, 14}, Anchor::Center, kBlue));
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), kBlue);
+        QCOMPARE(doc->layer(0).surface.pixel(2, 2), ColorBgra::white());
+        QCOMPARE(doc->layer(1).surface.pixel(0, 0), ColorBgra::transparent());
+        QCOMPARE(doc->selection().bounds(), (Rect{2, 2, 5, 5}));
+        // Shrinking crops
+        QVERIFY(resizeCanvas(*doc, {4, 4}, Anchor::TopLeft, std::nullopt));
+        QCOMPARE(doc->size(), (Size{4, 4}));
+        QCOMPARE(doc->layer(0).surface.pixel(3, 3), ColorBgra::white());
+        doc->undo();
+        doc->undo();
+        QCOMPARE(doc->size(), (Size{10, 10}));
+    }
+
+    void autoCropRemovesBorder() {
+        auto doc = Document::createBlank({20, 20});
+        for (int y = 5; y < 8; ++y) {
+            for (int x = 4; x < 10; ++x) {
+                doc->layer(0).surface.setPixel(x, y, kRed);
+            }
+        }
+        QVERIFY(autoCrop(*doc));
+        QCOMPARE(doc->size(), (Size{6, 3}));
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), kRed);
+        QVERIFY(!autoCrop(*doc)); // nothing left to remove
+        auto plain = Document::createBlank({5, 5});
+        QVERIFY(!autoCrop(*plain)); // solid color: nothing to do
+    }
+
+    void layerOperations() {
+        auto doc = Document::createBlank({8, 8});
+        QVERIFY(!deleteLayer(*doc)); // the last layer stays
+        QVERIFY(!mergeLayerDown(*doc));
+        QVERIFY(addNewLayer(*doc));
+        QCOMPARE(doc->layerCount(), 2);
+        QCOMPARE(doc->activeLayerIndex(), 1);
+        QCOMPARE(doc->layer(1).name, std::string("Layer 2"));
+        QVERIFY(addNewLayer(*doc));
+        QCOMPARE(doc->layer(2).name, std::string("Layer 3"));
+        doc->layer(2).surface.fill(kRed);
+        QVERIFY(duplicateLayer(*doc));
+        QCOMPARE(doc->layerCount(), 4);
+        QCOMPARE(doc->layer(3).name, std::string("Layer 3 copy"));
+        QCOMPARE(doc->layer(3).surface.pixel(0, 0), kRed);
+
+        // Moving
+        QVERIFY(!moveLayer(*doc, 1)); // already at the top
+        QVERIFY(moveLayer(*doc, -1));
+        QCOMPARE(doc->activeLayerIndex(), 2);
+        QCOMPARE(doc->layer(3).name, std::string("Layer 3"));
+
+        // Properties with history
+        LayerProperties p = layerProperties(doc->layer(2));
+        p.opacity = 128;
+        p.blendMode = BlendMode::Screen;
+        p.name = "Glow";
+        QVERIFY(setLayerProperties(*doc, 2, p));
+        QVERIFY(!setLayerProperties(*doc, 2, p)); // unchanged
+        QCOMPARE(doc->layer(2).name, std::string("Glow"));
+        doc->undo();
+        QCOMPARE(doc->layer(2).opacity, std::uint8_t(255));
+        doc->redo();
+
+        // Merging takes mode and opacity into account
+        doc->setActiveLayerIndex(1);
+        QVERIFY(deleteLayer(*doc)); // "Layer 2" gone
+        QCOMPARE(doc->activeLayerIndex(), 0);
+        doc->setActiveLayerIndex(1);
+        QVERIFY(mergeLayerDown(*doc)); // "Glow" (red, Screen, 50 %) into the white background
+        QCOMPARE(doc->layerCount(), 2);
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), ColorBgra::white()); // Screen over white stays white
+
+        // Flipping the active layer
+        doc->layer(0).surface.setPixel(0, 0, kBlue);
+        doc->setActiveLayerIndex(0);
+        QVERIFY(flipLayer(*doc, FlipDirection::Vertical));
+        QCOMPARE(doc->layer(0).surface.pixel(0, 7), kBlue);
+        QCOMPARE(doc->layer(1).surface.pixel(0, 0), kRed); // other layers untouched
+
+        // Image as new layer, canvas grows if needed
+        ImageBuffer img({12, 4}, kRed);
+        QVERIFY(addImageAsLayer(*doc, img, "Import", {0, 0}, true, "Import from File", "import"));
+        QCOMPARE(doc->size(), (Size{12, 8}));
+        QCOMPARE(doc->layerCount(), 3);
+        QCOMPARE(doc->layer(1).name, std::string("Import"));
+        doc->undo();
+        QCOMPARE(doc->size(), (Size{8, 8}));
+        QCOMPARE(doc->layerCount(), 2);
+    }
+
+    void clipboardHelpers() {
+        auto doc = zen::core::Document::createBlank({40, 30}, ColorBgra::fromRgba(0, 0, 255));
+        doc->setSelection(Selection::fromEllipse(10, 5, 30, 25));
+        const auto copied = zen::core::copyPixels(*doc, false);
+        QVERIFY(copied);
+        QCOMPARE(copied->image.size, (zen::core::Size{20, 20}));
+        QCOMPARE(copied->origin, (zen::core::Point{10, 5}));
+        QCOMPARE(int(copied->image.at(0, 0).a), 0);    // corner outside the ellipse
+        QCOMPARE(copied->image.at(10, 10), ColorBgra::fromRgba(0, 0, 255));
+
+        const auto bytes = zen::core::serializeSelection(doc->selection());
+        const auto back = zen::core::deserializeSelection(bytes);
+        QVERIFY(back);
+        QCOMPARE(*back, doc->selection());
+        auto broken = bytes;
+        broken.resize(broken.size() - 3);
+        QVERIFY(!zen::core::deserializeSelection(broken));
+        QVERIFY(!zen::core::deserializeSelection({1, 2, 3}));
+        QVERIFY(zen::core::deserializeSelection(zen::core::serializeSelection(Selection{}))->isEmpty());
+
+        QVERIFY(zen::core::cutPixels(*doc));
+        QCOMPARE(int(doc->layer(0).surface.pixel(20, 15).a), 0);
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Cut"));
+
+        QCOMPARE(zen::core::pastePosition({100, 100}, {30, 30}, {90, 10}), (zen::core::Point{70, 10}));
+        QCOMPARE(zen::core::pastePosition({100, 100}, {300, 30}, {50, 50}), (zen::core::Point{0, 50}));
+        const auto fresh = zen::core::documentFromImage(copied->image);
+        QCOMPARE(fresh->size(), (zen::core::Size{20, 20}));
+        QCOMPARE(fresh->layer(0).surface.pixel(10, 10), ColorBgra::fromRgba(0, 0, 255));
+    }
+
+    void transformSampling() {
+        ImageBuffer src({2, 1});
+        src.at(0, 0) = kRed;
+        src.at(1, 0) = kBlue;
+        QCOMPARE(sample(src, 0.5, 0.5, Interpolation::Bilinear), kRed);
+        QCOMPARE(sample(src, 1.0, 0.5, Interpolation::Bilinear), ColorBgra::fromRgba(128, 0, 128));
+        QCOMPARE(sample(src, 1.5, 0.5, Interpolation::Bicubic), kBlue);
+        QCOMPARE(sample(src, -3, 0.5, Interpolation::Bicubic), ColorBgra::transparent());
+        const Affine r = Affine::around({5, 5}, Affine::rotation(std::numbers::pi / 2));
+        const PointF p = r.map({6, 5});
+        QVERIFY(std::abs(p.x - 5) < 1e-9 && std::abs(p.y - 6) < 1e-9);
+        const Affine inv = r.inverted();
+        const PointF q = inv.map(p);
+        QVERIFY(std::abs(q.x - 6) < 1e-9 && std::abs(q.y - 5) < 1e-9);
+        QCOMPARE(mappedBounds({0, 0, 10, 4}, Affine::rotation(std::numbers::pi / 2)), (Rect{-4, 0, 4, 10}));
     }
 };
 

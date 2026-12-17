@@ -7,11 +7,15 @@ set(ZEN_PROJECT_NAME "Zenolith")
 set(ZEN_APP_ID "io.github.dotnomi.zenolith")
 
 project(Zenolith
-    VERSION 0.0.1
+    VERSION 0.2.0
     DESCRIPTION "Native, open-source image editor for Linux"
     LANGUAGES C CXX)
 
 string(TOLOWER "${ZEN_PROJECT_NAME}" ZEN_EXECUTABLE_NAME)
+
+# Pre-release until the phase is complete: 0.2.0-dev = on the way to 0.2.
+set(ZEN_VERSION_SUFFIX "-dev" CACHE STRING "Suffix appended to the version number, e.g. -dev, or empty for releases")
+set(ZEN_VERSION "${PROJECT_VERSION}${ZEN_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

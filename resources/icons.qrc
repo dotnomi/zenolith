@@ -8,9 +8,14 @@
     <file alias="antialias.svg">icons/antialias.svg</file>
     <file alias="arrowDown.svg">icons/arrowDown.svg</file>
     <file alias="arrowUp.svg">icons/arrowUp.svg</file>
+    <file alias="autoCrop.svg">icons/autoCrop.svg</file>
     <file alias="blend.svg">icons/blend.svg</file>
     <file alias="bucket.svg">icons/bucket.svg</file>
+    <file alias="canvasSize.svg">icons/canvasSize.svg</file>
+    <file alias="check.svg">icons/check.svg</file>
     <file alias="chevronDown.svg">icons/chevronDown.svg</file>
+    <file alias="chevronLeft.svg">icons/chevronLeft.svg</file>
+    <file alias="chevronRight.svg">icons/chevronRight.svg</file>
     <file alias="chevronUp.svg">icons/chevronUp.svg</file>
     <file alias="cloneStamp.svg">icons/cloneStamp.svg</file>
     <file alias="close.svg">icons/close.svg</file>
@@ -27,6 +32,8 @@
     <file alias="eye.svg">icons/eye.svg</file>
     <file alias="fillSolid.svg">icons/fillSolid.svg</file>
     <file alias="first.svg">icons/first.svg</file>
+    <file alias="flipH.svg">icons/flipH.svg</file>
+    <file alias="flipV.svg">icons/flipV.svg</file>
     <file alias="gradConical.svg">icons/gradConical.svg</file>
     <file alias="gradDiamond.svg">icons/gradDiamond.svg</file>
     <file alias="gradLinear.svg">icons/gradLinear.svg</file>
@@ -37,8 +44,10 @@
     <file alias="grid.svg">icons/grid.svg</file>
     <file alias="help.svg">icons/help.svg</file>
     <file alias="image.svg">icons/image.svg</file>
+    <file alias="import.svg">icons/import.svg</file>
     <file alias="lasso.svg">icons/lasso.svg</file>
     <file alias="last.svg">icons/last.svg</file>
+    <file alias="layerAdd.svg">icons/layerAdd.svg</file>
     <file alias="lineCurve.svg">icons/lineCurve.svg</file>
     <file alias="link.svg">icons/link.svg</file>
     <file alias="magicWand.svg">icons/magicWand.svg</file>
@@ -65,6 +74,10 @@
     <file alias="rectSelect.svg">icons/rectSelect.svg</file>
     <file alias="redo.svg">icons/redo.svg</file>
     <file alias="reset.svg">icons/reset.svg</file>
+    <file alias="resize.svg">icons/resize.svg</file>
+    <file alias="rotate180.svg">icons/rotate180.svg</file>
+    <file alias="rotateCCW.svg">icons/rotateCCW.svg</file>
+    <file alias="rotateCW.svg">icons/rotateCW.svg</file>
     <file alias="rulers.svg">icons/rulers.svg</file>
     <file alias="save.svg">icons/save.svg</file>
     <file alias="settings.svg">icons/settings.svg</file>

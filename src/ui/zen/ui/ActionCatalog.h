@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 #include <vector>
@@ -57,6 +58,11 @@ public:
     void setAvailable(const QString& id, bool available);
 
     void populateMenuBar(QMenuBar* bar) const;
+
+    /// "File ▸ Open Recent" (FILE-03): list and open function; the menu is refilled each
+    /// time it is opened.
+
+    void setRecentFiles(std::function<QStringList()> list, std::function<void(const QString&)> open);
     [[nodiscard]] QMenu* createHelpMenu(QWidget* parent) const;
 
     [[nodiscard]] static const std::vector<ActionSpec>& actionSpecs();
@@ -65,6 +71,8 @@ public:
 private:
     void addItems(QMenu* menu, const std::vector<MenuItemSpec>& items) const;
 
+    std::function<QStringList()> m_recentList;
+    std::function<void(const QString&)> m_recentOpen;
     QHash<QString, QAction*> m_actions;
     QHash<QString, bool> m_bound;
     QWidget* m_window;

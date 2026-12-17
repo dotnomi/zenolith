@@ -1,28 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/Dialogs.h>
 
+#include <zen/ui/ColorEditor.h>
+
 #include <zen/core/TiledSurface.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 
+#include <QButtonGroup>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSlider>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWindow>
 
 #include <cmath>
+#include <functional>
 
 namespace zen::ui {
 
@@ -272,7 +279,10 @@ void showError(QWidget* parent, const QString& title, const QString& text) {
 // --- NewImageDialog ---------------------------------------------------------------------------
 
 NewImageDialog::NewImageDialog(core::Size initial, double dpi, QWidget* parent)
-    : ModernDialog(QStringLiteral("New Image"), parent), m_width(pixelField(this)), m_height(pixelField(this)),
+    : NewImageDialog(QStringLiteral("New"), initial, dpi, false, parent) {} // as in the original: not linked
+
+NewImageDialog::NewImageDialog(const QString& title, core::Size initial, double dpi, bool linked, QWidget* parent)
+    : ModernDialog(title, parent), m_width(pixelField(this)), m_height(pixelField(this)),
       m_resolution(decimalField(this, 1, 99999)), m_resolutionUnit(new QComboBox(this)),
       m_printUnit(new QComboBox(this)), m_printWidth(decimalField(this, 0.01, 999999)),
       m_printHeight(decimalField(this, 0.01, 999999)),
@@ -280,6 +290,7 @@ NewImageDialog::NewImageDialog(core::Size initial, double dpi, QWidget* parent)
       m_linkPrint(new IconButton(QStringLiteral("link"), IconButton::Variant::Ghost)) {
     setMinimumWidth(440);
     m_width->setObjectName(QStringLiteral("width"));
+    m_linkPixels->setObjectName(QStringLiteral("linkPixels"));
     m_height->setObjectName(QStringLiteral("height"));
     m_width->setAccessibleName(QStringLiteral("Width in pixels"));
     m_height->setAccessibleName(QStringLiteral("Height in pixels"));
@@ -342,6 +353,8 @@ NewImageDialog::NewImageDialog(core::Size initial, double dpi, QWidget* parent)
     m_updating = false;
     syncPrintFromPixels();
     updateSubtitle();
+    m_linkPixels->setChecked(linked);
+    m_linkPrint->setChecked(linked);
 
     // Both chain toggles share one state (as in the original ⚠︎).
     connect(m_linkPixels, &QAbstractButton::toggled, this, [this](bool on) {
@@ -395,6 +408,23 @@ void NewImageDialog::onPixelsChanged(bool widthChanged) {
     m_updating = false;
     syncPrintFromPixels();
     updateSubtitle();
+    pixelSizeChanged();
+}
+
+void NewImageDialog::setImageSize(core::Size size) {
+    m_updating = true;
+    m_width->setValue(std::clamp(size.width, 1, core::kMaxImageDimension));
+    m_height->setValue(std::clamp(size.height, 1, core::kMaxImageDimension));
+    m_updating = false;
+    syncPrintFromPixels();
+    updateSubtitle();
+}
+
+void NewImageDialog::setFieldsEnabled(bool enabled) {
+    for (QWidget* w : std::initializer_list<QWidget*>{m_width, m_height, m_printWidth, m_printHeight, m_linkPixels,
+                                                      m_linkPrint}) {
+        w->setEnabled(enabled);
+    }
 }
 
 void NewImageDialog::onPrintChanged(bool widthChanged) {
@@ -421,6 +451,7 @@ void NewImageDialog::onPrintChanged(bool widthChanged) {
     }
     m_updating = false;
     updateSubtitle();
+    pixelSizeChanged();
 }
 
 void NewImageDialog::onResolutionChanged() {
@@ -445,6 +476,299 @@ void NewImageDialog::syncPrintFromPixels() {
 void NewImageDialog::updateSubtitle() {
     const double bytes = double(m_width->value()) * m_height->value() * 4.0;
     setSubtitle(QStringLiteral("%1 × %2 px · %3").arg(m_width->value()).arg(m_height->value()).arg(formatBytes(bytes)));
+}
+
+// --- ResizeImageDialog / CanvasSizeDialog ------------------------------------------------------
+
+namespace {
+
+/// "By percentage: [ 100 % ]" and "By absolute size" as header of DLG-RESIZE/DLG-CANVAS.
+QRadioButton* addModeRows(QVBoxLayout* content, QWidget* parent, QDoubleSpinBox*& percent) {
+    auto* grid = new QGridLayout;
+    grid->setHorizontalSpacing(8);
+    grid->setVerticalSpacing(8);
+    auto* byPercent = new QRadioButton(QStringLiteral("By percentage"), parent);
+    auto* absolute = new QRadioButton(QStringLiteral("By absolute size"), parent);
+    byPercent->setObjectName(QStringLiteral("byPercent"));
+    absolute->setObjectName(QStringLiteral("absolute"));
+    absolute->setChecked(true);
+    percent = decimalField(parent, 1, 10000);
+    percent->setObjectName(QStringLiteral("percent"));
+    percent->setSuffix(QStringLiteral(" %"));
+    percent->setValue(100);
+    percent->setEnabled(false);
+    percent->setFixedWidth(120);
+    grid->addWidget(byPercent, 0, 0);
+    grid->addWidget(percent, 0, 1, Qt::AlignLeft);
+    grid->addWidget(absolute, 1, 0, 1, 2);
+    grid->setColumnStretch(1, 1);
+    content->insertLayout(0, grid);
+    content->insertSpacing(1, 12);
+    return byPercent;
+}
+
+core::Size scaledSize(core::Size s, double percent) {
+    return {std::clamp(int(std::lround(s.width * percent / 100.0)), 1, core::kMaxImageDimension),
+            std::clamp(int(std::lround(s.height * percent / 100.0)), 1, core::kMaxImageDimension)};
+}
+
+} // namespace
+
+ResizeImageDialog::ResizeImageDialog(core::Size current, double dpi, QWidget* parent)
+    : NewImageDialog(QStringLiteral("Resize"), current, dpi, true, parent), m_original(current),
+      m_byPercent(nullptr), m_percent(nullptr), m_resampling(new QComboBox(this)),
+      m_gamma(new QCheckBox(QStringLiteral("Use gamma correction"), this)) {
+    auto* content = contentLayout();
+    m_byPercent = addModeRows(content, this, m_percent);
+    content->addSpacing(16);
+    content->addWidget(new CaptionLabel(QStringLiteral("Options"), this));
+    auto* row = new QHBoxLayout;
+    row->setSpacing(0);
+    row->addWidget(formLabel(QStringLiteral("Interpolation"), this));
+    for (int i = 0; i < core::kResamplingModeCount; ++i) {
+        m_resampling->addItem(QString::fromUtf8(core::resamplingModeName(core::ResamplingMode(i))));
+    }
+    m_resampling->setObjectName(QStringLiteral("resampling"));
+    m_resampling->setAccessibleName(QStringLiteral("Interpolation"));
+    row->addWidget(m_resampling, 1);
+    content->addLayout(row);
+    content->addSpacing(8);
+    m_gamma->setChecked(true);
+    m_gamma->setObjectName(QStringLiteral("gamma"));
+    content->addWidget(m_gamma);
+
+    connect(m_byPercent, &QRadioButton::toggled, this, [this](bool on) {
+        m_percent->setEnabled(on);
+        setFieldsEnabled(!on);
+        if (on) {
+            setImageSize(scaledSize(m_original, m_percent->value()));
+        }
+    });
+    connect(m_percent, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+        if (!m_syncing && m_byPercent->isChecked()) {
+            setImageSize(scaledSize(m_original, v));
+        }
+    });
+}
+
+void ResizeImageDialog::pixelSizeChanged() {
+    m_syncing = true;
+    m_percent->setValue(100.0 * imageSize().width / m_original.width);
+    m_syncing = false;
+}
+
+core::ResamplingMode ResizeImageDialog::resamplingMode() const { return core::ResamplingMode(m_resampling->currentIndex()); }
+bool ResizeImageDialog::gammaCorrect() const { return m_gamma->isChecked(); }
+
+/// 3 × 3 anchor grid: the chosen cell shows the image, the neighbors arrows pointing away from it.
+class AnchorButton : public QAbstractButton {
+public:
+    AnchorButton(int index, QButtonGroup* group, QWidget* parent) : QAbstractButton(parent), m_index(index), m_group(group) {
+        setCheckable(true);
+        setFixedSize(30, 30);
+        setCursor(Qt::PointingHandCursor);
+        setAccessibleName(QString::fromUtf8(core::anchorName(core::Anchor(index))));
+        setToolTip(accessibleName());
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+        p.setPen(QPen(Theme::color(&ThemeColors::borderControl), 1));
+        p.setBrush(isChecked() ? Theme::color(&ThemeColors::accent) : Theme::color(&ThemeColors::bgControl));
+        p.drawRoundedRect(r, 5, 5);
+        const int selected = m_group->checkedId();
+        if (isChecked()) {
+            paintIcon(p, QStringLiteral("image"), QRectF(r.center() - QPointF(8, 8), QSizeF(16, 16)),
+                      Theme::color(&ThemeColors::accentText));
+            return;
+        }
+        // Arrow pointing away from the chosen cell, only for direct neighbors
+        const int dx = m_index % 3 - selected % 3;
+        const int dy = m_index / 3 - selected / 3;
+        if (selected < 0 || std::abs(dx) > 1 || std::abs(dy) > 1) {
+            return;
+        }
+        const QPointF c = r.center();
+        const QPointF dir(dx, dy);
+        const double len = std::hypot(double(dx), double(dy));
+        const QPointF u = dir / len;
+        const QPointF a = c - u * 6;
+        const QPointF b = c + u * 6;
+        const QPointF n(-u.y(), u.x());
+        p.setPen(QPen(Theme::color(&ThemeColors::textSecondary), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(a, b);
+        p.drawLine(b, b - u * 4 + n * 3);
+        p.drawLine(b, b - u * 4 - n * 3);
+    }
+
+private:
+    int m_index;
+    QButtonGroup* m_group;
+};
+
+CanvasSizeDialog::CanvasSizeDialog(core::Size current, double dpi, core::ColorBgra primary, core::ColorBgra secondary,
+                                   QWidget* parent)
+    : NewImageDialog(QStringLiteral("Canvas Size"), current, dpi, false, parent), m_original(current),
+      m_byPercent(nullptr), m_percent(nullptr), m_anchorCombo(new QComboBox(this)),
+      m_anchorButtons(new QButtonGroup(this)), m_fill(new QComboBox(this)), m_primary(primary), m_secondary(secondary) {
+    auto* content = contentLayout();
+    m_byPercent = addModeRows(content, this, m_percent);
+    content->addSpacing(16);
+    content->addWidget(new CaptionLabel(QStringLiteral("Options"), this));
+    auto* anchorRow = new QHBoxLayout;
+    anchorRow->setSpacing(0);
+    anchorRow->addWidget(formLabel(QStringLiteral("Anchor"), this), 0, Qt::AlignTop);
+    auto* anchorColumn = new QVBoxLayout;
+    anchorColumn->setSpacing(8);
+    for (int i = 0; i < 9; ++i) {
+        m_anchorCombo->addItem(QString::fromUtf8(core::anchorName(core::Anchor(i))));
+    }
+    m_anchorCombo->setObjectName(QStringLiteral("anchor"));
+    m_anchorCombo->setAccessibleName(QStringLiteral("Anchor"));
+    anchorColumn->addWidget(m_anchorCombo);
+    auto* grid = new QGridLayout;
+    grid->setSpacing(4);
+    for (int i = 0; i < 9; ++i) {
+        auto* b = new AnchorButton(i, m_anchorButtons, this);
+        m_anchorButtons->addButton(b, i);
+        grid->addWidget(b, i / 3, i % 3);
+    }
+    m_anchorButtons->setExclusive(true);
+    anchorColumn->addLayout(grid);
+    anchorRow->addLayout(anchorColumn, 1);
+    content->addLayout(anchorRow);
+    content->addSpacing(8);
+    auto* fillRow = new QHBoxLayout;
+    fillRow->setSpacing(0);
+    fillRow->addWidget(formLabel(QStringLiteral("Fill"), this));
+    m_fill->addItems({QStringLiteral("Transparent"), QStringLiteral("Primary color"), QStringLiteral("Secondary Color"),
+                      QStringLiteral("White"), QStringLiteral("Black")});
+    m_fill->setObjectName(QStringLiteral("fill"));
+    m_fill->setAccessibleName(QStringLiteral("Fill"));
+    fillRow->addWidget(m_fill, 1);
+    content->addLayout(fillRow);
+
+    setAnchor(core::Anchor::Center);
+    connect(m_anchorButtons, &QButtonGroup::idClicked, this, [this](int id) { setAnchor(core::Anchor(id)); });
+    connect(m_anchorCombo, &QComboBox::currentIndexChanged, this, [this](int i) { setAnchor(core::Anchor(i)); });
+    connect(m_byPercent, &QRadioButton::toggled, this, [this](bool on) {
+        m_percent->setEnabled(on);
+        setFieldsEnabled(!on);
+        if (on) {
+            setImageSize(scaledSize(m_original, m_percent->value()));
+        }
+    });
+    connect(m_percent, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+        if (!m_syncing && m_byPercent->isChecked()) {
+            setImageSize(scaledSize(m_original, v));
+        }
+    });
+}
+
+void CanvasSizeDialog::pixelSizeChanged() {
+    m_syncing = true;
+    m_percent->setValue(100.0 * imageSize().width / m_original.width);
+    m_syncing = false;
+}
+
+core::Anchor CanvasSizeDialog::anchor() const { return core::Anchor(m_anchorCombo->currentIndex()); }
+
+void CanvasSizeDialog::setAnchor(core::Anchor anchor) {
+    const int i = int(anchor);
+    if (m_anchorCombo->currentIndex() != i) {
+        const QSignalBlocker block(m_anchorCombo);
+        m_anchorCombo->setCurrentIndex(i);
+    }
+    if (QAbstractButton* b = m_anchorButtons->button(i)) {
+        b->setChecked(true);
+    }
+    for (QAbstractButton* b : m_anchorButtons->buttons()) {
+        b->update();
+    }
+}
+
+std::optional<core::ColorBgra> CanvasSizeDialog::fill() const {
+    switch (m_fill->currentIndex()) {
+    case 1: return m_primary;
+    case 2: return m_secondary;
+    case 3: return core::ColorBgra::white();
+    case 4: return core::ColorBgra::black();
+    default: return std::nullopt;
+    }
+}
+
+// --- LayerPropertiesDialog ---------------------------------------------------------------------
+
+LayerPropertiesDialog::LayerPropertiesDialog(core::Document& document, int layerIndex, QWidget* parent)
+    : ModernDialog(QStringLiteral("Layer Properties"), parent), m_document(document), m_index(layerIndex),
+      m_original(core::layerProperties(document.layer(layerIndex))), m_name(new QLineEdit(this)),
+      m_opacitySlider(new QSlider(Qt::Horizontal, this)), m_opacity(new QSpinBox(this)), m_blend(new QComboBox(this)),
+      m_visible(new QCheckBox(QStringLiteral("Visible"), this)) {
+    setMinimumWidth(420);
+    auto* content = contentLayout();
+    auto* grid = new QGridLayout;
+    grid->setHorizontalSpacing(0);
+    grid->setVerticalSpacing(10);
+    m_name->setText(QString::fromStdString(m_original.name));
+    m_name->setObjectName(QStringLiteral("name"));
+    m_name->setAccessibleName(QStringLiteral("Name"));
+    grid->addWidget(formLabel(QStringLiteral("Name"), this), 0, 0);
+    grid->addWidget(m_name, 0, 1);
+    for (int i = 0; i < core::kBlendModeCount; ++i) {
+        m_blend->addItem(QString::fromUtf8(core::blendModeName(core::BlendMode(i))));
+    }
+    m_blend->setCurrentIndex(int(m_original.blendMode));
+    m_blend->setObjectName(QStringLiteral("blendMode"));
+    m_blend->setAccessibleName(QStringLiteral("Blend mode"));
+    grid->addWidget(formLabel(QStringLiteral("Blend mode"), this), 1, 0);
+    grid->addWidget(m_blend, 1, 1);
+    auto* opacityRow = new QHBoxLayout;
+    opacityRow->setSpacing(8);
+    m_opacitySlider->setRange(0, 255);
+    m_opacitySlider->setValue(m_original.opacity);
+    m_opacitySlider->setAccessibleName(QStringLiteral("Opacity"));
+    m_opacity->setRange(0, 255);
+    m_opacity->setValue(m_original.opacity);
+    m_opacity->setObjectName(QStringLiteral("opacity"));
+    m_opacity->setFixedWidth(80);
+    m_opacity->setAccessibleName(QStringLiteral("Opacity"));
+    opacityRow->addWidget(m_opacitySlider, 1);
+    opacityRow->addWidget(m_opacity);
+    grid->addWidget(formLabel(QStringLiteral("Opacity"), this), 2, 0);
+    grid->addLayout(opacityRow, 2, 1);
+    m_visible->setChecked(m_original.visible);
+    m_visible->setObjectName(QStringLiteral("visible"));
+    grid->addWidget(m_visible, 3, 1);
+    grid->setColumnStretch(1, 1);
+    content->addLayout(grid);
+    addOkCancel();
+
+    connect(m_opacitySlider, &QSlider::valueChanged, m_opacity, &QSpinBox::setValue);
+    connect(m_opacity, &QSpinBox::valueChanged, m_opacitySlider, &QSlider::setValue);
+    connect(m_opacity, &QSpinBox::valueChanged, this, &LayerPropertiesDialog::preview);
+    connect(m_blend, &QComboBox::currentIndexChanged, this, &LayerPropertiesDialog::preview);
+    connect(m_visible, &QCheckBox::toggled, this, &LayerPropertiesDialog::preview);
+    connect(m_name, &QLineEdit::textChanged, this, &LayerPropertiesDialog::preview);
+    // Cancel or close: revert the preview.
+    connect(this, &QDialog::rejected, this, [this] { core::applyLayerProperties(m_document, m_index, m_original); });
+    m_name->selectAll();
+    m_name->setFocus();
+}
+
+core::LayerProperties LayerPropertiesDialog::properties() const {
+    return {m_name->text().toStdString(), m_visible->isChecked(), core::BlendMode(m_blend->currentIndex()),
+            static_cast<std::uint8_t>(m_opacity->value())};
+}
+
+void LayerPropertiesDialog::preview() { core::applyLayerProperties(m_document, m_index, properties()); }
+
+bool LayerPropertiesDialog::commit() {
+    const core::LayerProperties result = properties();
+    core::applyLayerProperties(m_document, m_index, m_original);
+    return core::commitLayerProperties(m_document, m_index, result) > 0;
 }
 
 // --- SaveOptionsDialog ------------------------------------------------------------------------
@@ -587,6 +911,85 @@ AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(QStringLiteral("About "
     contentLayout()->addWidget(note);
 
     addButton(QStringLiteral("Close"), true, QDialog::Accepted);
+}
+
+// --- ColorDialog ------------------------------------------------------------------------------
+
+/// Before/after comparison: new at the top, old at the bottom (click on "old" resets).
+class ColorComparison : public QWidget {
+public:
+    ColorComparison(const QColor& old, QWidget* parent) : QWidget(parent), m_old(old), m_new(old) {
+        setFixedSize(56, 112);
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(QStringLiteral("Top: new color · bottom: previous color (click to restore)"));
+    }
+    void setNew(const QColor& c) {
+        m_new = c;
+        update();
+    }
+    std::function<void()> onReset;
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPainterPath clip;
+        clip.addRoundedRect(QRectF(rect()), 10, 10);
+        p.setClipPath(clip);
+        paintColorWithChecker(p, QRectF(0, 0, width(), height() / 2.0), m_new, 0);
+        paintColorWithChecker(p, QRectF(0, height() / 2.0, width(), height() / 2.0), m_old, 0);
+        p.setClipping(false);
+        p.setPen(QPen(Theme::color(&ThemeColors::borderSubtle), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    }
+    void mousePressEvent(QMouseEvent* event) override {
+        if (event->position().y() > height() / 2.0 && onReset) {
+            onReset();
+        }
+    }
+
+private:
+    QColor m_old;
+    QColor m_new;
+};
+
+ColorDialog::ColorDialog(const QString& title, const QColor& color, const QVector<QColor>& palette, QWidget* parent)
+    : ModernDialog(title, parent), m_editor(new ColorEditor(this)), m_comparison(new ColorComparison(color, this)) {
+    setObjectName(QStringLiteral("colorDialog"));
+    auto* row = new QHBoxLayout;
+    row->setSpacing(20);
+    auto* left = new QVBoxLayout;
+    left->setSpacing(6);
+    left->addWidget(new CaptionLabel(QStringLiteral("New / Old"), this));
+    left->addWidget(m_comparison);
+    left->addStretch(1);
+    row->addLayout(left);
+    m_editor->wheelPart()->setFixedSize(212, 196);
+    row->addWidget(m_editor->wheelPart(), 0, Qt::AlignTop);
+    m_editor->sliderPart()->setFixedWidth(260);
+    row->addWidget(m_editor->sliderPart(), 0, Qt::AlignTop);
+    contentLayout()->addLayout(row);
+
+    auto* grid = new PaletteGrid(this);
+    grid->setColors(palette);
+    contentLayout()->addSpacing(8);
+    contentLayout()->addWidget(new CaptionLabel(QStringLiteral("Palette"), this));
+    contentLayout()->addWidget(grid, 0, Qt::AlignLeft);
+    connect(grid, &PaletteGrid::colorClicked, this,
+            [this, grid](int index, Qt::MouseButton, Qt::KeyboardModifiers) { setColor(grid->colors()[index]); });
+
+    connect(m_editor, &ColorEditor::colorEdited, this, [this](const QColor& c) { m_comparison->setNew(c); });
+    m_comparison->onReset = [this, color] { setColor(color); };
+    m_editor->setColor(color);
+    addOkCancel();
+}
+
+QColor ColorDialog::color() const { return m_editor->color(); }
+
+void ColorDialog::setColor(const QColor& color) {
+    m_editor->setColor(color);
+    m_comparison->setNew(m_editor->color());
 }
 
 } // namespace zen::ui

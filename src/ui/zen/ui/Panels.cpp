@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/Panels.h>
 
+#include <zen/ui/ColorEditor.h>
+#include <zen/ui/Dialogs.h>
+
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Theme.h>
@@ -16,7 +19,10 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPropertyAnimation>
+#include <QScreen>
+#include <QScrollArea>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <algorithm>
 #include <cmath>
@@ -40,7 +46,8 @@ QColor themed(Theme::ColorToken token) { return Theme::color(token); }
 
 FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
     : QWidget(parent), m_title(title), m_body(new QVBoxLayout), m_effect(new QGraphicsOpacityEffect(this)),
-      m_animation(new QPropertyAnimation(m_effect, "opacity", this)) {
+      m_animation(new QPropertyAnimation(m_effect, "opacity", this)),
+      m_windowFade(new QPropertyAnimation(this, "windowOpacity", this)), m_dock(parent) {
     setAttribute(Qt::WA_StyledBackground, false);
     setAttribute(Qt::WA_Hover);
     auto* root = new QVBoxLayout(this);
@@ -68,6 +75,8 @@ FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
             m_effect->setEnabled(false);
         }
     });
+    m_windowFade->setDuration(tokens::motion::normal);
+    m_windowFade->setEasingCurve(QEasingCurve::OutCubic);
     m_fadeTimer.setSingleShot(true);
     m_fadeTimer.setInterval(kFadeDelayMs);
     connect(&m_fadeTimer, &QTimer::timeout, this, [this] { fadeTo(kFadedOpacity); });
@@ -81,7 +90,63 @@ void FloatingPanel::setAnchor(Corner corner, QPoint margin) {
     placeInParent();
 }
 
+void FloatingPanel::setDetached(bool detached) {
+    if (detached == m_detached || !m_dock) {
+        return;
+    }
+    const bool wasVisible = isVisible() || !isHidden();
+    const QPoint global = mapToGlobal(QPoint(0, 0));
+    m_fadeTimer.stop();
+    m_animation->stop();
+    m_windowFade->stop();
+    m_effect->setOpacity(1.0);
+    m_effect->setEnabled(false);
+    m_detached = detached;
+    if (detached) {
+        // Frameless tool window above the main window; does not take focus when shown, so
+        // shortcuts keep reaching the canvas.
+        // Translucency must be set before the window is created (ARGB visual on X11),
+        // otherwise the rounded corners stay black.
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setParent(m_dock->window(), Qt::Tool | Qt::FramelessWindowHint);
+        setWindowTitle(m_title.isEmpty() ? QStringLiteral("Tools") : m_title);
+        setWindowOpacity(1.0);
+        move(global);
+    } else {
+        setParent(m_dock);
+        placeInParent();
+    }
+    if (wasVisible) {
+        show();
+        raise();
+    }
+}
+
+void FloatingPanel::moveEvent(QMoveEvent* event) {
+    QWidget::moveEvent(event);
+    if (m_detached && isVisible()) {
+        emit geometryChangedByUser();
+    }
+}
+
 void FloatingPanel::placeInParent() {
+    if (m_detached) {
+        // Adjust the size while keeping the anchor corner fixed (e.g. Colors grows upward).
+        // Anchor corner by position on screen: windows near the bottom grow upward,
+        // those on the right grow to the left – this keeps them visible.
+        const QRect before = m_anchorGeometry.isValid() ? m_anchorGeometry : geometry();
+        m_anchorGeometry = QRect();
+        const QSize s = sizeHint().expandedTo(minimumSizeHint());
+        const QScreen* scr = screen();
+        const QRect area = scr ? scr->availableGeometry() : before;
+        const bool right = before.center().x() > area.center().x();
+        const bool bottom = before.center().y() > area.center().y();
+        resize(s);
+        move(right ? before.right() + 1 - s.width() : before.left(),
+             bottom ? before.bottom() + 1 - s.height() : before.top());
+        return;
+    }
     if (!parentWidget()) {
         return;
     }
@@ -126,6 +191,13 @@ void FloatingPanel::paintEvent(QPaintEvent* /*event*/) {
 
 void FloatingPanel::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && event->position().y() < headerHeight()) {
+        if (m_detached) {
+            // The system moves the window (works on Wayland too).
+            if (QWindow* handle = windowHandle(); handle && handle->startSystemMove()) {
+                event->accept();
+                return;
+            }
+        }
         m_dragging = true;
         m_dragOffset = event->position().toPoint();
         raise();
@@ -136,6 +208,10 @@ void FloatingPanel::mousePressEvent(QMouseEvent* event) {
 }
 
 void FloatingPanel::mouseMoveEvent(QMouseEvent* event) {
+    if (m_dragging && m_detached) {
+        move(event->globalPosition().toPoint() - m_dragOffset);
+        return;
+    }
     if (!m_dragging || !parentWidget()) {
         QWidget::mouseMoveEvent(event);
         return;
@@ -149,6 +225,11 @@ void FloatingPanel::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void FloatingPanel::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_dragging && m_detached) {
+        m_dragging = false;
+        emit geometryChangedByUser();
+        return;
+    }
     if (!m_dragging || !parentWidget()) {
         QWidget::mouseReleaseEvent(event);
         return;
@@ -176,6 +257,18 @@ void FloatingPanel::leaveEvent(QEvent* event) {
 }
 
 void FloatingPanel::fadeTo(qreal opacity) {
+    if (m_detached) {
+        // Graphics effects do not work on windows; window opacity needs a compositor
+        // (no effect on Wayland).
+        m_windowFade->stop();
+        if (std::abs(windowOpacity() - opacity) < 0.001) {
+            return;
+        }
+        m_windowFade->setStartValue(windowOpacity());
+        m_windowFade->setEndValue(opacity);
+        m_windowFade->start();
+        return;
+    }
     m_animation->stop();
     if (std::abs(m_effect->opacity() - opacity) < 0.001) {
         return;
@@ -357,12 +450,21 @@ class LayerList : public QWidget {
 public:
     static constexpr int kRowHeight = 52;
 
-    explicit LayerList(QWidget* parent) : QWidget(parent) {}
+    explicit LayerList(QWidget* parent) : QWidget(parent) {
+        setObjectName(QStringLiteral("layerList"));
+        setAttribute(Qt::WA_Hover);
+        setMouseTracking(true);
+    }
+
+    std::function<void(int)> onActivate;
+    std::function<void(int)> onToggleVisibility;
+    std::function<void(int)> onProperties;
 
     void setDocument(const core::Document* document) {
         m_document = document;
         rebuildThumbnails();
     }
+    [[nodiscard]] const core::Document* document() const { return m_document; }
 
     void rebuildThumbnails() {
         m_thumbnails.clear();
@@ -376,11 +478,63 @@ public:
     }
 
     [[nodiscard]] QSize sizeHint() const override {
-        const int rows = m_document ? std::max(1, std::min(m_document->layerCount(), 6)) : 1;
+        const int rows = m_document ? std::max(1, m_document->layerCount()) : 1;
         return {248, rows * kRowHeight};
     }
 
+    /// Layer index of the row under `y`, or −1.
+    [[nodiscard]] int indexAt(int y) const {
+        if (!m_document || y < 0) {
+            return -1;
+        }
+        const int row = y / kRowHeight;
+        const int count = m_document->layerCount();
+        return row < count ? count - 1 - row : -1;
+    }
+
+    [[nodiscard]] QRect eyeRect(int index) const {
+        const int row = m_document->layerCount() - 1 - index;
+        return {width() - 40, row * kRowHeight + 7, 32, 34};
+    }
+
 protected:
+    void mousePressEvent(QMouseEvent* event) override {
+        const int index = indexAt(int(event->position().y()));
+        if (index < 0 || event->button() != Qt::LeftButton) {
+            return;
+        }
+        if (eyeRect(index).contains(event->position().toPoint())) {
+            if (onToggleVisibility) {
+                onToggleVisibility(index);
+            }
+            return;
+        }
+        if (onActivate) {
+            onActivate(index);
+        }
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent* event) override {
+        const int index = indexAt(int(event->position().y()));
+        if (index >= 0 && !eyeRect(index).contains(event->position().toPoint()) && onProperties) {
+            onProperties(index);
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override {
+        const int hover = indexAt(int(event->position().y()));
+        if (hover != m_hover) {
+            m_hover = hover;
+            update();
+        }
+    }
+
+    void leaveEvent(QEvent* /*event*/) override {
+        m_hover = -1;
+        update();
+    }
+
+
     void paintEvent(QPaintEvent* /*event*/) override {
         if (!m_document) {
             return;
@@ -392,9 +546,10 @@ protected:
             const int index = count - 1 - row; // top layer first
             const core::Layer& layer = m_document->layer(index);
             const QRectF r(0, row * kRowHeight, width(), kRowHeight - 4);
-            if (index == m_document->activeLayerIndex()) {
+            if (index == m_document->activeLayerIndex() || index == m_hover) {
                 p.setPen(Qt::NoPen);
-                p.setBrush(themed(&ThemeColors::bgSelected));
+                p.setBrush(themed(index == m_document->activeLayerIndex() ? &ThemeColors::bgSelected
+                                                                          : &ThemeColors::bgControlHover));
                 p.drawRoundedRect(r, m::buttonRadius, m::buttonRadius);
             }
             const QRectF thumbRect(8, r.top() + 7, 46, 34);
@@ -454,11 +609,23 @@ private:
 
     const core::Document* m_document = nullptr;
     QVector<QImage> m_thumbnails;
+    int m_hover = -1;
 };
 
 LayersPanel::LayersPanel(ActionCatalog& actions, QWidget* parent)
-    : FloatingPanel(QStringLiteral("Layers"), parent), m_list(new LayerList(this)) {
-    bodyLayout()->addWidget(m_list);
+    : FloatingPanel(QStringLiteral("Layers"), parent), m_list(new LayerList(this)), m_scroll(new QScrollArea(this)) {
+    // Up to six layers without scrolling; beyond that the list scrolls.
+    m_scroll->setWidget(m_list);
+    m_scroll->setWidgetResizable(true);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->viewport()->setAutoFillBackground(false);
+    m_scroll->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; }"));
+    m_list->setAutoFillBackground(false);
+    bodyLayout()->addWidget(m_scroll);
+    m_list->onActivate = [this](int i) { emit layerActivated(i); };
+    m_list->onToggleVisibility = [this](int i) { emit visibilityToggled(i); };
+    m_list->onProperties = [this](int i) { emit propertiesRequested(i); };
     auto* buttons = new QHBoxLayout;
     buttons->setContentsMargins(2, 6, 2, 0);
     buttons->setSpacing(4);
@@ -486,7 +653,16 @@ void LayersPanel::setDocument(core::Document* document) {
 }
 
 void LayersPanel::refresh() {
+    rememberGeometry(); // undocked: grow from the correct edge
     m_list->rebuildThumbnails();
+    const int rows = std::clamp(m_list->sizeHint().height() / LayerList::kRowHeight, 1, 6);
+    m_scroll->setFixedHeight(rows * LayerList::kRowHeight);
+    m_scroll->setFixedWidth(m_list->sizeHint().width() + (m_list->sizeHint().height() > m_scroll->height() ? 10 : 0));
+    // Keep the active layer visible
+    if (const core::Document* doc = m_list->document()) {
+        const int row = doc->layerCount() - 1 - doc->activeLayerIndex();
+        m_scroll->ensureVisible(0, row * LayerList::kRowHeight + LayerList::kRowHeight / 2, 0, LayerList::kRowHeight);
+    }
     placeInParent();
 }
 
@@ -509,71 +685,207 @@ QVector<QColor> defaultPalette() {
     return colors;
 }
 
-class ColorSwatches : public QWidget {
+/// Primary and secondary color, swap, reset and "More/Less".
+class SwatchPair : public QWidget {
 public:
-    explicit ColorSwatches(QWidget* parent) : QWidget(parent), m_palette(defaultPalette()) {
-        setMinimumSize(sizeHint());
+    explicit SwatchPair(ColorsPanel* panel) : QWidget(panel), m_panel(panel) {
+        setFixedSize(72, 100);
+        setMouseTracking(true);
     }
 
-    QColor primary{0x4F, 0x6B, 0xED};
+    QColor primary{Qt::black};
     QColor secondary{Qt::white};
-
-    [[nodiscard]] QSize sizeHint() const override { return {308, 104}; }
+    bool editPrimary = true; ///< in expanded mode: which color the editor edits
+    bool expanded = false;
 
 protected:
-    static constexpr int kPaletteX = 80;
+    static constexpr QRectF kPrimary{4, 8, 40, 40};
+    static constexpr QRectF kSecondary{22, 26, 40, 40};
+    static constexpr QRectF kSwap{46, 2, 18, 18};
+    static constexpr QRectF kReset{0, 54, 22, 22};
+    static constexpr QRectF kMore{0, 78, 72, 20};
 
     void paintEvent(QPaintEvent* /*event*/) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        // Primary and secondary color
-        paintSwatch(p, QRectF(26, 26, 40, 40), secondary, 10);
-        paintSwatch(p, QRectF(8, 8, 40, 40), primary, 10);
+        paintColorWithChecker(p, kSecondary, secondary, 10);
+        paintColorWithChecker(p, kPrimary, primary, 10);
+        const QRectF ring = (expanded && !editPrimary) ? kSecondary : kPrimary;
         p.setPen(QPen(themed(&ThemeColors::accent), 2));
         p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(QRectF(5, 5, 46, 46), 12, 12);
-        paintIcon(p, QStringLiteral("swap"), QRectF(52, 4, 14, 14), themed(&ThemeColors::textSecondary));
-        paintSwatch(p, QRectF(6, 56, 11, 11), Qt::black, 3);
-        paintSwatch(p, QRectF(13, 63, 11, 11), Qt::white, 3);
-        // "More" (expanded view follows in phase 2)
+        p.drawRoundedRect(ring.adjusted(-3, -3, 3, 3), 12, 12);
+        paintIcon(p, QStringLiteral("swap"), kSwap.adjusted(2, 2, -2, -2), themed(&ThemeColors::textSecondary));
+        paintSwatch(p, QRectF(2, 56, 11, 11), Qt::black, 3);
+        paintSwatch(p, QRectF(9, 63, 11, 11), Qt::white, 3);
         p.setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium));
-        p.setPen(themed(&ThemeColors::textDisabled));
-        p.drawText(QRectF(6, 80, 60, 20), Qt::AlignVCenter | Qt::AlignLeft, QStringLiteral("More"));
-        paintIcon(p, QStringLiteral("chevronDown"), QRectF(42, 83, 14, 14), themed(&ThemeColors::textDisabled));
-        // Palette
-        const int sw = m::paletteSwatch;
-        const int gap = m::paletteGap;
-        for (int i = 0; i < m_palette.size(); ++i) {
-            const QRectF r(kPaletteX + (i % 16) * (sw + gap), 2 + (i / 16) * (sw + gap), sw, sw);
-            paintSwatch(p, r, m_palette[i], 3);
+        p.setPen(themed(&ThemeColors::accent));
+        const QString more = expanded ? QStringLiteral("Less") : QStringLiteral("More");
+        p.drawText(kMore.adjusted(2, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, more);
+        const int textWidth = QFontMetrics(p.font()).horizontalAdvance(more);
+        paintIcon(p, expanded ? QStringLiteral("chevronUp") : QStringLiteral("chevronDown"),
+                  QRectF(kMore.left() + 6 + textWidth, kMore.top() + 3, 14, 14), themed(&ThemeColors::accent));
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override {
+        const QPointF pos = event->position();
+        const bool clickable = kPrimary.contains(pos) || kSecondary.contains(pos) || kSwap.contains(pos) ||
+                               kReset.contains(pos) || kMore.contains(pos);
+        setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        QString tip;
+        if (kSwap.contains(pos)) {
+            tip = QStringLiteral("Swap colors · X");
+        } else if (kReset.contains(pos)) {
+            tip = QStringLiteral("Black and white");
+        } else if (kPrimary.contains(pos)) {
+            tip = QStringLiteral("Primary Color");
+        } else if (kSecondary.contains(pos)) {
+            tip = QStringLiteral("Secondary Color");
+        } else if (kMore.contains(pos)) {
+            tip = expanded ? QStringLiteral("Show less") : QStringLiteral("Show color wheel and sliders");
         }
+        setToolTip(tip);
     }
 
     void mousePressEvent(QMouseEvent* event) override {
-        const int sw = m::paletteSwatch + m::paletteGap;
-        const QPoint pos = event->position().toPoint() - QPoint(kPaletteX, 2);
-        if (pos.x() < 0 || pos.y() < 0) {
-            return;
+        const QPointF pos = event->position();
+        if (kSwap.contains(pos)) {
+            m_panel->swapColors();
+        } else if (kReset.contains(pos)) {
+            m_panel->setColors(Qt::black, Qt::white);
+        } else if (kPrimary.contains(pos)) {
+            m_panel->swatchClicked(true);
+        } else if (kSecondary.contains(pos)) {
+            m_panel->swatchClicked(false);
+        } else if (kMore.contains(pos)) {
+            m_panel->setExpanded(!expanded);
         }
-        const int index = (pos.y() / sw) * 16 + pos.x() / sw;
-        if (pos.x() / sw >= 16 || index >= m_palette.size()) {
-            return;
-        }
-        // Left click = primary color, right click = secondary color (as in the original).
-        (event->button() == Qt::RightButton ? secondary : primary) = m_palette[index];
-        update();
     }
 
 private:
-    QVector<QColor> m_palette;
+    ColorsPanel* m_panel;
 };
 
-ColorsPanel::ColorsPanel(QWidget* parent) : FloatingPanel(QStringLiteral("Colors"), parent), m_swatches(new ColorSwatches(this)) {
+ColorsPanel::ColorsPanel(QWidget* parent)
+    : FloatingPanel(QStringLiteral("Colors"), parent), m_swatches(new SwatchPair(this)),
+      m_palette(new PaletteGrid(this)), m_editor(new ColorEditor(this)), m_grid(new QGridLayout) {
     bodyLayout()->setContentsMargins(10, 0, 10, 8);
-    bodyLayout()->addWidget(m_swatches);
+    bodyLayout()->addLayout(m_grid);
+    m_grid->setHorizontalSpacing(14);
+    m_grid->setVerticalSpacing(12);
+    m_palette->setColors(defaultPalette());
+    m_editor->wheelPart()->setFixedSize(156, 148);
+    m_editor->sliderPart()->setFixedWidth(236);
+    connect(m_palette, &PaletteGrid::colorClicked, this,
+            [this](int index, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) {
+                if (modifiers & Qt::ShiftModifier) {
+                    // Shift + click: set the swatch to the primary color
+                    QVector<QColor> colors = m_palette->colors();
+                    colors[index] = m_swatches->primary;
+                    setPalette(colors);
+                } else if (button == Qt::RightButton) {
+                    setColors(m_swatches->primary, m_palette->colors()[index]);
+                } else {
+                    setColors(m_palette->colors()[index], m_swatches->secondary);
+                }
+            });
+    connect(m_editor, &ColorEditor::colorEdited, this, [this](const QColor& c) {
+        if (m_swatches->editPrimary) {
+            setColors(c, m_swatches->secondary);
+        } else {
+            setColors(m_swatches->primary, c);
+        }
+    });
+    layoutContent();
 }
 
 QColor ColorsPanel::primaryColor() const { return m_swatches->primary; }
 QColor ColorsPanel::secondaryColor() const { return m_swatches->secondary; }
+bool ColorsPanel::isExpanded() const { return m_swatches->expanded; }
+const QVector<QColor>& ColorsPanel::palette() const { return m_palette->colors(); }
+
+void ColorsPanel::setPalette(const QVector<QColor>& colors) {
+    m_palette->setColors(colors);
+    emit paletteChanged();
+}
+
+void ColorsPanel::layoutContent() {
+    rememberGeometry();
+    for (QWidget* w : {static_cast<QWidget*>(m_swatches), static_cast<QWidget*>(m_palette), m_editor->wheelPart(),
+                       m_editor->sliderPart()}) {
+        m_grid->removeWidget(w);
+    }
+    const bool expanded = m_swatches->expanded;
+    m_editor->wheelPart()->setVisible(expanded);
+    m_editor->sliderPart()->setVisible(expanded);
+    if (expanded) {
+        m_grid->addWidget(m_swatches, 0, 0, Qt::AlignTop | Qt::AlignLeft);
+        m_grid->addWidget(m_editor->wheelPart(), 0, 1, Qt::AlignTop);
+        m_grid->addWidget(m_editor->sliderPart(), 0, 2, 2, 1, Qt::AlignTop);
+        m_grid->addWidget(m_palette, 1, 0, 1, 2, Qt::AlignTop | Qt::AlignLeft);
+    } else {
+        m_grid->addWidget(m_swatches, 0, 0, Qt::AlignTop | Qt::AlignLeft);
+        m_grid->addWidget(m_palette, 0, 1, Qt::AlignTop | Qt::AlignLeft);
+    }
+    syncEditor();
+    m_grid->invalidate();
+    layout()->activate();
+    placeInParent();
+}
+
+void ColorsPanel::setExpanded(bool expanded) {
+    if (expanded == m_swatches->expanded) {
+        return;
+    }
+    m_swatches->expanded = expanded;
+    m_swatches->editPrimary = true;
+    m_swatches->update();
+    layoutContent();
+    emit expandedChanged(expanded);
+}
+
+void ColorsPanel::syncEditor() {
+    m_editor->setColor(m_swatches->editPrimary ? m_swatches->primary : m_swatches->secondary);
+}
+
+void ColorsPanel::swatchClicked(bool primary) {
+    if (m_swatches->expanded) {
+        // Expanded: a click chooses which color the wheel and sliders edit.
+        m_swatches->editPrimary = primary;
+        m_swatches->update();
+        syncEditor();
+    } else {
+        editColor(primary);
+    }
+}
+
+void ColorsPanel::setColors(const QColor& primary, const QColor& secondary) {
+    const bool p = primary != m_swatches->primary;
+    const bool s = secondary != m_swatches->secondary;
+    m_swatches->primary = primary;
+    m_swatches->secondary = secondary;
+    m_swatches->update();
+    syncEditor();
+    if (p) {
+        emit primaryColorChanged(primary);
+    }
+    if (s) {
+        emit secondaryColorChanged(secondary);
+    }
+}
+
+void ColorsPanel::swapColors() { setColors(m_swatches->secondary, m_swatches->primary); }
+
+void ColorsPanel::editColor(bool primary) {
+    ColorDialog dialog(primary ? QStringLiteral("Primary Color") : QStringLiteral("Secondary Color"),
+                       primary ? m_swatches->primary : m_swatches->secondary, m_palette->colors(), window());
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    if (primary) {
+        setColors(dialog.color(), m_swatches->secondary);
+    } else {
+        setColors(m_swatches->primary, dialog.color());
+    }
+}
 
 } // namespace zen::ui

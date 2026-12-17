@@ -6,6 +6,7 @@
 
 #include <QAbstractScrollArea>
 #include <QColor>
+#include <QPainterPath>
 #include <QPixmap>
 
 #include <memory>
@@ -21,6 +22,7 @@ struct CanvasColors {
     QColor panelShadow{17, 17, 26, 36};
     QColor checkerA{0xFF, 0xFF, 0xFF};
     QColor checkerB{0xCC, 0xCC, 0xCC};
+    QColor handleBorder{0x5B, 0x4F, 0xE0}; ///< accent: handle border
 };
 
 /// The canvas (SHELL-05, SHELL-10): image with checkerboard, shadow, pixel grid,
@@ -52,6 +54,14 @@ public:
     void fitIfLarger();
     void setScaleCentered(double scale);
 
+    /// Zoom and visible image center, to restore them when switching between images.
+    struct ViewState {
+        double scale = 0; ///< 0 = never shown yet (then fit)
+        QPointF center;
+    };
+    [[nodiscard]] ViewState viewState() const;
+    void setViewState(const ViewState& state);
+
     [[nodiscard]] QPointF viewToDoc(QPointF view) const;
     [[nodiscard]] QPointF docToView(QPointF doc) const;
 
@@ -63,6 +73,20 @@ public:
     void scrollBy(double dx, double dy) override;
     void setCursor(tools::CursorShape shape) override;
     void setOverlayRect(std::optional<tools::RectF> docRect) override;
+    void setOverlayFrame(std::optional<tools::OverlayFrame> frame) override;
+    /// Commit the tool's intermediate state ("Finish", Enter).
+    void commitTool();
+    /// Hands a pasted image to the active tool (must be "Move Selected Pixels").
+    bool pasteIntoTool(core::ImageBuffer image, core::Point origin, const std::string& historyName);
+    /// Top-left corner of the visible image area in image coordinates.
+    [[nodiscard]] core::Point visibleTopLeft() const;
+    tools::ToolSettings& settings() override { return m_settings; }
+    core::ColorBgra primaryColor() const override { return m_primary; }
+    core::ColorBgra secondaryColor() const override { return m_secondary; }
+    void setPrimaryColor(core::ColorBgra color) override;
+    void setSecondaryColor(core::ColorBgra color) override;
+    /// After the tool options changed (redraw the brush preview).
+    void settingsChanged();
 
     /// From this zoom factor on the pixel grid is drawn (check against the original ⚠︎).
     static constexpr double kPixelGridMinScale = 4.0;
@@ -72,6 +96,8 @@ signals:
     /// Cursor position in image coordinates; `inside` = over the image.
     void cursorMoved(QPoint docPos, bool inside);
     void cursorLeft();
+    void primaryColorChanged(core::ColorBgra color);
+    void secondaryColorChanged(core::ColorBgra color);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -110,12 +136,21 @@ private:
     tools::CursorShape m_toolCursor = tools::CursorShape::Arrow;
 
     std::optional<tools::RectF> m_overlay;
+    std::optional<tools::OverlayFrame> m_frame;
     QVector<QRect> m_panelShadows;
     int m_panelRadius = 12;
     CanvasColors m_colors;
     QPixmap m_dotsTile;
     QPixmap m_checkerTile;
     double m_wheelAccumulator = 0;
+    tools::ToolSettings m_settings;
+    core::ColorBgra m_primary = core::ColorBgra::black();
+    core::ColorBgra m_secondary = core::ColorBgra::white();
+    std::optional<QPointF> m_cursorPos;
+    void rebuildSelectionPath();
+    QPainterPath m_selectionPath; ///< outline of the selection in image coordinates
+    class QTimer* m_antsTimer = nullptr;
+    int m_antsOffset = 0; ///< viewport coordinates for the brush preview
 };
 
 } // namespace zen::render

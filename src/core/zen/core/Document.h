@@ -3,6 +3,7 @@
 
 #include <zen/core/History.h>
 #include <zen/core/Layer.h>
+#include <zen/core/Selection.h>
 
 #include <functional>
 #include <memory>
@@ -17,6 +18,8 @@ struct DocumentChange {
         Layers,          ///< layers added, removed or reordered
         LayerProperties, ///< name, visibility, opacity or blend mode of `layerIndex`
         Metadata,        ///< e.g. resolution
+        Selection,       ///< selection changed; `rect` covers the old and new selection
+        Size,            ///< image size changed (crop, resize)
     };
     Kind kind = Kind::Pixels;
     Rect rect;
@@ -53,6 +56,12 @@ public:
     [[nodiscard]] int activeLayerIndex() const { return m_activeLayer; }
     void setActiveLayerIndex(int index);
 
+    /// Current selection; empty = nothing selected (everything editable).
+    [[nodiscard]] const Selection& selection() const { return m_selection; }
+    void setSelection(Selection selection);
+    /// Changes size, layers and selection in one step (crop and its undo).
+    void replaceContent(Size size, std::vector<Layer> layers, int activeIndex, Selection selection);
+
     [[nodiscard]] History& history() { return m_history; }
     [[nodiscard]] const History& history() const { return m_history; }
     void undo() { m_history.undo(*this); }
@@ -75,6 +84,7 @@ private:
     double m_dpiY = 96.0;
     std::vector<Layer> m_layers;
     int m_activeLayer = 0;
+    Selection m_selection;
     History m_history;
     std::vector<std::pair<int, Listener>> m_listeners;
     int m_nextListenerId = 1;

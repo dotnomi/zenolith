@@ -10,27 +10,28 @@ const std::vector<ToolInfo>& toolCatalog() {
     // Order, keys and groups as in the original.
     static const std::vector<ToolInfo> kCatalog = {
         {"rectangle-select", "TOOL-01", "Rectangle Select", "rectSelect", 'S',
-         "Click and drag to draw a rectangular selection."},
+         "Click and drag to draw a rectangular selection.", {ToolOption::SelectionMode}},
         {"move-pixels", "TOOL-02", "Move Selected Pixels", "movePixels", 'M',
-         "Drag to move the selected pixels."},
-        {"lasso-select", "TOOL-03", "Lasso Select", "lasso", 'S', "Drag to draw a freeform selection."},
+         "Drag to move, right-drag to rotate, drag the handles to scale. Press Enter to finish.",
+         {ToolOption::Interpolation, ToolOption::Finish}},
+        {"lasso-select", "TOOL-03", "Lasso Select", "lasso", 'S', "Drag to draw a freeform selection.", {ToolOption::SelectionMode}},
         {"move-selection", "TOOL-04", "Move Selection", "moveSelection", 'M',
-         "Drag to move only the selection outline."},
+         "Drag to move the selection outline, right-drag to rotate, drag the handles to scale.", {ToolOption::Finish}},
         {"ellipse-select", "TOOL-05", "Ellipse Select", "ellipseSelect", 'S',
-         "Click and drag to draw an elliptical selection."},
+         "Click and drag to draw an elliptical selection.", {ToolOption::SelectionMode}},
         {"zoom", "TOOL-06", "Zoom", "zoom", 'Z',
          "Left click to zoom in, right click to zoom out, drag a rectangle to zoom to that area."},
-        {"magic-wand", "TOOL-07", "Magic Wand", "magicWand", 'S', "Click to select an area of similar color."},
+        {"magic-wand", "TOOL-07", "Magic Wand", "magicWand", 'S', "Click to select an area of similar color.", {ToolOption::SelectionMode, ToolOption::FloodMode, ToolOption::Tolerance, ToolOption::Sampling}},
         {"pan", "TOOL-08", "Pan", "pan", 'H',
          "Drag to pan the view. Also available by holding the space bar."},
-        {"paint-bucket", "TOOL-09", "Paint Bucket", "bucket", 'F', "Click to fill an area with the primary color."},
+        {"paint-bucket", "TOOL-09", "Paint Bucket", "bucket", 'F', "Click to fill an area with the primary color.", {ToolOption::FloodMode, ToolOption::Tolerance, ToolOption::Sampling, ToolOption::Blend}},
         {"gradient", "TOOL-10", "Gradient", "gradient", 'G', "Drag to draw a gradient."},
         {"paintbrush", "TOOL-11", "Paintbrush", "paintbrush", 'B',
-         "Left click to draw with the primary color, right click to draw with the secondary color."},
-        {"eraser", "TOOL-12", "Eraser", "eraser", 'E', "Drag to make pixels transparent."},
-        {"pencil", "TOOL-13", "Pencil", "pencil", 'P', "Draws single pixels without antialiasing."},
+         "Left click to draw with the primary color, right click to draw with the secondary color.", {ToolOption::BrushWidth, ToolOption::Hardness, ToolOption::Antialias, ToolOption::Blend}},
+        {"eraser", "TOOL-12", "Eraser", "eraser", 'E', "Drag to make pixels transparent.", {ToolOption::BrushWidth, ToolOption::Hardness, ToolOption::Antialias}},
+        {"pencil", "TOOL-13", "Pencil", "pencil", 'P', "Draws single pixels without antialiasing.", {ToolOption::Blend}},
         {"color-picker", "TOOL-14", "Color Picker", "colorPicker", 'K',
-         "Left click to set the primary color, right click to set the secondary color."},
+         "Left click to set the primary color, right click to set the secondary color.", {ToolOption::PickerSize, ToolOption::Sampling}},
         {"clone-stamp", "TOOL-15", "Clone Stamp", "cloneStamp", 'L',
          "Ctrl+click to set the source, then paint."},
         {"recolor", "TOOL-16", "Recolor", "recolor", 'R', "Replaces the secondary color with the primary color."},
@@ -39,6 +40,15 @@ const std::vector<ToolInfo>& toolCatalog() {
         {"shapes", "TOOL-19", "Shapes", "shapes", 'O', "Drag to draw the shape."},
     };
     return kCatalog;
+}
+
+const ToolInfo& catalogInfo(std::string_view id) {
+    for (const ToolInfo& info : toolCatalog()) {
+        if (info.id == id) {
+            return info;
+        }
+    }
+    return toolCatalog().front();
 }
 
 void ToolRegistry::add(std::unique_ptr<Tool> tool) { m_tools.push_back(std::move(tool)); }
@@ -76,6 +86,17 @@ ToolRegistry ToolRegistry::createDefault() {
     ToolRegistry registry;
     registry.add(createZoomTool());
     registry.add(createPanTool());
+    registry.add(createRectangleSelectTool());
+    registry.add(createEllipseSelectTool());
+    registry.add(createLassoSelectTool());
+    registry.add(createMagicWandTool());
+    registry.add(createMoveSelectionTool());
+    registry.add(createMovePixelsTool());
+    registry.add(createPaintBucketTool());
+    registry.add(createPaintbrushTool());
+    registry.add(createEraserTool());
+    registry.add(createPencilTool());
+    registry.add(createColorPickerTool());
     return registry;
 }
 

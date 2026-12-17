@@ -57,6 +57,7 @@ const FileType* FileTypeRegistry::detect(ByteSpan data, const std::filesystem::p
 
 FileTypeRegistry FileTypeRegistry::createDefault() {
     FileTypeRegistry registry;
+    registry.add(createPdnFileType());
     registry.add(createPngFileType());
     registry.add(createJpegFileType());
     registry.add(createBmpFileType());

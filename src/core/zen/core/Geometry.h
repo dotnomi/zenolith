@@ -20,6 +20,12 @@ struct Point {
     friend bool operator==(const Point&, const Point&) = default;
 };
 
+struct PointF {
+    double x = 0;
+    double y = 0;
+    friend bool operator==(const PointF&, const PointF&) = default;
+};
+
 /// Axis-aligned rectangle; `right()`/`bottom()` are exclusive.
 struct Rect {
     int x = 0;

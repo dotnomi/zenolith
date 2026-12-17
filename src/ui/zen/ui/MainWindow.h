@@ -6,10 +6,12 @@
 #include <zen/tools/ToolRegistry.h>
 
 #include <QHash>
+#include <QPointF>
 #include <QWidget>
 
 #include <map>
 #include <memory>
+#include <vector>
 
 namespace zen::render {
 class CanvasView;
@@ -22,7 +24,7 @@ class ColorsPanel;
 class CommandBar;
 class FloatingPanel;
 class HistoryPanel;
-class ImageTab;
+class ImageTabBar;
 class LayersPanel;
 class OptionsBar;
 class StatusBar;
@@ -50,7 +52,7 @@ private:
     QList<FloatingPanel*> m_panels;
 };
 
-/// Main window. One document; tabs for several follow in phase 3.
+/// Main window with any number of open images in tabs (SHELL-04).
 class MainWindow : public QWidget {
     Q_OBJECT
 
@@ -66,15 +68,24 @@ public:
     bool openFile(const QString& path);
     void newDocument(core::Size size, double dpi = 96.0);
 
-    [[nodiscard]] core::Document* document() const { return m_document.get(); }
+    [[nodiscard]] core::Document* document() const { return m_document; }
+    [[nodiscard]] int imageCount() const { return int(m_images.size()); }
+    [[nodiscard]] int currentImageIndex() const;
+    void setCurrentImage(int index);
+    /// Closes the current image without asking.
+    void closeDocument();
+    [[nodiscard]] QStringList recentFiles() const;
     [[nodiscard]] ActionCatalog& actions() const { return *m_actions; }
     [[nodiscard]] render::CanvasView* canvas() const;
     [[nodiscard]] QString currentToolId() const { return m_toolId; }
     [[nodiscard]] QString documentName() const;
     void setTool(const QString& id);
+    /// Floating panels as separate windows (WIN-DETACH) or in the workspace.
+    void setPanelsDetached(bool detached);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void moveEvent(QMoveEvent* event) override;
     void changeEvent(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void showEvent(QShowEvent* event) override;
@@ -82,10 +93,48 @@ protected:
 
 private:
     void bindActions();
-    void setDocument(std::unique_ptr<core::Document> document, const QString& path, const QString& typeId);
-    void closeDocument();
+    struct OpenImage {
+        std::unique_ptr<core::Document> document;
+        QString path;
+        QString typeId;
+        bool optionsChosen = false;
+        double viewScale = 0; ///< 0 = never shown yet
+        QPointF viewCenter;
+        int listenerId = 0;
+    };
+    void addDocument(std::unique_ptr<core::Document> document, const QString& path, const QString& typeId);
+    void closeImage(int index);
+    /// Asks about unsaved changes (and switches to that image to do so).
+    bool maybeSaveImage(int index);
+    bool closeAll();
+    void saveAll();
+    [[nodiscard]] int indexOf(const core::Document* document) const;
+    [[nodiscard]] QString imageName(const OpenImage& image) const;
+    void updateTab(int index);
+    void addRecentFile(const QString& path);
+    [[nodiscard]] QString currentPath() const { return m_current ? m_current->path : QString(); }
     void onDocumentChanged(const core::DocumentChange& change);
     void onHistoryChanged();
+    void updateSelectionStatus();
+    void showResizeDialog();
+    void showCanvasSizeDialog();
+    void showLayerProperties(int index);
+    void importLayerFromFile();
+    // Clipboard (EDIT-03 … EDIT-10)
+    void copyToClipboard(bool merged);
+    void cutToClipboard();
+    enum class PasteTarget { Layer, NewLayer, NewImage };
+    void paste(PasteTarget target);
+    void copySelectionOutline();
+    void pasteSelectionOutline(int mode);
+    [[nodiscard]] bool clipboardHasImage() const;
+    [[nodiscard]] QList<std::pair<QString, FloatingPanel*>> panels() const;
+    void loadPanelOffsets();
+    void savePanelOffsets() const;
+    static bool panelsDetachedByDefault();
+    void openPalette();
+    void savePaletteAs();
+    static QString paletteFolder();
     void updateTitle();
     void updateActionStates();
     void togglePanel(const QString& actionId, FloatingPanel* panel, bool visible);
@@ -109,7 +158,7 @@ private:
     TitleBar* m_titleBar;
     CommandBar* m_commandBar;
     OptionsBar* m_optionsBar;
-    ImageTab* m_imageTab;
+    ImageTabBar* m_tabs;
     Workspace* m_workspace;
     StatusBar* m_statusBar;
     ToolsPanel* m_toolsPanel;
@@ -117,16 +166,16 @@ private:
     LayersPanel* m_layersPanel;
     ColorsPanel* m_colorsPanel;
 
-    std::unique_ptr<core::Document> m_document;
-    int m_listenerId = 0;
-    QString m_path;
-    QString m_typeId;
-    bool m_optionsChosen = false;
+    std::vector<std::unique_ptr<OpenImage>> m_images;
+    OpenImage* m_current = nullptr;
+    core::Document* m_document = nullptr; ///< document of the current image
     std::map<QString, io::PropertyValues> m_saveOptions;
     core::Size m_lastNewSize{800, 600};
     QString m_toolId;
     bool m_resizeCursor = false;
     bool m_shown = false;
+    bool m_followingMove = false;
+    QHash<QString, QPoint> m_panelOffsets; ///< undocked panels: offset to the main window
 };
 
 } // namespace zen::ui

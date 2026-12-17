@@ -2,17 +2,23 @@
 #pragma once
 
 #include <zen/core/Document.h>
+#include <zen/core/ImageOperations.h>
 #include <zen/io/FileType.h>
 
 #include <QDialog>
 #include <QStringList>
 #include <QTimer>
 
+class QButtonGroup;
+class QCheckBox;
 class QComboBox;
+class QLineEdit;
+class QRadioButton;
 class QDoubleSpinBox;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
+class QSlider;
 class QSpinBox;
 class QVBoxLayout;
 
@@ -71,6 +77,14 @@ public:
     [[nodiscard]] core::Size imageSize() const;
     [[nodiscard]] double dpi() const;
 
+protected:
+    /// For "Resize" and "Canvas Size", which use the same fields.
+    NewImageDialog(const QString& title, core::Size initial, double dpi, bool linked, QWidget* parent);
+    void setImageSize(core::Size size);
+    void setFieldsEnabled(bool enabled);
+    /// After every change of the pixel dimensions (e.g. update the percent field).
+    virtual void pixelSizeChanged() {}
+
 private:
     void onPixelsChanged(bool widthChanged);
     void onPrintChanged(bool widthChanged);
@@ -90,6 +104,91 @@ private:
     IconButton* m_linkPrint;
     double m_aspect = 1.0;
     bool m_updating = false;
+};
+
+/// DLG-RESIZE: Image ▸ Resize. By percentage or absolute, interpolation, gamma correction.
+class ResizeImageDialog : public NewImageDialog {
+    Q_OBJECT
+public:
+    ResizeImageDialog(core::Size current, double dpi, QWidget* parent);
+    [[nodiscard]] core::ResamplingMode resamplingMode() const;
+    [[nodiscard]] bool gammaCorrect() const;
+
+protected:
+    void pixelSizeChanged() override;
+
+private:
+    core::Size m_original;
+    QRadioButton* m_byPercent;
+    QDoubleSpinBox* m_percent;
+    QComboBox* m_resampling;
+    QCheckBox* m_gamma;
+    bool m_syncing = false;
+};
+
+/// DLG-CANVAS: Image ▸ Canvas Size. Like DLG-RESIZE, plus anchor (3 × 3) and fill.
+class CanvasSizeDialog : public NewImageDialog {
+    Q_OBJECT
+public:
+    CanvasSizeDialog(core::Size current, double dpi, core::ColorBgra primary, core::ColorBgra secondary,
+                     QWidget* parent);
+    [[nodiscard]] core::Anchor anchor() const;
+    void setAnchor(core::Anchor anchor);
+    /// nullopt = transparent
+    [[nodiscard]] std::optional<core::ColorBgra> fill() const;
+
+protected:
+    void pixelSizeChanged() override;
+
+private:
+    core::Size m_original;
+    QRadioButton* m_byPercent;
+    QDoubleSpinBox* m_percent;
+    QComboBox* m_anchorCombo;
+    QButtonGroup* m_anchorButtons;
+    QComboBox* m_fill;
+    core::ColorBgra m_primary;
+    core::ColorBgra m_secondary;
+    bool m_syncing = false;
+};
+
+/// DLG-LAYERPROPS: name, visible, blend mode, opacity with live preview in the image.
+/// Cancel restores the initial state; OK creates a history entry.
+class LayerPropertiesDialog : public ModernDialog {
+    Q_OBJECT
+public:
+    LayerPropertiesDialog(core::Document& document, int layerIndex, QWidget* parent);
+    [[nodiscard]] core::LayerProperties properties() const;
+    /// Applies the result (after exec()): revert the preview and set it as a history step.
+    bool commit();
+
+private:
+    void preview();
+
+    core::Document& m_document;
+    int m_index;
+    core::LayerProperties m_original;
+    QLineEdit* m_name;
+    QSlider* m_opacitySlider;
+    QSpinBox* m_opacity;
+    QComboBox* m_blend;
+    QCheckBox* m_visible;
+};
+
+/// DLG-COLOR: pick a color with color wheel, sliders, hex, transparency and palette.
+/// Shows old and new color side by side; Cancel leaves the color unchanged.
+/// Still open ⚠︎: "Less/More" toggle and screen color picker (needs the desktop portal).
+class ColorDialog : public ModernDialog {
+    Q_OBJECT
+
+public:
+    ColorDialog(const QString& title, const QColor& color, const QVector<QColor>& palette, QWidget* parent);
+    [[nodiscard]] QColor color() const;
+    void setColor(const QColor& color);
+
+private:
+    class ColorEditor* m_editor;
+    class ColorComparison* m_comparison;
 };
 
 /// DLG-SAVEOPT: generated from a format's property schema, with file size.

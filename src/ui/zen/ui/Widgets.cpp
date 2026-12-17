@@ -6,8 +6,13 @@
 
 #include <QAction>
 #include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QSpinBox>
+#include <QWheelEvent>
 
 namespace zen::ui {
 
@@ -304,6 +309,174 @@ void Chip::paintEvent(QPaintEvent* /*event*/) {
         paintIcon(p, QStringLiteral("chevronDown"), QRectF(width() - 22, (height() - 14) / 2.0, 14, 14),
                   m_accent ? fg : secondary);
     }
+}
+
+// --- OptionSpin -------------------------------------------------------------------------------
+
+OptionSpin::OptionSpin(const QString& label, int minimum, int maximum, const QString& suffix, QWidget* parent)
+    : QWidget(parent), m_spin(new QSpinBox(this)) {
+    setFixedHeight(m::controlHeight);
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(10, 0, 2, 0);
+    layout->setSpacing(4);
+    auto* text = new QLabel(label, this);
+    text->setProperty("role", QStringLiteral("secondary"));
+    layout->addWidget(text);
+    m_spin->setRange(minimum, maximum);
+    m_spin->setSuffix(suffix);
+    m_spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    m_spin->setFrame(false);
+    m_spin->setAccessibleName(label);
+    m_spin->setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium));
+    m_spin->setStyleSheet(QStringLiteral("QSpinBox { background: transparent; border: none; padding: 0; min-height: 0; }"));
+    m_spin->setFixedWidth(QFontMetrics(m_spin->font()).horizontalAdvance(QString::number(maximum) + suffix) + 8);
+    layout->addWidget(m_spin);
+    auto* more = new IconButton(QStringLiteral("chevronDown"), IconButton::Variant::Ghost, this);
+    more->setButtonSize(24);
+    more->setIconSize(14);
+    more->setToolTip(QStringLiteral("Presets"));
+    more->setFocusPolicy(Qt::NoFocus);
+    layout->addWidget(more);
+    connect(m_spin, &QSpinBox::valueChanged, this, &OptionSpin::valueChanged);
+    connect(more, &QAbstractButton::clicked, this, [this, more] {
+        if (m_presets.isEmpty()) {
+            return;
+        }
+        QMenu menu(this);
+        for (int preset : m_presets) {
+            QAction* a = menu.addAction(QString::number(preset) + m_spin->suffix());
+            a->setCheckable(true);
+            a->setChecked(preset == m_spin->value());
+            connect(a, &QAction::triggered, this, [this, preset] { m_spin->setValue(preset); });
+        }
+        menu.exec(more->mapToGlobal(QPoint(0, more->height() + 6)));
+    });
+}
+
+void OptionSpin::setValue(int value) { m_spin->setValue(value); }
+int OptionSpin::value() const { return m_spin->value(); }
+
+void OptionSpin::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Theme::color(&ThemeColors::bgControl));
+    p.drawRoundedRect(QRectF(rect()), m::controlRadius, m::controlRadius);
+    if (m_spin->hasFocus()) {
+        p.setPen(QPen(Theme::color(&ThemeColors::accent), 1.5));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), m::controlRadius, m::controlRadius);
+    }
+}
+
+// --- OptionSlider -----------------------------------------------------------------------------
+
+namespace {
+constexpr int kSliderTrack = 88;
+}
+
+OptionSlider::OptionSlider(const QString& label, int minimum, int maximum, const QString& unit, QWidget* parent)
+    : QWidget(parent), m_label(label), m_unit(unit), m_min(minimum), m_max(maximum), m_value(minimum) {
+    setFixedHeight(m::controlHeight);
+    setFocusPolicy(Qt::StrongFocus);
+    setCursor(Qt::PointingHandCursor);
+    setAccessibleName(label);
+    setFixedWidth(sizeHint().width());
+}
+
+QSize OptionSlider::sizeHint() const {
+    const QFontMetrics label(Theme::font(tokens::font::sizeBody));
+    const QFontMetrics value(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium));
+    const int valueWidth = value.horizontalAdvance(QString::number(m_max) + m_unit);
+    return {10 + label.horizontalAdvance(m_label) + 10 + kSliderTrack + 12 + valueWidth + 10, m::controlHeight};
+}
+
+QRectF OptionSlider::trackRect() const {
+    const QFontMetrics label(Theme::font(tokens::font::sizeBody));
+    const double x = 10 + label.horizontalAdvance(m_label) + 10;
+    return {x, height() / 2.0 - 2, double(kSliderTrack), 4};
+}
+
+void OptionSlider::setValue(int value) {
+    value = std::clamp(value, m_min, m_max);
+    if (value == m_value) {
+        return;
+    }
+    m_value = value;
+    setAccessibleDescription(QString::number(value) + m_unit);
+    update();
+    emit valueChanged(value);
+}
+
+void OptionSlider::setFromPosition(double x) {
+    const QRectF t = trackRect();
+    const double f = std::clamp((x - t.left()) / t.width(), 0.0, 1.0);
+    setValue(int(std::lround(m_min + f * (m_max - m_min))));
+}
+
+void OptionSlider::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        setFromPosition(event->position().x());
+    }
+}
+
+void OptionSlider::mouseMoveEvent(QMouseEvent* event) {
+    if (event->buttons() & Qt::LeftButton) {
+        setFromPosition(event->position().x());
+    }
+}
+
+void OptionSlider::wheelEvent(QWheelEvent* event) {
+    setValue(m_value + (event->angleDelta().y() > 0 ? 1 : -1) * std::max(1, (m_max - m_min) / 20));
+    event->accept();
+}
+
+void OptionSlider::keyPressEvent(QKeyEvent* event) {
+    switch (event->key()) {
+    case Qt::Key_Left:
+    case Qt::Key_Down:
+        setValue(m_value - 1);
+        break;
+    case Qt::Key_Right:
+    case Qt::Key_Up:
+        setValue(m_value + 1);
+        break;
+    case Qt::Key_PageDown:
+        setValue(m_value - 10);
+        break;
+    case Qt::Key_PageUp:
+        setValue(m_value + 10);
+        break;
+    default:
+        QWidget::keyPressEvent(event);
+    }
+}
+
+void OptionSlider::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Theme::color(&ThemeColors::bgControl));
+    p.drawRoundedRect(QRectF(rect()), m::controlRadius, m::controlRadius);
+    p.setFont(Theme::font(tokens::font::sizeBody));
+    p.setPen(Theme::color(&ThemeColors::textSecondary));
+    p.drawText(QRectF(10, 0, width(), height()), Qt::AlignVCenter | Qt::AlignLeft, m_label);
+    const QRectF t = trackRect();
+    const double f = m_max > m_min ? double(m_value - m_min) / (m_max - m_min) : 0.0;
+    p.setPen(Qt::NoPen);
+    p.setBrush(Theme::color(&ThemeColors::bgControlPressed));
+    p.drawRoundedRect(t, 2, 2);
+    p.setBrush(Theme::color(&ThemeColors::accent));
+    p.drawRoundedRect(QRectF(t.left(), t.top(), t.width() * f, t.height()), 2, 2);
+    const QPointF knob(t.left() + t.width() * f, t.center().y());
+    p.setBrush(QColor(0, 0, 0, 40));
+    p.drawEllipse(knob + QPointF(0, 1), 7, 7);
+    p.setBrush(Qt::white);
+    p.setPen(QPen(hasFocus() ? Theme::color(&ThemeColors::accent) : Theme::color(&ThemeColors::borderControl), 1));
+    p.drawEllipse(knob, 6.5, 6.5);
+    p.setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium));
+    p.setPen(Theme::color(&ThemeColors::textPrimary));
+    p.drawText(QRectF(0, 0, width() - 10, height()), Qt::AlignVCenter | Qt::AlignRight, QString::number(m_value) + m_unit);
 }
 
 // --- Switch -----------------------------------------------------------------------------------

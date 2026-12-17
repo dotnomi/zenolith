@@ -31,5 +31,19 @@ private:
 
 std::unique_ptr<Tool> createZoomTool();
 std::unique_ptr<Tool> createPanTool();
+std::unique_ptr<Tool> createRectangleSelectTool();
+std::unique_ptr<Tool> createEllipseSelectTool();
+std::unique_ptr<Tool> createLassoSelectTool();
+std::unique_ptr<Tool> createMagicWandTool();
+std::unique_ptr<Tool> createMoveSelectionTool();
+std::unique_ptr<Tool> createMovePixelsTool();
+std::unique_ptr<Tool> createPaintBucketTool();
+std::unique_ptr<Tool> createPaintbrushTool();
+std::unique_ptr<Tool> createEraserTool();
+std::unique_ptr<Tool> createPencilTool();
+std::unique_ptr<Tool> createColorPickerTool();
+
+/// Catalog entry for a tool ID (for info() implementations).
+[[nodiscard]] const ToolInfo& catalogInfo(std::string_view id);
 
 } // namespace zen::tools

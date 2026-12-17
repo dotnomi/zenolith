@@ -109,6 +109,7 @@ render::CanvasColors Theme::canvasColors() {
     cc.panelShadow = fromArgb(c.shadow);
     cc.checkerA = fromArgb(c.checkerA);
     cc.checkerB = fromArgb(c.checkerB);
+    cc.handleBorder = fromArgb(c.accent);
     return cc;
 }
 

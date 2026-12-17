@@ -2,6 +2,8 @@
 # Tools without a Qt dependency; the canvas provides the ToolContext.
 add_library(zen_tools STATIC
     zen/tools/NavigationTools.cpp
+    zen/tools/PaintTools.cpp
+    zen/tools/SelectionTools.cpp
     zen/tools/Tool.h
     zen/tools/ToolRegistry.cpp zen/tools/ToolRegistry.h
     zen/tools/ZoomLevels.cpp zen/tools/ZoomLevels.h

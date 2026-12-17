@@ -6,6 +6,6 @@ namespace zen::ui::build {
 
 inline constexpr const char* kProjectName = "@ZEN_PROJECT_NAME@";
 inline constexpr const char* kAppId = "@ZEN_APP_ID@";
-inline constexpr const char* kVersion = "@PROJECT_VERSION@";
+inline constexpr const char* kVersion = "@ZEN_VERSION@";
 
 } // namespace zen::ui::build

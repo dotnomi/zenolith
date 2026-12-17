@@ -2,9 +2,15 @@
 #pragma once
 
 #include <zen/core/Document.h>
+#include <zen/core/Raster.h>
+#include <zen/core/Selection.h>
+#include <zen/core/Transform.h>
+
+#include <array>
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace zen::tools {
 
@@ -26,13 +32,56 @@ struct PointerEvent {
     Modifiers modifiers;
 };
 
-enum class CursorShape { Arrow, Crosshair, ZoomIn, ZoomOut, OpenHand, ClosedHand };
+enum class CursorShape { Arrow, Crosshair, ZoomIn, ZoomOut, OpenHand, ClosedHand, Move, SizeHor, SizeVer, SizeFDiag, SizeBDiag, Rotate };
 
 struct RectF {
     double x = 0;
     double y = 0;
     double width = 0;
     double height = 0;
+};
+
+/// Dashed frame (quadrilateral in image coordinates) with handles, e.g. while moving.
+struct OverlayFrame {
+    std::array<core::PointF, 4> corners{}; ///< top left, top right, bottom right, bottom left
+    bool handles = true;
+};
+
+/// Sampling source for Paint Bucket, Magic Wand and Color Picker (OPT-09).
+enum class SampleSource { Layer, Image };
+
+/// Tool options. The values apply across tools as in the
+/// original: the brush width of Paintbrush and Eraser is the same setting ⚠︎.
+struct ToolSettings {
+    int brushWidth = 2;                                  ///< OPT-02, pixels
+    int hardness = 75;                                   ///< OPT-03, percent
+    bool antialias = true;                               ///< OPT-05
+    core::PaintBlend blend = core::PaintBlend::Normal;   ///< OPT-06 (Normal/Overwrite)
+    core::FloodMode floodMode = core::FloodMode::Contiguous; ///< OPT-07
+    int tolerance = 50;                                  ///< OPT-08, percent
+    SampleSource sampling = SampleSource::Layer;         ///< OPT-09
+    int pickerSize = 1;                                  ///< Color Picker: side length (1, 3, 5, …)
+    core::SelectionMode selectionMode = core::SelectionMode::Replace; ///< OPT-01
+    core::Interpolation interpolation = core::Interpolation::Bicubic; ///< move tools
+
+    [[nodiscard]] core::BrushShape brush() const {
+        return {double(brushWidth), hardness / 100.0, antialias};
+    }
+};
+
+/// Options a tool shows in the context bar.
+enum class ToolOption {
+    SelectionMode,
+    BrushWidth,
+    Hardness,
+    Antialias,
+    Blend,
+    FloodMode,
+    Tolerance,
+    Sampling,
+    PickerSize,
+    Interpolation, ///< moving: nearest neighbor / bilinear / bicubic
+    Finish,        ///< "Finish" button (= Enter)
 };
 
 /// What a tool needs from the canvas. The canvas (render) implements it.
@@ -50,6 +99,14 @@ public:
     virtual void setCursor(CursorShape shape) = 0;
     /// Dashed rectangle over the image (e.g. zoom frame); nullopt hides it.
     virtual void setOverlayRect(std::optional<RectF> docRect) = 0;
+    /// Frame with handles (moving, rectangle selection); nullopt hides it.
+    virtual void setOverlayFrame(std::optional<OverlayFrame> frame) = 0;
+
+    [[nodiscard]] virtual ToolSettings& settings() = 0;
+    [[nodiscard]] virtual core::ColorBgra primaryColor() const = 0;
+    [[nodiscard]] virtual core::ColorBgra secondaryColor() const = 0;
+    virtual void setPrimaryColor(core::ColorBgra color) = 0;
+    virtual void setSecondaryColor(core::ColorBgra color) = 0;
 };
 
 struct ToolInfo {
@@ -59,6 +116,7 @@ struct ToolInfo {
     std::string iconName;   ///< resources/icons
     char shortcutKey = 0;   ///< key without modifiers
     std::string statusHint; ///< hint in the status bar
+    std::vector<ToolOption> options = {}; ///< context bar
 };
 
 /// A tool.
@@ -78,6 +136,17 @@ public:
     virtual bool commit(ToolContext& /*ctx*/) { return true; }
     /// Esc
     virtual void cancel(ToolContext& /*ctx*/) {}
+    /// The document was changed outside the tool (undo, menu commands,
+    /// layer switch). Tools with intermediate state discard it here.
+    virtual void documentChanged(ToolContext& /*ctx*/) {}
+    /// Paste (EDIT-07): take over `image` floating at `origin`. Only "Move Selected Pixels"
+    /// can do that; returns false for other tools.
+    virtual bool beginPaste(ToolContext& /*ctx*/, core::ImageBuffer /*image*/, core::Point /*origin*/,
+                            const std::string& /*historyName*/) {
+        return false;
+    }
+    /// Diameter of the brush preview at the cursor in image pixels (0 = none).
+    [[nodiscard]] virtual double brushPreviewDiameter(const ToolSettings& /*s*/) const { return 0; }
 };
 
 } // namespace zen::tools

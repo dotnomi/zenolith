@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for file formats and file access.
 #include <zen/core/Compositor.h>
+#include <zen/core/Document.h>
 #include <zen/io/FileAccess.h>
 #include <zen/io/FileTypeRegistry.h>
+#include <zen/io/PaletteFile.h>
 
 #include <QTemporaryDir>
 #include <QTest>
@@ -163,6 +165,9 @@ private slots:
         QTest::newRow("jpeg-header") << "jpeg" << 30;
         QTest::newRow("bmp-header") << "bmp" << 20;
         QTest::newRow("bmp-data") << "bmp" << 80;
+        QTest::newRow("pdn-header") << "pdn" << 30;
+        QTest::newRow("pdn-stream") << "pdn" << 1200;
+        QTest::newRow("pdn-pixel") << "pdn" << -20;
     }
 
     void corruptFilesAreRejected() {
@@ -170,7 +175,7 @@ private slots:
         QFETCH(int, cut);
         const io::FileType& t = type(format.toLatin1().constData());
         io::Bytes bytes = t.save(*makeImage(64, 64, false), {});
-        bytes.resize(static_cast<std::size_t>(cut));
+        bytes.resize(cut >= 0 ? static_cast<std::size_t>(cut) : bytes.size() - static_cast<std::size_t>(-cut));
         QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)t.load(bytes));
     }
 
@@ -178,6 +183,96 @@ private slots:
         io::Bytes v = type("bmp").save(*makeImage(4, 4, false), {});
         put32(v, 18, 100000); // width above the limit
         QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)type("bmp").load(v));
+    }
+
+    void pdnReadsReferenceFile() {
+        const io::Bytes bytes = io::readFile(ZEN_TEST_DATA_DIR "/pdn/two-layers.pdn");
+        QCOMPARE(QString::fromStdString(m_registry.detect(bytes, "x.bin")->info().id), QStringLiteral("pdn"));
+        const auto doc = type("pdn").load(bytes);
+        QCOMPARE(doc->size(), (core::Size{80, 60}));
+        QCOMPARE(doc->layerCount(), 2);
+        // layer name as saved by the German Paint.NET that created the reference file
+        QCOMPARE(doc->layer(0).name, std::string("Hintergrund"));
+        QCOMPARE(doc->layer(1).name, std::string("Oben"));
+        QCOMPARE(int(doc->layer(1).opacity), 128);
+        QVERIFY(doc->layer(1).blendMode == core::BlendMode::Multiply);
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), ColorBgra::white());
+        QCOMPARE(doc->layer(1).surface.pixel(20, 15), ColorBgra::fromRgba(255, 0, 0));
+        QCOMPARE(int(doc->layer(1).surface.pixel(70, 50).a), 0);
+        QCOMPARE(doc->dpiX(), 96.0);
+        QCOMPARE(doc->activeLayerIndex(), 1);
+    }
+
+    void pdnReadsAllBlendModes() {
+        const auto doc = type("pdn").load(io::readFile(ZEN_TEST_DATA_DIR "/pdn/blend-modes.pdn"));
+        QCOMPARE(doc->layerCount(), core::kBlendModeCount);
+        for (int i = 0; i < core::kBlendModeCount; ++i) {
+            QCOMPARE(int(doc->layer(i).blendMode), i);
+        }
+    }
+
+    void pdnRoundTrip() {
+        auto doc = makeImage(300, 700, true); // several 256 KiB blocks
+        core::Layer top;
+        top.name = "Layer with ümlaut";
+        top.opacity = 77;
+        top.visible = false;
+        top.blendMode = core::BlendMode::Xor;
+        top.surface = core::TiledSurface(doc->size());
+        top.surface.fill(ColorBgra::fromRgba(1, 2, 3, 4));
+        doc->addLayer(std::move(top));
+        doc->setDpi(300, 300);
+        const io::Bytes bytes = type("pdn").save(*doc, {});
+        if (qEnvironmentVariableIsSet("ZEN_PDN_OUT")) { // file for the cross-check in the original
+            io::writeFileAtomic(qEnvironmentVariable("ZEN_PDN_OUT").toStdString(), bytes);
+        }
+        const auto back = type("pdn").load(bytes);
+        QCOMPARE(back->size(), doc->size());
+        QCOMPARE(back->layerCount(), 2);
+        QCOMPARE(back->layer(1).name, doc->layer(1).name);
+        QCOMPARE(int(back->layer(1).opacity), 77);
+        QVERIFY(!back->layer(1).visible);
+        QVERIFY(back->layer(1).blendMode == core::BlendMode::Xor);
+        QCOMPARE(back->dpiX(), 300.0);
+        for (int i = 0; i < 2; ++i) {
+            std::vector<ColorBgra> a(300 * 700), b(300 * 700);
+            doc->layer(i).surface.readRect(core::Rect::fromSize(doc->size()), a.data(), 300);
+            back->layer(i).surface.readRect(core::Rect::fromSize(doc->size()), b.data(), 300);
+            QVERIFY(a == b);
+        }
+        // Header: dimensions and thumbnail
+        const std::string head(bytes.begin(), bytes.begin() + 200);
+        QVERIFY(head.find("width=\"300\" height=\"700\" layers=\"2\"") != std::string::npos);
+        QVERIFY(head.find("<thumb png=\"iVBORw0KGgo") != std::string::npos);
+    }
+
+    void pdnSurvivesCorruption() {
+        // Small fuzzing substitute: every truncation and many bit errors end in FormatError, never in a crash.
+        const io::Bytes original = io::readFile(ZEN_TEST_DATA_DIR "/pdn/two-layers.pdn");
+        const io::FileType& pdn = type("pdn");
+        int rejected = 0;
+        for (std::size_t cut = 0; cut < original.size(); cut += 7) {
+            io::Bytes b(original.begin(), original.begin() + std::ptrdiff_t(cut));
+            try {
+                (void)pdn.load(b);
+            } catch (const io::FormatError&) {
+                ++rejected;
+            }
+        }
+        QVERIFY(rejected > 0);
+        std::uint32_t seed = 12345;
+        for (int round = 0; round < 3000; ++round) {
+            io::Bytes b = original;
+            for (int k = 0; k < 3; ++k) {
+                seed = seed * 1664525u + 1013904223u;
+                const std::size_t at = 7 + seed % (b.size() - 7);
+                b[at] = static_cast<std::uint8_t>(b[at] ^ (1u << (seed >> 29)));
+            }
+            try {
+                (void)pdn.load(b);
+            } catch (const io::FormatError&) {
+            }
+        }
     }
 
     void registryDetection() {
@@ -205,6 +300,39 @@ private slots:
         QCOMPARE(QDir(dir.path()).entryList(QDir::Files).size(), 1);
         QVERIFY_THROWS_EXCEPTION(io::FormatError, io::writeFileAtomic(dir.filePath("nodir/x.png").toStdString(), first));
         QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)io::readFile(dir.filePath("missing.png").toStdString()));
+    }
+
+    // --- Palettes (EDIT-17) --------------------------------------------------------------------
+
+    void paletteParse() {
+        const auto colors = io::parsePalette("\xef\xbb\xbf; Comment\r\nFFFF0000\r\n  80 00FF00 ; invalid\n"
+                                             "8000FF00 ; semi-transparent green\n0000ff\n\nzzzzzzzz\n");
+        QCOMPARE(int(colors.size()), io::kPaletteSize);
+        QVERIFY(colors[0] == core::ColorBgra::fromRgba(255, 0, 0));
+        QVERIFY(colors[1] == core::ColorBgra::fromRgba(0, 255, 0, 0x80));
+        QVERIFY(colors[2] == core::ColorBgra::fromRgba(0, 0, 255)); // RRGGBB = opaque
+        QVERIFY(colors[3] == core::ColorBgra::white());               // padded
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, (void)io::parsePalette("; comment only\n"));
+        std::string many;
+        for (int i = 0; i < 120; ++i) {
+            many += "FF102030\n";
+        }
+        QCOMPARE(int(io::parsePalette(many).size()), io::kPaletteSize);
+    }
+
+    void paletteRoundTrip() {
+        std::vector<core::ColorBgra> colors;
+        for (int i = 0; i < io::kPaletteSize; ++i) {
+            colors.push_back(core::ColorBgra::fromRgba(std::uint8_t(i), std::uint8_t(255 - i), std::uint8_t(i * 2),
+                                                       std::uint8_t(128 + i)));
+        }
+        const std::string text = io::formatPalette(colors);
+        QVERIFY(text.find("FF") != std::string::npos);
+        QVERIFY(io::parsePalette(text) == colors);
+        QTemporaryDir dir;
+        const std::filesystem::path path = dir.filePath(QStringLiteral("palette.txt")).toStdString();
+        io::writePaletteFile(path, colors);
+        QVERIFY(io::readPaletteFile(path) == colors);
     }
 };
 

@@ -17,6 +17,8 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMouseEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QPainter>
 #include <QPainterPath>
 #include <QSlider>
@@ -295,7 +297,157 @@ void OptionsBar::setTool(const tools::ToolInfo& info) {
     const QString name = QString::fromStdString(info.name);
     m_toolChip->setValue(name.section(u' ', 0, 0));
     m_toolChip->setAccessibleName(QStringLiteral("Tool: ") + name);
-    // Zoom and Pan have no options (as in the original). Painting tools follow in phase 2.
+
+    while (QLayoutItem* item = m_options->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->deleteLater();
+        }
+        delete item;
+    }
+    if (!m_settings) {
+        return;
+    }
+    bool first = true;
+    for (tools::ToolOption option : info.options) {
+        // Antialiasing and blend mode sit set apart at the end, as in the design.
+        if (!first && (option == tools::ToolOption::Antialias ||
+                       (option == tools::ToolOption::Blend &&
+                        std::ranges::find(info.options, tools::ToolOption::Antialias) == info.options.end()))) {
+            m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+        }
+        addOption(option);
+        first = false;
+    }
+}
+
+void OptionsBar::addChoice(const QString& label, const QString& icon, const QStringList& values, int current,
+                           std::function<void(int)> apply) {
+    auto* chip = new Chip(this);
+    chip->setLabel(label);
+    chip->setIconName(icon);
+    chip->setValue(values.value(current));
+    chip->setToolTip(label.isEmpty() ? values.value(current) : label);
+    chip->setProperty("choice", current);
+    m_options->addWidget(chip, 0, Qt::AlignVCenter);
+    connect(chip, &QAbstractButton::clicked, this, [this, chip, values, apply] {
+        QMenu menu(this);
+        for (int i = 0; i < values.size(); ++i) {
+            QAction* a = menu.addAction(values[i]);
+            a->setCheckable(true);
+            a->setChecked(i == chip->property("choice").toInt());
+            connect(a, &QAction::triggered, this, [this, chip, values, apply, i] {
+                chip->setValue(values[i]);
+                chip->setProperty("choice", i);
+                apply(i);
+                emit settingsChanged();
+            });
+        }
+        menu.exec(chip->mapToGlobal(QPoint(0, chip->height() + 4)));
+    });
+}
+
+void OptionsBar::addOption(tools::ToolOption option) {
+    tools::ToolSettings& s = *m_settings;
+    switch (option) {
+    case tools::ToolOption::SelectionMode: {
+        static const core::SelectionMode modes[] = {core::SelectionMode::Replace, core::SelectionMode::Union,
+                                                     core::SelectionMode::Exclude, core::SelectionMode::Intersect,
+                                                     core::SelectionMode::Xor};
+        int current = 0;
+        for (int i = 0; i < 5; ++i) {
+            current = modes[i] == s.selectionMode ? i : current;
+        }
+        addChoice(QStringLiteral("Selection mode"), QString(),
+                  {QStringLiteral("Replace"), QStringLiteral("Union (Ctrl)"),
+                   QStringLiteral("Exclude (right click)"), QStringLiteral("Intersect (Alt)"),
+                   QStringLiteral("Invert (Ctrl + right click)")},
+                  current, [this](int i) { m_settings->selectionMode = modes[i]; });
+        break;
+    }
+    case tools::ToolOption::BrushWidth: {
+        auto* spin = new OptionSpin(QStringLiteral("Size"), 1, 2000, QStringLiteral(" px"), this);
+        spin->setPresets({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150,
+                          175, 200, 250, 300, 400, 500, 750, 1000});
+        spin->setValue(s.brushWidth);
+        spin->setObjectName(QStringLiteral("optionBrushWidth"));
+        connect(spin, &OptionSpin::valueChanged, this, [this](int v) {
+            m_settings->brushWidth = v;
+            emit settingsChanged();
+        });
+        m_options->addWidget(spin, 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::Hardness:
+    case tools::ToolOption::Tolerance: {
+        const bool hardness = option == tools::ToolOption::Hardness;
+        auto* slider = new OptionSlider(hardness ? QStringLiteral("Hardness") : QStringLiteral("Tolerance"), 0, 100,
+                                        QStringLiteral(" %"), this);
+        slider->setValue(hardness ? s.hardness : s.tolerance);
+        slider->setObjectName(hardness ? QStringLiteral("optionHardness") : QStringLiteral("optionTolerance"));
+        connect(slider, &OptionSlider::valueChanged, this, [this, hardness](int v) {
+            (hardness ? m_settings->hardness : m_settings->tolerance) = v;
+            emit settingsChanged();
+        });
+        m_options->addWidget(slider, 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::Antialias:
+        addChoice(QString(), QStringLiteral("antialias"), {QStringLiteral("Antialiasing"), QStringLiteral("Antialiasing off")},
+                  s.antialias ? 0 : 1, [this](int i) { m_settings->antialias = i == 0; });
+        break;
+    case tools::ToolOption::Blend:
+        addChoice(QString(), QStringLiteral("blend"), {QStringLiteral("Normal"), QStringLiteral("Overwrite")},
+                  s.blend == core::PaintBlend::Overwrite ? 1 : 0, [this](int i) {
+                      m_settings->blend = i == 1 ? core::PaintBlend::Overwrite : core::PaintBlend::Normal;
+                  });
+        break;
+    case tools::ToolOption::FloodMode:
+        addChoice(QStringLiteral("Flood mode"), QString(), {QStringLiteral("Contiguous"), QStringLiteral("Global")},
+                  s.floodMode == core::FloodMode::Global ? 1 : 0, [this](int i) {
+                      m_settings->floodMode = i == 1 ? core::FloodMode::Global : core::FloodMode::Contiguous;
+                  });
+        break;
+    case tools::ToolOption::Sampling:
+        addChoice(QStringLiteral("Sampling"), QString(), {QStringLiteral("Layer"), QStringLiteral("Image")},
+                  s.sampling == tools::SampleSource::Image ? 1 : 0, [this](int i) {
+                      m_settings->sampling = i == 1 ? tools::SampleSource::Image : tools::SampleSource::Layer;
+                  });
+        break;
+    case tools::ToolOption::PickerSize: {
+        // sample sizes ⚠︎ verify against the original
+        static const QList<int> sizes = {1, 3, 5, 7, 9, 11, 21, 31, 51};
+        QStringList labels;
+        for (int n : sizes) {
+            labels << (n == 1 ? QStringLiteral("1 pixel") : QStringLiteral("%1 × %1").arg(n));
+        }
+        addChoice(QStringLiteral("Sampling size"), QString(), labels, std::max(0, int(sizes.indexOf(s.pickerSize))),
+                  [this](int i) { m_settings->pickerSize = sizes.value(i, 1); });
+        break;
+    }
+    case tools::ToolOption::Interpolation: {
+        static const core::Interpolation modes[] = {core::Interpolation::Bicubic, core::Interpolation::Bilinear,
+                                                     core::Interpolation::NearestNeighbor};
+        int current = 0;
+        for (int i = 0; i < 3; ++i) {
+            current = modes[i] == s.interpolation ? i : current;
+        }
+        addChoice(QStringLiteral("Interpolation"), QString(),
+                  {QStringLiteral("Bicubic"), QStringLiteral("Bilinear"), QStringLiteral("Nearest Neighbor")}, current,
+                  [this](int i) { m_settings->interpolation = modes[i]; });
+        break;
+    }
+    case tools::ToolOption::Finish: {
+        m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+        auto* chip = new Chip(this);
+        chip->setIconName(QStringLiteral("check"));
+        chip->setValue(QStringLiteral("Finish"));
+        chip->setToolTip(QStringLiteral("Finish (Enter)"));
+        chip->setObjectName(QStringLiteral("optionFinish"));
+        connect(chip, &QAbstractButton::clicked, this, &OptionsBar::finishRequested);
+        m_options->addWidget(chip, 0, Qt::AlignVCenter);
+        break;
+    }
+    }
 }
 
 void OptionsBar::paintEvent(QPaintEvent* /*event*/) {
@@ -357,12 +509,24 @@ void ImageTab::rebuildThumbnail() {
     update();
 }
 
+void ImageTab::setSelected(bool selected) {
+    if (m_selected != selected) {
+        m_selected = selected;
+        update();
+    }
+}
+
 void ImageTab::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF r = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
-    p.setPen(QPen(themed(&ThemeColors::accent), 1.5));
-    p.setBrush(themed(&ThemeColors::bgSelected));
+    if (m_selected) {
+        p.setPen(QPen(themed(&ThemeColors::accent), 1.5));
+        p.setBrush(themed(&ThemeColors::bgSelected));
+    } else {
+        p.setPen(QPen(themed(&ThemeColors::borderSubtle), 1));
+        p.setBrush(themed(underMouse() ? &ThemeColors::bgControlHover : &ThemeColors::bgControl));
+    }
     p.drawRoundedRect(r, 10, 10);
 
     const QRectF thumbArea(8, 8, width() - 16, 38);
@@ -409,7 +573,127 @@ void ImageTab::mousePressEvent(QMouseEvent* event) {
         emit closeRequested();
         return;
     }
+    if (event->button() == Qt::LeftButton) {
+        emit clicked();
+        return;
+    }
     QWidget::mousePressEvent(event);
+}
+
+// --- ImageTabBar ------------------------------------------------------------------------------
+
+ImageTabBar::ImageTabBar(QWidget* parent)
+    : QWidget(parent), m_scroll(new QScrollArea(this)), m_strip(new QWidget), m_row(new QHBoxLayout(m_strip)),
+      m_left(new IconButton(QStringLiteral("chevronDown"), IconButton::Variant::Ghost, this)),
+      m_right(new IconButton(QStringLiteral("chevronDown"), IconButton::Variant::Ghost, this)) {
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(2);
+    m_row->setContentsMargins(0, 0, 0, 0);
+    m_row->setSpacing(6);
+    m_row->addStretch();
+    m_strip->setAutoFillBackground(false);
+    m_scroll->setWidget(m_strip);
+    m_scroll->setWidgetResizable(true);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->viewport()->setAutoFillBackground(false);
+    m_scroll->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; }"));
+    m_scroll->setFixedHeight(m::imageTabHeight);
+    for (IconButton* b : {m_left, m_right}) {
+        b->setButtonSize(22);
+        b->setIconSize(14);
+    }
+    m_left->setIconName(QStringLiteral("chevronLeft"));
+    m_right->setIconName(QStringLiteral("chevronRight"));
+    m_left->setToolTip(QStringLiteral("Previous images"));
+    m_right->setToolTip(QStringLiteral("More images"));
+    layout->addWidget(m_left, 0, Qt::AlignVCenter);
+    layout->addWidget(m_scroll, 1);
+    layout->addWidget(m_right, 0, Qt::AlignVCenter);
+    connect(m_left, &QAbstractButton::clicked, this, [this] {
+        m_scroll->horizontalScrollBar()->setValue(m_scroll->horizontalScrollBar()->value() - m::imageTabWidth - 6);
+        updateArrows();
+    });
+    connect(m_right, &QAbstractButton::clicked, this, [this] {
+        m_scroll->horizontalScrollBar()->setValue(m_scroll->horizontalScrollBar()->value() + m::imageTabWidth + 6);
+        updateArrows();
+    });
+    connect(m_scroll->horizontalScrollBar(), &QScrollBar::rangeChanged, this, &ImageTabBar::updateArrows);
+    updateArrows();
+}
+
+int ImageTabBar::addTab(const core::Document* document, const QString& name, bool modified) {
+    auto* tab = new ImageTab(m_strip);
+    tab->setDocument(document, name, modified);
+    tab->setSelected(false);
+    m_row->insertWidget(m_row->count() - 1, tab);
+    m_tabs.append(tab);
+    connect(tab, &ImageTab::clicked, this, [this, tab] {
+        const int i = int(m_tabs.indexOf(tab));
+        if (i != m_current) {
+            emit currentChanged(i);
+        }
+    });
+    connect(tab, &ImageTab::closeRequested, this, [this, tab] { emit closeRequested(int(m_tabs.indexOf(tab))); });
+    const int visible = std::min(count(), kVisibleTabs);
+    m_scroll->setFixedWidth(visible * m::imageTabWidth + (visible - 1) * 6);
+    updateArrows();
+    return count() - 1;
+}
+
+void ImageTabBar::removeTab(int index) {
+    if (index < 0 || index >= count()) {
+        return;
+    }
+    ImageTab* tab = m_tabs.takeAt(index);
+    tab->deleteLater();
+    if (m_current == index) {
+        m_current = -1;
+    } else if (m_current > index) {
+        --m_current;
+    }
+    const int visible = std::max(1, std::min(count(), kVisibleTabs));
+    m_scroll->setFixedWidth(visible * m::imageTabWidth + (visible - 1) * 6);
+    updateArrows();
+}
+
+void ImageTabBar::setCurrentIndex(int index) {
+    m_current = index;
+    for (int i = 0; i < count(); ++i) {
+        m_tabs[i]->setSelected(i == index);
+    }
+    ensureVisible(index);
+}
+
+void ImageTabBar::updateTab(int index, const QString& name, bool modified) {
+    if (ImageTab* t = tab(index)) {
+        t->setDocument(t->document(), name, modified);
+    }
+}
+
+void ImageTabBar::ensureVisible(int index) {
+    if (ImageTab* t = tab(index)) {
+        QTimer::singleShot(0, this, [this, t] {
+            m_scroll->ensureWidgetVisible(t, 0, 0);
+            updateArrows();
+        });
+    }
+}
+
+void ImageTabBar::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    updateArrows();
+}
+
+void ImageTabBar::updateArrows() {
+    const QScrollBar* bar = m_scroll->horizontalScrollBar();
+    const bool overflow = bar->maximum() > 0;
+    m_left->setVisible(overflow);
+    m_right->setVisible(overflow);
+    m_left->setEnabled(bar->value() > 0);
+    m_right->setEnabled(bar->value() < bar->maximum());
 }
 
 // --- StatusBar --------------------------------------------------------------------------------

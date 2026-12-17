@@ -8,11 +8,26 @@
 
 namespace zen::core {
 
-/// Layer blend modes. More modes follow in phase 3 (LAY-BLEND).
+/// Layer blend modes (LAY-BLEND) in the order of the original 5.2.
 enum class BlendMode : std::uint8_t {
     Normal,
+    Multiply,
+    Additive,
+    ColorBurn,
+    ColorDodge,
+    Reflect,
+    Glow,
+    Overlay,
+    Difference,
+    Negation,
+    Lighten,
+    Darken,
+    Screen,
+    Xor,
 };
+inline constexpr int kBlendModeCount = 14;
 
+/// Display name as in the original (translatable).
 [[nodiscard]] const char* blendModeName(BlendMode mode);
 
 struct Layer {

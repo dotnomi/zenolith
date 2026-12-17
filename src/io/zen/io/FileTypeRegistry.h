@@ -32,5 +32,6 @@ private:
 std::unique_ptr<FileType> createPngFileType();
 std::unique_ptr<FileType> createJpegFileType();
 std::unique_ptr<FileType> createBmpFileType();
+std::unique_ptr<FileType> createPdnFileType();
 
 } // namespace zen::io

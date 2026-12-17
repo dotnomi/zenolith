@@ -8,11 +8,13 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <functional>
 #include <optional>
 
 class QHBoxLayout;
 class QLabel;
 class QMenuBar;
+class QScrollArea;
 class QSlider;
 
 namespace zen::ui {
@@ -61,18 +63,28 @@ class OptionsBar : public QWidget {
 
 public:
     explicit OptionsBar(QWidget* parent);
+    /// Tool options edited by the bar (owned by the canvas).
+    void setSettings(tools::ToolSettings* settings) { m_settings = settings; }
     void setTool(const tools::ToolInfo& info);
     void setAvailableTools(const std::vector<tools::ToolInfo>& tools);
 
 signals:
     void toolRequested(const QString& id);
+    void settingsChanged();
+    /// "Finish" of the move tool
+    void finishRequested();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
+    void addOption(tools::ToolOption option);
+    void addChoice(const QString& label, const QString& icon, const QStringList& values, int current,
+                   std::function<void(int)> apply);
+
     Chip* m_toolChip;
     QHBoxLayout* m_options;
+    tools::ToolSettings* m_settings = nullptr;
     std::vector<tools::ToolInfo> m_tools;
 };
 
@@ -84,10 +96,14 @@ public:
     explicit ImageTab(QWidget* parent);
     void setDocument(const core::Document* document, const QString& name, bool modified);
     void scheduleThumbnailUpdate();
+    void setSelected(bool selected);
+    [[nodiscard]] bool isSelected() const { return m_selected; }
+    [[nodiscard]] const core::Document* document() const { return m_document; }
 
     [[nodiscard]] QSize sizeHint() const override;
 
 signals:
+    void clicked();
     void closeRequested();
 
 protected:
@@ -100,8 +116,46 @@ private:
     const core::Document* m_document = nullptr;
     QString m_name;
     bool m_modified = false;
+    bool m_selected = true;
     QImage m_thumbnail;
     QTimer m_timer;
+};
+
+/// Image tabs (SHELL-04): one tab per open image, arrows for scrolling on overflow.
+class ImageTabBar : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit ImageTabBar(QWidget* parent);
+
+    [[nodiscard]] int count() const { return int(m_tabs.size()); }
+    [[nodiscard]] int currentIndex() const { return m_current; }
+    [[nodiscard]] ImageTab* tab(int index) const { return m_tabs.value(index); }
+    int addTab(const core::Document* document, const QString& name, bool modified);
+    void removeTab(int index);
+    void setCurrentIndex(int index);
+    void updateTab(int index, const QString& name, bool modified);
+    /// At most this many tabs are visible without scrolling.
+    static constexpr int kVisibleTabs = 5;
+
+signals:
+    void currentChanged(int index);
+    void closeRequested(int index);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
+private:
+    void updateArrows();
+    void ensureVisible(int index);
+
+    QScrollArea* m_scroll;
+    QWidget* m_strip;
+    QHBoxLayout* m_row;
+    IconButton* m_left;
+    IconButton* m_right;
+    QList<ImageTab*> m_tabs;
+    int m_current = -1;
 };
 
 /// Status bar (SHELL-06): tool hint, selection size, cursor position, unit, zoom.

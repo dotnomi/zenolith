@@ -18,6 +18,7 @@ configure_file(zen/ui/BuildInfo.h.in "${ZEN_UI_GENERATED}/zen/ui/BuildInfo.h" @O
 add_library(zen_ui STATIC
     "${ZEN_TOKENS_HEADER}"
     zen/ui/ActionCatalog.cpp zen/ui/ActionCatalog.h
+    zen/ui/ColorEditor.cpp zen/ui/ColorEditor.h
     zen/ui/Dialogs.cpp zen/ui/Dialogs.h
     zen/ui/LineIcon.cpp zen/ui/LineIcon.h
     zen/ui/MainWindow.cpp zen/ui/MainWindow.h

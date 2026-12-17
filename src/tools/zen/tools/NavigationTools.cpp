@@ -10,15 +10,6 @@ namespace zen::tools {
 
 namespace {
 
-const ToolInfo& catalogInfo(const char* id) {
-    for (const ToolInfo& info : toolCatalog()) {
-        if (info.id == id) {
-            return info;
-        }
-    }
-    return toolCatalog().front();
-}
-
 /// Click = zoom in, right-click = zoom out, drag a rectangle = zoom to area.
 class ZoomTool final : public Tool {
 public:

@@ -8,6 +8,9 @@ add_library(zen_io STATIC
     zen/io/FileType.cpp zen/io/FileType.h
     zen/io/FileTypeRegistry.cpp zen/io/FileTypeRegistry.h
     zen/io/JpegFileType.cpp
+    zen/io/Nrbf.cpp zen/io/Nrbf.h
+    zen/io/PaletteFile.cpp zen/io/PaletteFile.h
+    zen/io/PdnFileType.cpp
     zen/io/PngFileType.cpp
 )
 target_include_directories(zen_io PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

@@ -8,8 +8,20 @@ namespace zen::core {
 
 const char* blendModeName(BlendMode mode) {
     switch (mode) {
-    case BlendMode::Normal:
-        return "Normal";
+    case BlendMode::Normal: return "Normal";
+    case BlendMode::Multiply: return "Multiply";
+    case BlendMode::Additive: return "Additive";
+    case BlendMode::ColorBurn: return "Color Burn";
+    case BlendMode::ColorDodge: return "Color Dodge";
+    case BlendMode::Reflect: return "Reflect";
+    case BlendMode::Glow: return "Glow";
+    case BlendMode::Overlay: return "Overlay";
+    case BlendMode::Difference: return "Difference";
+    case BlendMode::Negation: return "Negation";
+    case BlendMode::Lighten: return "Lighten";
+    case BlendMode::Darken: return "Darken";
+    case BlendMode::Screen: return "Screen";
+    case BlendMode::Xor: return "Xor";
     }
     return "Normal";
 }
@@ -70,6 +82,31 @@ void Document::replaceLayers(std::vector<Layer> layers, int activeIndex) {
     m_layers = std::move(layers);
     m_activeLayer = std::clamp(activeIndex, 0, layerCount() - 1);
     notifyChanged({DocumentChange::Kind::Layers, bounds(), -1});
+}
+
+void Document::setSelection(Selection selection) {
+    if (selection == m_selection) {
+        return;
+    }
+    const Rect dirty = m_selection.bounds().united(selection.bounds());
+    m_selection = std::move(selection);
+    notifyChanged({DocumentChange::Kind::Selection, dirty, -1});
+}
+
+void Document::replaceContent(Size size, std::vector<Layer> layers, int activeIndex, Selection selection) {
+    if (size.isEmpty() || layers.empty()) {
+        throw std::invalid_argument("Invalid image size or no layers");
+    }
+    for (const Layer& layer : layers) {
+        if (layer.surface.size() != size) {
+            throw std::invalid_argument("Layer size does not match the image size");
+        }
+    }
+    m_size = size;
+    m_layers = std::move(layers);
+    m_activeLayer = std::clamp(activeIndex, 0, layerCount() - 1);
+    m_selection = std::move(selection);
+    notifyChanged({DocumentChange::Kind::Size, bounds(), -1});
 }
 
 void Document::setActiveLayerIndex(int index) {

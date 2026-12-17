@@ -13,6 +13,9 @@ class QGraphicsOpacityEffect;
 class QPropertyAnimation;
 class QVBoxLayout;
 
+class QGridLayout;
+class QScrollArea;
+
 namespace zen::ui {
 
 class ActionCatalog;
@@ -33,8 +36,17 @@ public:
     [[nodiscard]] QVBoxLayout* bodyLayout() const { return m_body; }
     void setAnchor(Corner corner, QPoint margin);
     /// Recompute the position from corner and margin (after the workspace was resized).
+    /// As a separate window: only adjust the size, the anchor corner stays put on screen.
     void placeInParent();
     [[nodiscard]] int headerHeight() const;
+
+    /// Separate tool window (as in the original, extending beyond the main window border) instead
+    /// of an overlay in the workspace. On Wayland the compositor decides the position.
+    void setDetached(bool detached);
+    [[nodiscard]] bool isDetached() const { return m_detached; }
+    /// Call before a content change that changes the size: as a separate window the anchor
+    /// corner is then kept relative to the previous position.
+    void rememberGeometry() { m_anchorGeometry = geometry(); }
 
 signals:
     void closeRequested();
@@ -48,6 +60,7 @@ protected:
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void moveEvent(QMoveEvent* event) override;
 
 private:
     void fadeTo(qreal opacity);
@@ -61,7 +74,11 @@ private:
     QPoint m_dragOffset;
     QGraphicsOpacityEffect* m_effect;
     QPropertyAnimation* m_animation;
+    QPropertyAnimation* m_windowFade; ///< as a separate window: window opacity instead of an effect
     QTimer m_fadeTimer;
+    QWidget* m_dock;                  ///< workspace in which the panel is docked
+    bool m_detached = false;
+    QRect m_anchorGeometry;
 };
 
 /// Tools panel (WIN-TOOLS): all 19 tools, unimplemented ones disabled.
@@ -108,8 +125,17 @@ public:
     void refresh();
     void scheduleThumbnailUpdate();
 
+signals:
+    /// Click on a row: activate the layer.
+    void layerActivated(int index);
+    /// Click on the eye icon.
+    void visibilityToggled(int index);
+    /// Double-click: layer properties (LAY-09).
+    void propertiesRequested(int index);
+
 private:
     class LayerList* m_list;
+    QScrollArea* m_scroll;
     QTimer m_thumbnailTimer;
 };
 
@@ -122,9 +148,35 @@ public:
 
     [[nodiscard]] QColor primaryColor() const;
     [[nodiscard]] QColor secondaryColor() const;
+    /// Sets both colors; reports actual changes only.
+    void setColors(const QColor& primary, const QColor& secondary);
+    void swapColors();
+    /// Opens the color dialog (DLG-COLOR) for the primary or secondary color.
+    void editColor(bool primary);
+    /// Click on a large color swatch: compact = color dialog, expanded = choose the editing target.
+    void swatchClicked(bool primary);
+
+    /// "More/Less": color wheel and sliders directly in the panel (WIN-COLORS expanded).
+    void setExpanded(bool expanded);
+    [[nodiscard]] bool isExpanded() const;
+
+    [[nodiscard]] const QVector<QColor>& palette() const;
+    void setPalette(const QVector<QColor>& colors);
+
+signals:
+    void primaryColorChanged(const QColor& color);
+    void secondaryColorChanged(const QColor& color);
+    void expandedChanged(bool expanded);
+    void paletteChanged();
 
 private:
-    class ColorSwatches* m_swatches;
+    void layoutContent();
+    void syncEditor();
+
+    class SwatchPair* m_swatches;
+    class PaletteGrid* m_palette;
+    class ColorEditor* m_editor;
+    QGridLayout* m_grid;
 };
 
 /// Own default palette (96 colors: grayscale + hue rows; clean-room, not the original's).

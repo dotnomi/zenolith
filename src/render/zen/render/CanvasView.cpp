@@ -9,6 +9,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QScrollBar>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -88,6 +89,13 @@ CanvasView::~CanvasView() {
 }
 
 void CanvasView::setDocument(core::Document* document) {
+    if (m_document == document) {
+        return;
+    }
+    // Intermediate tool states belong to the old document.
+    if (m_tool && m_document) {
+        m_tool->deactivate(*this);
+    }
     if (m_document) {
         m_document->removeListener(m_listenerId);
     }
@@ -97,7 +105,65 @@ void CanvasView::setDocument(core::Document* document) {
         m_listenerId = m_document->addListener([this](const core::DocumentChange& c) { onDocumentChanged(c); });
     }
     m_overlay.reset();
-    fitIfLarger();
+    m_frame.reset();
+    rebuildSelectionPath();
+    if (m_tool && m_document) {
+        m_tool->activate(*this);
+    }
+    viewport()->update();
+}
+
+void CanvasView::commitTool() {
+    if (m_tool && m_document) {
+        m_tool->commit(*this);
+    }
+}
+
+bool CanvasView::pasteIntoTool(core::ImageBuffer image, core::Point origin, const std::string& historyName) {
+    if (!m_tool || !m_document) {
+        return false;
+    }
+    return m_tool->beginPaste(*this, std::move(image), origin, historyName);
+}
+
+core::Point CanvasView::visibleTopLeft() const {
+    if (!m_document) {
+        return {};
+    }
+    const QPointF p = viewToDoc({0, 0});
+    return {std::max(0, int(std::ceil(p.x() - 1e-9))), std::max(0, int(std::ceil(p.y() - 1e-9)))};
+}
+
+void CanvasView::setOverlayFrame(std::optional<tools::OverlayFrame> frame) {
+    m_frame = frame;
+    viewport()->update();
+}
+
+void CanvasView::rebuildSelectionPath() {
+    if (!m_antsTimer) {
+        // Marching ants: the dash pattern slowly moves around the selection.
+        m_antsTimer = new QTimer(this);
+        m_antsTimer->setInterval(120);
+        connect(m_antsTimer, &QTimer::timeout, this, [this] {
+            m_antsOffset = (m_antsOffset + 1) % 8;
+            viewport()->update();
+        });
+    }
+    m_selectionPath = QPainterPath();
+    if (m_document) {
+        for (const auto& loop : m_document->selection().outline()) {
+            m_selectionPath.moveTo(loop.front().x, loop.front().y);
+            for (std::size_t i = 1; i < loop.size(); ++i) {
+                m_selectionPath.lineTo(loop[i].x, loop[i].y);
+            }
+            m_selectionPath.closeSubpath();
+        }
+    }
+    if (m_selectionPath.isEmpty()) {
+        m_antsTimer->stop();
+    } else if (!m_antsTimer->isActive()) {
+        m_antsTimer->start();
+    }
 }
 
 void CanvasView::setTool(tools::Tool* tool) {
@@ -228,6 +294,31 @@ void CanvasView::setScaleCentered(double scale) {
     zoomAt(scale, vs.width() / 2.0, vs.height() / 2.0);
 }
 
+CanvasView::ViewState CanvasView::viewState() const {
+    if (!m_document) {
+        return {};
+    }
+    const QSize vs = viewport()->size();
+    return {m_scale, viewToDoc({vs.width() / 2.0, vs.height() / 2.0})};
+}
+
+void CanvasView::setViewState(const ViewState& state) {
+    if (!m_document) {
+        return;
+    }
+    if (state.scale <= 0) {
+        fitIfLarger();
+        return;
+    }
+    m_scale = std::clamp(state.scale, tools::kMinZoom, tools::kMaxZoom);
+    updateScrollBars();
+    const QSize vs = viewport()->size();
+    horizontalScrollBar()->setValue(int(std::lround(kCanvasMargin - (vs.width() / 2.0 - state.center.x() * m_scale))));
+    verticalScrollBar()->setValue(int(std::lround(kCanvasMargin - (vs.height() / 2.0 - state.center.y() * m_scale))));
+    viewport()->update();
+    emit scaleChanged(m_scale);
+}
+
 void CanvasView::zoomIn() { setScaleCentered(tools::nextZoomIn(m_scale)); }
 void CanvasView::zoomOut() { setScaleCentered(tools::nextZoomOut(m_scale)); }
 void CanvasView::actualSize() { setScaleCentered(1.0); }
@@ -292,6 +383,22 @@ void CanvasView::setOverlayRect(std::optional<tools::RectF> docRect) {
     viewport()->update();
 }
 
+void CanvasView::setPrimaryColor(core::ColorBgra color) {
+    if (color != m_primary) {
+        m_primary = color;
+        emit primaryColorChanged(color);
+    }
+}
+
+void CanvasView::setSecondaryColor(core::ColorBgra color) {
+    if (color != m_secondary) {
+        m_secondary = color;
+        emit secondaryColorChanged(color);
+    }
+}
+
+void CanvasView::settingsChanged() { viewport()->update(); }
+
 void CanvasView::setCursor(tools::CursorShape shape) {
     if (!m_temporaryPan && !m_spaceHeld) {
         m_toolCursor = shape;
@@ -319,6 +426,24 @@ void CanvasView::applyCursor(tools::CursorShape shape) {
     case tools::CursorShape::ClosedHand:
         viewport()->setCursor(Qt::ClosedHandCursor);
         break;
+    case tools::CursorShape::Move:
+        viewport()->setCursor(Qt::SizeAllCursor);
+        break;
+    case tools::CursorShape::SizeHor:
+        viewport()->setCursor(Qt::SizeHorCursor);
+        break;
+    case tools::CursorShape::SizeVer:
+        viewport()->setCursor(Qt::SizeVerCursor);
+        break;
+    case tools::CursorShape::SizeFDiag:
+        viewport()->setCursor(Qt::SizeFDiagCursor);
+        break;
+    case tools::CursorShape::SizeBDiag:
+        viewport()->setCursor(Qt::SizeBDiagCursor);
+        break;
+    case tools::CursorShape::Rotate:
+        viewport()->setCursor(Qt::ClosedHandCursor);
+        break;
     }
 }
 
@@ -335,6 +460,17 @@ void CanvasView::onDocumentChanged(const core::DocumentChange& change) {
         break;
     case core::DocumentChange::Kind::Metadata:
         break;
+    case core::DocumentChange::Kind::Selection:
+        rebuildSelectionPath();
+        break;
+    case core::DocumentChange::Kind::Size:
+        m_cache.setDocument(m_document);
+        rebuildSelectionPath();
+        updateScrollBars();
+        break;
+    }
+    if (m_tool && change.kind != core::DocumentChange::Kind::Pixels) {
+        m_tool->documentChanged(*this);
     }
     viewport()->update();
 }
@@ -428,6 +564,65 @@ void CanvasView::paintEvent(QPaintEvent* /*event*/) {
     }
     p.setClipping(false);
 
+    // Brush preview: circle at brush size, white and black for contrast on any background.
+    if (tools::Tool* t = activeTool(); t && m_cursorPos && !m_spaceHeld && !m_temporaryPan) {
+        const double d = t->brushPreviewDiameter(m_settings) * m_scale;
+        if (d >= 3.0) {
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 255, 255, 200), 1.5));
+            p.drawEllipse(*m_cursorPos, d / 2, d / 2);
+            p.setPen(QPen(QColor(0, 0, 0, 200), 0.75));
+            p.drawEllipse(*m_cursorPos, d / 2, d / 2);
+            p.setRenderHint(QPainter::Antialiasing, false);
+        }
+    }
+
+    if (!m_selectionPath.isEmpty()) {
+        const QPointF origin = docToView({0, 0});
+        QTransform toView;
+        toView.translate(std::round(origin.x()) + 0.5, std::round(origin.y()) + 0.5);
+        toView.scale(m_scale, m_scale);
+        const QPainterPath path = toView.map(m_selectionPath);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(Qt::white, 1));
+        p.drawPath(path);
+        QPen ants(Qt::black, 1, Qt::CustomDashLine);
+        ants.setDashPattern({4, 4});
+        ants.setDashOffset(-m_antsOffset);
+        p.setPen(ants);
+        p.drawPath(path);
+    }
+
+    if (m_frame) {
+        // Frame with handles (move, rectangle select)
+        QPolygonF poly;
+        for (const core::PointF& c : m_frame->corners) {
+            poly << docToView({c.x, c.y});
+        }
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(Qt::white, 1));
+        p.drawPolygon(poly);
+        QPen dashed(Qt::black, 1, Qt::CustomDashLine);
+        dashed.setDashPattern({4, 4});
+        p.setPen(dashed);
+        p.drawPolygon(poly);
+        if (m_frame->handles) {
+            QVector<QPointF> points;
+            for (int i = 0; i < 4; ++i) {
+                points << poly[i] << (poly[i] + poly[(i + 1) % 4]) / 2;
+            }
+            p.setPen(QPen(m_colors.handleBorder, 1.25));
+            p.setBrush(Qt::white);
+            for (const QPointF& pt : points) {
+                p.drawRoundedRect(QRectF(pt.x() - 4, pt.y() - 4, 8, 8), 2, 2);
+            }
+        }
+        p.setRenderHint(QPainter::Antialiasing, false);
+    }
+
     if (m_overlay) {
         const QPointF a = docToView({m_overlay->x, m_overlay->y});
         const QPointF b = docToView({m_overlay->x + m_overlay->width, m_overlay->y + m_overlay->height});
@@ -485,6 +680,10 @@ void CanvasView::mouseMoveEvent(QMouseEvent* event) {
         const QPointF doc = viewToDoc(event->position());
         const QPoint px(int(std::floor(doc.x())), int(std::floor(doc.y())));
         emit cursorMoved(px, m_document->bounds().contains({px.x(), px.y()}));
+        if (m_tool && m_tool->brushPreviewDiameter(m_settings) > 0) {
+            m_cursorPos = event->position();
+            viewport()->update();
+        }
         if (tools::Tool* t = activeTool()) {
             t->pointerMove(*this, pointerEvent(event));
         }
@@ -543,6 +742,11 @@ void CanvasView::keyPressEvent(QKeyEvent* event) {
         event->accept();
         return;
     }
+    if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && m_tool && m_document) {
+        m_tool->commit(*this);
+        event->accept();
+        return;
+    }
     QAbstractScrollArea::keyPressEvent(event);
 }
 
@@ -567,6 +771,10 @@ void CanvasView::focusOutEvent(QFocusEvent* event) {
 
 bool CanvasView::viewportEvent(QEvent* event) {
     if (event->type() == QEvent::Leave) {
+        if (m_cursorPos) {
+            m_cursorPos.reset();
+            viewport()->update();
+        }
         emit cursorLeft();
     }
     return QAbstractScrollArea::viewportEvent(event);

@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // UI tests (offscreen): icons, actions, main window, dialogs.
+#include <zen/core/ImageOperations.h>
+#include <zen/core/SelectionOperations.h>
 #include <zen/io/FileAccess.h>
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/render/CanvasView.h>
 #include <zen/ui/ActionCatalog.h>
+#include <zen/ui/ColorEditor.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/MainWindow.h>
 #include <zen/ui/Panels.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Widgets.h>
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QComboBox>
+#include <QSlider>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
+#include <QSettings>
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTest>
@@ -52,10 +65,16 @@ QAction* findMenu(QMenuBar* bar, const QString& title) {
 class TestUi : public QObject {
     Q_OBJECT
 
+    QTemporaryDir m_config;
+
 private slots:
     void initTestCase() {
         QLocale::setDefault(QLocale(QLocale::German, QLocale::Germany));
         Theme::apply(ThemeKind::Light);
+        // Own, empty settings: tests do not depend on the user's configuration.
+        QVERIFY(m_config.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_config.path());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_config.path());
     }
 
     // --- Icons --------------------------------------------------------------------------------
@@ -163,7 +182,7 @@ private slots:
         // Implemented items are enabled, the rest stays visible but disabled.
         QVERIFY(w.actions().action(QStringLiteral("FILE-01"))->isEnabled());
         QVERIFY(w.actions().action(QStringLiteral("VIEW-01"))->isEnabled());
-        QVERIFY(!w.actions().action(QStringLiteral("EDIT-03"))->isEnabled());
+        QVERIFY(!w.actions().action(QStringLiteral("FILE-08"))->isEnabled());
         QVERIFY(!w.actions().action(QStringLiteral("FX-BLUR-03"))->isEnabled());
         QVERIFY(!w.actions().action(QStringLiteral("EDIT-01"))->isEnabled()); // nothing to undo
 
@@ -172,6 +191,7 @@ private slots:
         QCOMPARE(w.documentName(), QStringLiteral("Untitled"));
         QCOMPARE(w.canvas()->scale(), 1.0);
         QVERIFY(w.findChild<ImageTab*>()->isVisible());
+        QCOMPARE(w.imageCount(), 1);
         maybeSaveShot(w, QStringLiteral("mainwindow"));
 
         // "Image" menu for visual inspection
@@ -211,8 +231,10 @@ private slots:
         QCOMPARE(w.currentToolId(), QStringLiteral("pan"));
         QTest::keyClick(w.canvas(), Qt::Key_Z);
         QCOMPARE(w.currentToolId(), QStringLiteral("zoom"));
-        QTest::keyClick(w.canvas(), Qt::Key_B); // Paintbrush: not implemented yet, nothing happens
-        QCOMPARE(w.currentToolId(), QStringLiteral("zoom"));
+        QTest::keyClick(w.canvas(), Qt::Key_B);
+        QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush"));
+        QTest::keyClick(w.canvas(), Qt::Key_T); // Text: not implemented yet, nothing happens
+        QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush"));
         QTest::keyClick(w.canvas(), Qt::Key_H);
         QCOMPARE(w.currentToolId(), QStringLiteral("pan"));
         auto* zoomButton = w.findChild<QAbstractButton*>(QStringLiteral("zoom"));
@@ -220,8 +242,8 @@ private slots:
         QTest::mouseClick(zoomButton, Qt::LeftButton);
         QCOMPARE(w.currentToolId(), QStringLiteral("zoom"));
         QVERIFY(zoomButton->isChecked());
-        auto* brush = w.findChild<QAbstractButton*>(QStringLiteral("paintbrush"));
-        QVERIFY(brush && !brush->isEnabled());
+        auto* text = w.findChild<QAbstractButton*>(QStringLiteral("text"));
+        QVERIFY(text && !text->isEnabled());
     }
 
     void panelToggles() {
@@ -281,16 +303,464 @@ private slots:
         QVERIFY(!w.document()->isModified());
     }
 
+    void paintingThroughCanvas() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTest::qWait(50);
+        QTest::keyClick(w.canvas(), Qt::Key_B);
+        QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush"));
+        auto* width = w.findChild<OptionSpin*>(QStringLiteral("optionBrushWidth"));
+        QVERIFY(width);
+        width->setValue(24);
+        QCOMPARE(w.canvas()->settings().brushWidth, 24);
+        QVERIFY(w.findChild<OptionSlider*>(QStringLiteral("optionHardness")));
+
+        // Primary color via the Colors panel, then drag the mouse across the image.
+        auto* colors = w.findChild<ColorsPanel*>();
+        colors->setColors(QColor(0x4F, 0x6B, 0xED), Qt::white);
+        QCOMPARE(w.canvas()->primaryColor(), core::ColorBgra::fromRgba(0x4F, 0x6B, 0xED));
+        QWidget* vp = w.canvas()->viewport();
+        const QPoint a = w.canvas()->docToView({200, 300}).toPoint();
+        const QPoint b = w.canvas()->docToView({600, 300}).toPoint();
+        QTest::mousePress(vp, Qt::LeftButton, {}, a);
+        for (int i = 1; i <= 10; ++i) {
+            QMouseEvent move(QEvent::MouseMove, a + (b - a) * i / 10, vp->mapToGlobal(a + (b - a) * i / 10),
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(vp, &move);
+        }
+        QTest::mouseRelease(vp, Qt::LeftButton, {}, b);
+        QCOMPARE(w.document()->layer(0).surface.pixel(400, 300), core::ColorBgra::fromRgba(0x4F, 0x6B, 0xED));
+        QCOMPARE(w.document()->history().count(), 1);
+        QVERIFY(w.actions().action(QStringLiteral("EDIT-01"))->isEnabled());
+
+        // X swaps the colors, the color picker picks up the painted color again.
+        QTest::keyClick(w.canvas(), Qt::Key_X);
+        QCOMPARE(w.canvas()->primaryColor(), core::ColorBgra::white());
+        QTest::keyClick(w.canvas(), Qt::Key_K);
+        QTest::mouseClick(vp, Qt::LeftButton, {}, w.canvas()->docToView({400.5, 300.5}).toPoint());
+        QCOMPARE(colors->primaryColor(), QColor(0x4F, 0x6B, 0xED));
+        QTest::keyClick(w.canvas(), Qt::Key_B);
+        QTest::qWait(50);
+        QVERIFY(w.findChild<OptionSpin*>(QStringLiteral("optionBrushWidth"))->isVisible());
+        maybeSaveShot(w, QStringLiteral("painting"));
+        w.document()->history().setClean();
+    }
+
+    void selectionThroughCanvas() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTest::qWait(50);
+        auto& actions = w.actions();
+        QVERIFY(actions.action(QStringLiteral("EDIT-11"))->isEnabled());
+        QVERIFY(!actions.action(QStringLiteral("EDIT-12"))->isEnabled()); // nothing selected
+        QVERIFY(!actions.action(QStringLiteral("IMG-01"))->isEnabled());
+
+        QTest::keyClick(w.canvas(), Qt::Key_S);
+        QCOMPARE(w.currentToolId(), QStringLiteral("rectangle-select"));
+        QVERIFY(w.findChild<Chip*>()); // selection mode in the options bar
+        QWidget* vp = w.canvas()->viewport();
+        const QPoint a = w.canvas()->docToView({150, 120}).toPoint();
+        const QPoint b = w.canvas()->docToView({450, 380}).toPoint();
+        QTest::mousePress(vp, Qt::LeftButton, {}, a);
+        QMouseEvent move(QEvent::MouseMove, b, vp->mapToGlobal(b), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(vp, &move);
+        QTest::mouseRelease(vp, Qt::LeftButton, {}, b);
+        const core::Rect sel = w.document()->selection().bounds();
+        QVERIFY(std::abs(sel.width - 300) <= 2 && std::abs(sel.height - 260) <= 2);
+        QVERIFY(actions.action(QStringLiteral("EDIT-13"))->isEnabled());
+
+        // Del erases the selected pixels, Backspace fills with the primary color.
+        QTest::keyClick(w.canvas(), Qt::Key_Delete);
+        QCOMPARE(int(w.document()->layer(0).surface.pixel(300, 250).a), 0);
+        QCOMPARE(w.document()->layer(0).surface.pixel(100, 100), core::ColorBgra::white());
+        QTest::keyClick(w.canvas(), Qt::Key_I, Qt::ControlModifier); // invert
+        QVERIFY(w.document()->selection().contains(10, 10));
+        QTest::keyClick(w.canvas(), Qt::Key_Z, Qt::ControlModifier);
+        QVERIFY(!w.document()->selection().contains(10, 10));
+
+        // Add an ellipse (Ctrl) for a more interesting image
+        QTest::keyClick(w.canvas(), Qt::Key_S); // on to the next selection tool with S
+        QTest::keyClick(w.canvas(), Qt::Key_S);
+        QCOMPARE(w.currentToolId(), QStringLiteral("ellipse-select"));
+        const QPoint c = w.canvas()->docToView({380, 300}).toPoint();
+        const QPoint d = w.canvas()->docToView({650, 520}).toPoint();
+        QTest::mousePress(vp, Qt::LeftButton, Qt::ControlModifier, c);
+        QMouseEvent move2(QEvent::MouseMove, d, vp->mapToGlobal(d), Qt::NoButton, Qt::LeftButton, Qt::ControlModifier);
+        QApplication::sendEvent(vp, &move2);
+        QTest::mouseRelease(vp, Qt::LeftButton, Qt::ControlModifier, d);
+        QVERIFY(w.document()->selection().contains(200, 200) && w.document()->selection().contains(515, 410));
+        QTest::qWait(150);
+        maybeSaveShot(w, QStringLiteral("selection"));
+
+        // Cropping changes the image size; undo restores it.
+        actions.action(QStringLiteral("IMG-01"))->trigger();
+        QCOMPARE(w.document()->size().width, w.document()->selection().bounds().width);
+        QVERIFY(w.document()->size().width < 800);
+        QTest::keyClick(w.canvas(), Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(w.document()->size(), (core::Size{800, 600}));
+        QTest::keyClick(w.canvas(), Qt::Key_D, Qt::ControlModifier);
+        QVERIFY(w.document()->selection().isEmpty());
+        w.document()->history().setClean();
+    }
+
     // --- Dialogs ------------------------------------------------------------------------------
+
+    void panelsAsSeparateWindows() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTest::qWait(50);
+        auto* colors = w.findChild<ColorsPanel*>();
+        auto* detach = w.actions().action(QStringLiteral("WIN-DETACH"));
+        QVERIFY(detach && detach->isCheckable());
+        QVERIFY(!detach->isChecked()); // offscreen: docked by default
+        QVERIFY(!colors->isWindow());
+        const QPoint globalBefore = colors->mapToGlobal(QPoint(0, 0));
+
+        detach->trigger();
+        QVERIFY(colors->isDetached() && colors->isWindow() && colors->isVisible());
+        QCOMPARE(colors->pos(), globalBefore); // appears at the same spot
+        QVERIFY(colors->windowFlags().testFlag(Qt::Tool));
+
+        // Movable beyond the main window's border
+        colors->move(w.geometry().right() + 40, w.geometry().top());
+        QVERIFY(!w.geometry().contains(colors->geometry().topLeft()));
+        // … and moves along with the main window
+        const QPoint offset = colors->pos() - w.pos();
+        w.move(w.pos() + QPoint(30, 20));
+        QTest::qWait(20);
+        QCOMPARE(colors->pos() - w.pos(), offset);
+
+        // Tool shortcuts also work while the floating panel is active
+        QApplication::setActiveWindow(colors);
+        QTest::keyClick(colors, Qt::Key_B);
+        QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush"));
+
+        // Expanding: at the bottom of the screen the panel grows upward, at the top downward
+        const QRect area = colors->screen()->availableGeometry();
+        colors->move(area.left() + 20, area.bottom() - colors->height() - 20);
+        const int bottom = colors->geometry().bottom();
+        colors->setExpanded(true);
+        QCOMPARE(colors->geometry().bottom(), bottom);
+        colors->setExpanded(false);
+        colors->move(area.left() + 20, area.top() + 20);
+        colors->setExpanded(true);
+        QCOMPARE(colors->geometry().top(), area.top() + 20);
+        colors->setExpanded(false);
+
+        // Close and reopen via F8
+        w.actions().action(QStringLiteral("WIN-COLORS"))->trigger();
+        QVERIFY(!colors->isVisible());
+        w.actions().action(QStringLiteral("WIN-COLORS"))->trigger();
+        QVERIFY(colors->isVisible() && colors->isWindow());
+
+        detach->trigger(); // dock again
+        QVERIFY(!colors->isWindow() && colors->isVisible());
+        QVERIFY(w.findChild<render::CanvasView*>()->parentWidget()->rect().contains(colors->geometry()));
+        QCOMPARE(QSettings().value(QStringLiteral("panels/detached")).toBool(), false);
+    }
+
+    void multipleImages() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        core::Document* first = w.document();
+        w.newDocument({300, 200});
+        w.newDocument({64, 64});
+        QCOMPARE(w.imageCount(), 3);
+        QCOMPARE(w.currentImageIndex(), 2);
+        QCOMPARE(w.document()->size(), (core::Size{64, 64}));
+        auto* tabs = w.findChild<ImageTabBar*>();
+        QVERIFY(tabs);
+        QCOMPARE(tabs->count(), 3);
+        QVERIFY(tabs->tab(2)->isSelected() && !tabs->tab(0)->isSelected());
+        // Remember the zoom per image
+        w.canvas()->setScaleCentered(4.0);
+        QTest::keyClick(w.canvas(), Qt::Key_Tab, Qt::ControlModifier);
+        QCOMPARE(w.document(), first);
+        QTest::keyClick(w.canvas(), Qt::Key_Backtab, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(w.currentImageIndex(), 2);
+        QCOMPARE(w.canvas()->scale(), 4.0);
+        // Clicking a tab switches
+        QTest::mouseClick(tabs->tab(1), Qt::LeftButton, {}, QPoint(30, 30));
+        QCOMPARE(w.document()->size(), (core::Size{300, 200}));
+        maybeSaveShot(w, QStringLiteral("mainwindow-tabs"));
+        // Closing switches to the neighbor
+        w.actions().action(QStringLiteral("FILE-09"))->trigger();
+        QCOMPARE(w.imageCount(), 2);
+        QCOMPARE(w.document()->size(), (core::Size{64, 64}));
+        w.actions().action(QStringLiteral("FILE-10"))->trigger();
+        QCOMPARE(w.imageCount(), 0);
+        QVERIFY(!w.document());
+        QVERIFY(!tabs->isVisible());
+        QVERIFY(!w.actions().action(QStringLiteral("IMG-03"))->isEnabled());
+    }
+
+    void clipboardRoundTrip() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        core::Document* doc = w.document();
+        const auto red = core::ColorBgra::fromRgba(255, 0, 0);
+        doc->setSelection(core::Selection::fromRect({10, 20, 30, 40}));
+        core::fillSelection(*doc, red);
+        w.actions().action(QStringLiteral("EDIT-04"))->trigger();
+        const QImage clip = QApplication::clipboard()->image();
+        QCOMPARE(clip.size(), QSize(30, 40));
+        QCOMPARE(QColor(clip.pixel(5, 5)), QColor(255, 0, 0));
+        QVERIFY(w.actions().action(QStringLiteral("EDIT-07"))->isEnabled());
+
+        // Cut: one history step, pixels transparent
+        const int before = doc->history().count();
+        w.actions().action(QStringLiteral("EDIT-03"))->trigger();
+        QCOMPARE(doc->history().count(), before + 1);
+        QCOMPARE(int(doc->layer(0).surface.pixel(15, 25).a), 0);
+
+        // Paste: floating with "Move Selected Pixels", the layer below stays
+        core::deselect(*doc);
+        w.actions().action(QStringLiteral("EDIT-07"))->trigger();
+        QCOMPARE(w.currentToolId(), QStringLiteral("move-pixels"));
+        QCOMPARE(doc->history().item(doc->history().position() - 1).name(), std::string("Paste"));
+        QCOMPARE(doc->selection().bounds(), (core::Rect{0, 0, 30, 40}));
+        QCOMPARE(doc->layer(0).surface.pixel(5, 5), red);
+        // Dragging moves the pasted pixels; the old spot is white again (not transparent).
+        auto* vp = w.canvas()->viewport();
+        const QPointF o = w.canvas()->docToView({5.5, 5.5});
+        const QPoint start = o.toPoint();
+        QTest::mousePress(vp, Qt::LeftButton, {}, start);
+        QMouseEvent move(QEvent::MouseMove, QPointF(start + QPoint(100, 0)), vp->mapToGlobal(QPointF(start + QPoint(100, 0))),
+                         Qt::NoButton, Qt::LeftButton, {});
+        QApplication::sendEvent(vp, &move);
+        QTest::mouseRelease(vp, Qt::LeftButton, {}, start + QPoint(100, 0));
+        const double s = w.canvas()->scale();
+        const int dx = int(std::lround(100 / s));
+        QCOMPARE(doc->layer(0).surface.pixel(5, 5), core::ColorBgra::white());
+        QCOMPARE(doc->layer(0).surface.pixel(5 + dx, 5), red);
+
+        // Paste into new image
+        w.actions().action(QStringLiteral("EDIT-09"))->trigger();
+        QCOMPARE(w.imageCount(), 2);
+        QCOMPARE(w.document()->size(), (core::Size{30, 40}));
+        QVERIFY(!w.document()->isModified());
+
+        // Copy / paste selection
+        w.setCurrentImage(0);
+        doc->setSelection(core::Selection::fromEllipse(100, 100, 150, 140));
+        w.actions().action(QStringLiteral("EDIT-06"))->trigger();
+        core::deselect(*doc);
+        w.actions().action(QStringLiteral("EDIT-10-REPLACE"))->trigger();
+        QCOMPARE(doc->selection(), core::Selection::fromEllipse(100, 100, 150, 140));
+        doc->history().setClean();
+        w.closeDocument();
+        w.document()->history().setClean();
+    }
+
+    void imageAndLayerMenus() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        core::Document* doc = w.document();
+        auto trigger = [&](const char* id) {
+            QAction* a = w.actions().action(QString::fromLatin1(id));
+            QVERIFY2(a->isEnabled(), id);
+            a->trigger();
+        };
+        trigger("IMG-07"); // 90° clockwise
+        QCOMPARE(doc->size(), (core::Size{600, 800}));
+        trigger("IMG-08");
+        QCOMPARE(doc->size(), (core::Size{800, 600}));
+        QVERIFY(!w.actions().action(QStringLiteral("LAY-02"))->isEnabled()); // last layer
+        trigger("LAY-01");
+        QCOMPARE(doc->layerCount(), 2);
+        QCOMPARE(doc->activeLayerIndex(), 1);
+        QCOMPARE(doc->layer(1).name, std::string("Layer 2"));
+        trigger("LAY-03");
+        QCOMPARE(doc->layerCount(), 3);
+        trigger("LAY-11"); // down
+        QCOMPARE(doc->activeLayerIndex(), 1);
+        trigger("LAY-04");
+        QCOMPARE(doc->layerCount(), 2);
+        trigger("LAY-02");
+        QCOMPARE(doc->layerCount(), 1);
+
+        // Layers panel: a click selects, the eye toggles visibility (with a history entry)
+        trigger("LAY-01");
+        auto* panel = w.findChild<LayersPanel*>();
+        QVERIFY(panel);
+        auto* list = panel->findChild<QWidget*>(QStringLiteral("layerList"));
+        QVERIFY(list);
+        // row 0 = top layer (index 1), row 1 = background
+        QTest::mouseClick(list, Qt::LeftButton, {}, QPoint(60, 48 + 24));
+        QCOMPARE(doc->activeLayerIndex(), 0);
+        const int history = doc->history().count();
+        QTest::mouseClick(list, Qt::LeftButton, {}, QPoint(list->width() - 24, 24));
+        QVERIFY(!doc->layer(1).visible);
+        QCOMPARE(doc->history().count(), history + 1);
+        QCOMPARE(doc->history().item(doc->history().position() - 1).name(), std::string("Layer Visibility"));
+        maybeSaveShot(w, QStringLiteral("mainwindow-layers"));
+        doc->history().setClean();
+    }
+
+    void layerPropertiesDialog() {
+        auto doc = core::Document::createBlank({32, 32});
+        LayerPropertiesDialog dialog(*doc, 0, nullptr);
+        auto* name = dialog.findChild<QLineEdit*>(QStringLiteral("name"));
+        auto* opacity = dialog.findChild<QSpinBox*>(QStringLiteral("opacity"));
+        auto* mode = dialog.findChild<QComboBox*>(QStringLiteral("blendMode"));
+        auto* visible = dialog.findChild<QCheckBox*>(QStringLiteral("visible"));
+        QVERIFY(name && opacity && mode && visible);
+        QCOMPARE(mode->count(), core::kBlendModeCount);
+        QCOMPARE(mode->itemText(13), QStringLiteral("Xor"));
+        opacity->setValue(128);
+        QCOMPARE(int(doc->layer(0).opacity), 128); // live preview
+        name->setText(QStringLiteral("Base"));
+        mode->setCurrentIndex(1);
+        maybeSaveShot(dialog, QStringLiteral("dialog-layer-properties"));
+        dialog.reject();
+        QCOMPARE(int(doc->layer(0).opacity), 255);
+        QCOMPARE(doc->layer(0).name, std::string("Background"));
+
+        LayerPropertiesDialog second(*doc, 0, nullptr);
+        second.findChild<QSpinBox*>(QStringLiteral("opacity"))->setValue(100);
+        second.findChild<QCheckBox*>(QStringLiteral("visible"))->setChecked(false);
+        second.accept();
+        second.commit();
+        QCOMPARE(int(doc->layer(0).opacity), 100);
+        QVERIFY(!doc->layer(0).visible);
+        QCOMPARE(doc->history().count(), 2); // one step per property, as in the original
+        QCOMPARE(doc->history().item(0).name(), std::string("Layer Opacity"));
+        QCOMPARE(doc->history().item(1).name(), std::string("Layer Visibility"));
+        doc->undo();
+        doc->undo();
+        QCOMPARE(int(doc->layer(0).opacity), 255);
+    }
+
+    void resizeAndCanvasDialogs() {
+        ResizeImageDialog resize({800, 600}, 96, nullptr);
+        auto* width = resize.findChild<QSpinBox*>(QStringLiteral("width"));
+        auto* height = resize.findChild<QSpinBox*>(QStringLiteral("height"));
+        QVERIFY(width && height);
+        width->setValue(400);
+        QCOMPARE(height->value(), 300);
+        auto* byPercent = resize.findChild<QAbstractButton*>(QStringLiteral("byPercent"));
+        QVERIFY(byPercent);
+        byPercent->setChecked(true);
+        resize.findChild<QDoubleSpinBox*>(QStringLiteral("percent"))->setValue(25);
+        QCOMPARE(resize.imageSize(), (core::Size{200, 150}));
+        QVERIFY(resize.gammaCorrect());
+        QCOMPARE(resize.resamplingMode(), core::ResamplingMode::Bicubic);
+        maybeSaveShot(resize, QStringLiteral("dialog-resize"));
+
+        CanvasSizeDialog canvas({800, 600}, 96, core::ColorBgra::black(), core::ColorBgra::white(), nullptr);
+        QCOMPARE(canvas.anchor(), core::Anchor::Center);
+        canvas.setAnchor(core::Anchor::BottomRight);
+        QCOMPARE(canvas.findChild<QComboBox*>(QStringLiteral("anchor"))->currentIndex(), 8);
+        canvas.findChild<QSpinBox*>(QStringLiteral("width"))->setValue(900);
+        QCOMPARE(canvas.imageSize(), (core::Size{900, 600})); // not linked
+        maybeSaveShot(canvas, QStringLiteral("dialog-canvas-size"));
+    }
+
+    void colorEditorChannels() {
+        QWidget host;
+        ColorEditor editor(&host);
+        QColor edited;
+        connect(&editor, &ColorEditor::colorEdited, &host, [&](const QColor& c) { edited = c; });
+        editor.setColor(QColor(0x4F, 0x6B, 0xED));
+        QVERIFY(!edited.isValid()); // setColor does not report a user change
+        auto spins = editor.sliderPart()->findChildren<QSpinBox*>();
+        QCOMPARE(spins.size(), 7);
+        QCOMPARE(spins[0]->value(), 0x4F); // R
+        QCOMPARE(spins[3]->value(), 229);  // H
+        auto* hex = editor.sliderPart()->findChild<QLineEdit*>();
+        QCOMPARE(hex->text(), QStringLiteral("#4F6BED"));
+
+        spins[0]->setValue(255); // R via the number field
+        QCOMPARE(edited, QColor(255, 0x6B, 0xED));
+        QTest::keyClicks(hex, QStringLiteral("")); // nothing
+        hex->setText(QString());
+        QTest::keyClicks(hex, QStringLiteral("80FF0000")); // AARRGGBB
+        QCOMPARE(edited.red(), 255);
+        QCOMPARE(edited.alpha(), 0x80);
+        QCOMPARE(spins[6]->value(), 0x80);
+
+        // Gray: saturation 0 – the hue stays put so the sliders do not jump.
+        editor.setColor(QColor(0, 0, 255));
+        spins[4]->setValue(0);
+        QCOMPARE(spins[3]->value(), 240);
+        spins[4]->setValue(100);
+        QCOMPARE(edited, QColor(0, 0, 255));
+    }
+
+    void colorsPanelExpandedAndPalette() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto* colors = w.findChild<ColorsPanel*>();
+        const QSize compact = colors->size();
+        colors->setExpanded(true);
+        QVERIFY(colors->isExpanded());
+        QVERIFY(colors->size().width() > compact.width() && colors->size().height() > compact.height());
+        auto* wheel = colors->findChild<ColorWheel*>();
+        QVERIFY(wheel && wheel->isVisible());
+        QVERIFY(colors->geometry().bottom() <= w.findChild<render::CanvasView*>()->parentWidget()->height());
+
+        // Sliders in the panel edit the primary color
+        auto spins = colors->findChildren<QSpinBox*>();
+        spins[0]->setValue(200);
+        QCOMPARE(colors->primaryColor().red(), 200);
+        QCOMPARE(w.canvas()->primaryColor().r, std::uint8_t(200));
+
+        // Clicking the secondary swatch makes it the edit target
+        colors->swatchClicked(false);
+        spins[2]->setValue(10);
+        QCOMPARE(colors->secondaryColor(), QColor(255, 255, 10));
+        QCOMPARE(colors->primaryColor().red(), 200);
+
+        // Shift + click on a palette cell stores the primary color there
+        auto* grid = colors->findChild<PaletteGrid*>();
+        emit grid->colorClicked(5, Qt::LeftButton, Qt::ShiftModifier);
+        QCOMPARE(colors->palette()[5], colors->primaryColor());
+        w.actions().action(QStringLiteral("EDIT-17-RESET"))->trigger();
+        QCOMPARE(colors->palette(), defaultPalette());
+        QTest::qWait(50);
+        maybeSaveShot(w, QStringLiteral("colors-expanded"));
+        colors->setExpanded(false);
+        QCOMPARE(colors->size(), compact);
+    }
+
+    void colorDialogEdits() {
+        ColorDialog dialog(QStringLiteral("Primary Color"), QColor(0x4F, 0x6B, 0xED), defaultPalette(), nullptr);
+        QCOMPARE(dialog.color(), QColor(0x4F, 0x6B, 0xED));
+        auto* grid = dialog.findChild<PaletteGrid*>();
+        emit grid->colorClicked(0, Qt::LeftButton, Qt::NoModifier);
+        QCOMPARE(dialog.color(), defaultPalette()[0]);
+        dialog.setColor(QColor(10, 200, 120, 180));
+        QCOMPARE(dialog.findChildren<QSpinBox*>()[6]->value(), 180);
+        maybeSaveShot(dialog, QStringLiteral("dialog-color"));
+    }
 
     void newImageDialogLinksAspect() {
         NewImageDialog dialog({800, 600}, 96, nullptr);
         auto* width = dialog.findChild<QSpinBox*>(QStringLiteral("width"));
         auto* height = dialog.findChild<QSpinBox*>(QStringLiteral("height"));
-        QVERIFY(width && height);
+        auto* link = dialog.findChild<QAbstractButton*>(QStringLiteral("linkPixels"));
+        QVERIFY(width && height && link);
+        QVERIFY(!link->isChecked()); // off by default in the original
+        width->setValue(1000);
+        QCOMPARE(height->value(), 600);
+        link->setChecked(true);
         width->setValue(1600);
-        QCOMPARE(height->value(), 1200);
-        QCOMPARE(dialog.imageSize(), (core::Size{1600, 1200}));
+        QCOMPARE(height->value(), 960);
+        QCOMPARE(dialog.imageSize(), (core::Size{1600, 960}));
         QCOMPARE(dialog.dpi(), 96.0);
         maybeSaveShot(dialog, QStringLiteral("dialog-new"));
     }

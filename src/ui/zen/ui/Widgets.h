@@ -8,6 +8,7 @@
 
 class QAction;
 class QHBoxLayout;
+class QSpinBox;
 
 namespace zen::ui {
 
@@ -94,6 +95,59 @@ private:
     bool m_chevron = true;
     bool m_compact = false;
     bool m_hover = false;
+};
+
+/// Number field as a chip ("Size 8 px ▾") with presets in the arrow menu (OPT-02).
+class OptionSpin : public QWidget {
+    Q_OBJECT
+
+public:
+    OptionSpin(const QString& label, int minimum, int maximum, const QString& suffix, QWidget* parent = nullptr);
+    void setValue(int value);
+    [[nodiscard]] int value() const;
+    void setPresets(const QList<int>& presets) { m_presets = presets; }
+    [[nodiscard]] QSpinBox* spinBox() const { return m_spin; }
+
+signals:
+    void valueChanged(int value);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    QSpinBox* m_spin;
+    QList<int> m_presets;
+};
+
+/// Slider as a chip ("Hardness ━━━●── 75 %"), OPT-03 and OPT-08.
+class OptionSlider : public QWidget {
+    Q_OBJECT
+
+public:
+    OptionSlider(const QString& label, int minimum, int maximum, const QString& unit, QWidget* parent = nullptr);
+    void setValue(int value);
+    [[nodiscard]] int value() const { return m_value; }
+    [[nodiscard]] QSize sizeHint() const override;
+
+signals:
+    void valueChanged(int value);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
+private:
+    [[nodiscard]] QRectF trackRect() const;
+    void setFromPosition(double x);
+
+    QString m_label;
+    QString m_unit;
+    int m_min;
+    int m_max;
+    int m_value;
 };
 
 /// Switch (instead of a checkbox).

@@ -4,6 +4,7 @@
 #include <zen/ui/LineIcon.h>
 
 #include <QAction>
+#include <QFileInfo>
 #include <QMenu>
 #include <QMenuBar>
 #include <QWidget>
@@ -42,7 +43,7 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"EDIT-03", "Cu&t", "Ctrl+X", "cut"},
         {"EDIT-04", "&Copy", "Ctrl+C", "copy"},
         {"EDIT-05", "Copy Merged", "Ctrl+Shift+C", ""},
-        {"EDIT-06", "Copy Selection", "", ""},
+        {"EDIT-06", "Copy Selection", "Ctrl+Alt+Shift+C", ""},
         {"EDIT-07", "&Paste", "Ctrl+V", "paste"},
         {"EDIT-08", "Paste into New Layer", "Ctrl+Shift+V", ""},
         {"EDIT-09", "Paste into New Image", "Ctrl+Alt+V", ""},
@@ -73,25 +74,26 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"VIEW-08-IN", "Inches", "", "", true},
         {"VIEW-08-CM", "Centimeters", "", "", true},
         {"VIEW-09", "Full Screen", "", "", true},
+        {"WIN-DETACH", "Windows Outside the Main Window", "", "", true},
         // Image
         {"IMG-01", "Crop to Se&lection", "Ctrl+Shift+X", "crop"},
-        {"IMG-02", "Auto Crop", "", ""},
-        {"IMG-03", "&Resize…", "Ctrl+R", ""},
-        {"IMG-04", "Canvas Si&ze…", "Ctrl+Shift+R", ""},
-        {"IMG-05", "Flip &Horizontal", "", ""},
-        {"IMG-06", "Flip &Vertical", "", ""},
-        {"IMG-07", "Rotate 90° Clockwise", "Ctrl+H", ""},
-        {"IMG-08", "Rotate 90° Counter-clockwise", "Ctrl+G", ""},
-        {"IMG-09", "Rotate 180°", "Ctrl+J", ""},
+        {"IMG-02", "Auto Crop", "", "autoCrop"},
+        {"IMG-03", "&Resize…", "Ctrl+R", "resize"},
+        {"IMG-04", "Canvas Si&ze…", "Ctrl+Shift+R", "canvasSize"},
+        {"IMG-05", "Flip &Horizontal", "", "flipH"},
+        {"IMG-06", "Flip &Vertical", "", "flipV"},
+        {"IMG-07", "Rotate 90° Clockwise", "Ctrl+H", "rotateCW"},
+        {"IMG-08", "Rotate 90° Counter-clockwise", "Ctrl+G", "rotateCCW"},
+        {"IMG-09", "Rotate 180°", "Ctrl+J", "rotate180"},
         {"IMG-10", "&Flatten", "Ctrl+Shift+F", ""},
         // Layers
-        {"LAY-01", "&Add New Layer", "Ctrl+Shift+N", "plus"},
+        {"LAY-01", "&Add New Layer", "Ctrl+Shift+N", "layerAdd"},
         {"LAY-02", "&Delete Layer", "Ctrl+Shift+Del", "delete"},
         {"LAY-03", "D&uplicate Layer", "Ctrl+Shift+D", "copy"},
         {"LAY-04", "&Merge Layer Down", "Ctrl+M", "merge"},
-        {"LAY-05", "&Import from File…", "", ""},
-        {"LAY-06", "Flip Layer Horizontal", "", ""},
-        {"LAY-07", "Flip Layer Vertical", "", ""},
+        {"LAY-05", "&Import from File…", "", "import"},
+        {"LAY-06", "Flip Layer Horizontal", "", "flipH"},
+        {"LAY-07", "Flip Layer Vertical", "", "flipV"},
         {"LAY-08", "Rotate / Zoom…", "Ctrl+Shift+Z", ""},
         {"LAY-09", "Layer &Properties…", "F4", "properties"},
         {"LAY-10", "Move Layer &Up", "", "arrowUp"},
@@ -175,7 +177,7 @@ const std::vector<MenuSpec>& ActionCatalog::menuSpecs() {
         {"&View",
          {act("VIEW-01"), act("VIEW-02"), act("VIEW-03"), act("VIEW-04"), act("VIEW-05"), sep(), act("VIEW-06"),
           act("VIEW-07"), sub("Units", {act("VIEW-08-PX"), act("VIEW-08-IN"), act("VIEW-08-CM")}), sep(),
-          act("VIEW-09")}},
+          act("VIEW-09"), act("WIN-DETACH")}},
         {"&Image",
          {act("IMG-01"), act("IMG-02"), sep(), act("IMG-03"), act("IMG-04"), sep(), act("IMG-05"), act("IMG-06"), sep(),
           act("IMG-07"), act("IMG-08"), act("IMG-09"), sep(), act("IMG-10")}},
@@ -208,7 +210,9 @@ ActionCatalog::ActionCatalog(QWidget* window) : QObject(window), m_window(window
         a->setObjectName(spec.id);
         if (!spec.shortcut.isEmpty()) {
             a->setShortcut(QKeySequence(spec.shortcut));
-            a->setShortcutContext(Qt::WindowShortcut);
+            // Application-wide so shortcuts also work while an undocked tool window is active
+            // (as in the original). Modal dialogs still block them.
+            a->setShortcutContext(Qt::ApplicationShortcut);
         }
         if (!spec.icon.isEmpty()) {
             a->setIcon(lineIcon(spec.icon));
@@ -249,11 +253,41 @@ void ActionCatalog::addItems(QMenu* menu, const std::vector<MenuItemSpec>& items
         case MenuItemSpec::Kind::Separator:
             menu->addSeparator();
             break;
-        case MenuItemSpec::Kind::Submenu:
-            addItems(menu->addMenu(item.title), item.items);
+        case MenuItemSpec::Kind::Submenu: {
+            QMenu* sub = menu->addMenu(item.title);
+            addItems(sub, item.items);
+            if (item.title == QStringLiteral("Open Recent")) {
+                connect(sub, &QMenu::aboutToShow, sub, [this, sub] {
+                    sub->clear();
+                    const QStringList files = m_recentList ? m_recentList() : QStringList();
+                    int n = 1;
+                    for (const QString& file : files) {
+                        const QString label = QStringLiteral("&%1  %2").arg(n++ % 10).arg(QFileInfo(file).fileName());
+                        QAction* a = sub->addAction(label);
+                        a->setToolTip(file);
+                        a->setStatusTip(file);
+                        connect(a, &QAction::triggered, a, [this, file] {
+                            if (m_recentOpen) {
+                                m_recentOpen(file);
+                            }
+                        });
+                    }
+                    if (files.isEmpty()) {
+                        sub->addAction(QStringLiteral("(Empty)"))->setEnabled(false);
+                    }
+                    sub->addSeparator();
+                    sub->addAction(action(QStringLiteral("FILE-03-CLEAR")));
+                });
+            }
             break;
         }
+        }
     }
+}
+
+void ActionCatalog::setRecentFiles(std::function<QStringList()> list, std::function<void(const QString&)> open) {
+    m_recentList = std::move(list);
+    m_recentOpen = std::move(open);
 }
 
 void ActionCatalog::populateMenuBar(QMenuBar* bar) const {

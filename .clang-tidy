@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  cert-err58-cpp,
+  clang-analyzer-*,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-slicing,
+  misc-unused-using-decls,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-make-unique,
+  performance-*,
+  readability-container-size-empty,
+  readability-redundant-smartptr-get
+WarningsAsErrors: ''
+HeaderFilterRegex: 'src/.*'
+CheckOptions:
+  - key: readability-identifier-naming.MemberPrefix
+    value: m_

@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// JPEG via libjpeg(-turbo).
+//
+// libjpeg reports errors via longjmp. So that no C++ destructor is skipped, all C++ objects
+// live outside the functions that call setjmp (decode/encode receive them by reference or
+// on the heap).
+#include <zen/core/Compositor.h>
+#include <zen/io/FileTypeRegistry.h>
+
+#include <algorithm>
+#include <cmath>
+#include <csetjmp>
+#include <cstdio>
+#include <cstdlib>
+#include <new>
+
+#include <jpeglib.h>
+
+#if !defined(JCS_EXTENSIONS)
+#error "libjpeg-turbo with JCS_EXTENSIONS is required"
+#endif
+
+namespace zen::io {
+
+namespace {
+
+struct JpegError {
+    jpeg_error_mgr pub;
+    std::jmp_buf jump;
+    char message[JMSG_LENGTH_MAX];
+};
+
+void onError(j_common_ptr cinfo) {
+    auto* err = reinterpret_cast<JpegError*>(cinfo->err);
+    (*cinfo->err->format_message)(cinfo, err->message);
+    std::longjmp(err->jump, 1);
+}
+
+void onOutputMessage(j_common_ptr /*cinfo*/) {} // do not print warnings to stderr
+
+struct Decoded {
+    int width = 0;
+    int height = 0;
+    double dpiX = 0;
+    double dpiY = 0;
+    std::vector<core::ColorBgra> pixels;
+    std::vector<std::uint8_t> scratch;
+};
+
+bool decode(ByteSpan data, Decoded& out, std::string& error) {
+    jpeg_decompress_struct cinfo;
+    JpegError jerr;
+    cinfo.err = jpeg_std_error(&jerr.pub);
+    jerr.pub.error_exit = onError;
+    jerr.pub.output_message = onOutputMessage;
+    if (setjmp(jerr.jump)) {
+        jpeg_destroy_decompress(&cinfo);
+        error.assign(jerr.message);
+        return false;
+    }
+    jpeg_create_decompress(&cinfo);
+    jpeg_mem_src(&cinfo, data.data(), static_cast<unsigned long>(data.size()));
+    jpeg_read_header(&cinfo, TRUE);
+
+    if (cinfo.image_width == 0 || cinfo.image_height == 0 || cinfo.image_width > core::kMaxImageDimension ||
+        cinfo.image_height > core::kMaxImageDimension) {
+        jpeg_destroy_decompress(&cinfo);
+        error.assign("invalid image dimensions");
+        return false;
+    }
+    const bool cmyk = cinfo.jpeg_color_space == JCS_CMYK || cinfo.jpeg_color_space == JCS_YCCK;
+    const bool inverted = cinfo.saw_Adobe_marker;
+    cinfo.out_color_space = cmyk ? JCS_CMYK : JCS_EXT_BGRA;
+    jpeg_start_decompress(&cinfo);
+
+    const int w = static_cast<int>(cinfo.output_width);
+    const int h = static_cast<int>(cinfo.output_height);
+    try {
+        out.pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+        out.scratch.resize(cmyk ? static_cast<std::size_t>(w) * 4 : 0);
+    } catch (const std::bad_alloc&) {
+        jpeg_destroy_decompress(&cinfo);
+        error.assign("not enough memory");
+        return false;
+    }
+    while (cinfo.output_scanline < cinfo.output_height) {
+        const int y = static_cast<int>(cinfo.output_scanline);
+        core::ColorBgra* dst = out.pixels.data() + static_cast<std::ptrdiff_t>(y) * w;
+        JSAMPROW row = cmyk ? out.scratch.data() : reinterpret_cast<JSAMPROW>(dst);
+        jpeg_read_scanlines(&cinfo, &row, 1);
+        if (cmyk) {
+            for (int x = 0; x < w; ++x) {
+                int c = row[x * 4], m = row[x * 4 + 1], ye = row[x * 4 + 2], k = row[x * 4 + 3];
+                if (!inverted) {
+                    c = 255 - c;
+                    m = 255 - m;
+                    ye = 255 - ye;
+                    k = 255 - k;
+                }
+                dst[x] = core::ColorBgra::fromRgba(static_cast<std::uint8_t>(c * k / 255),
+                                                   static_cast<std::uint8_t>(m * k / 255),
+                                                   static_cast<std::uint8_t>(ye * k / 255));
+            }
+        }
+    }
+    if (cinfo.saw_JFIF_marker && cinfo.X_density > 0 && cinfo.Y_density > 0) {
+        const double factor = cinfo.density_unit == 1 ? 1.0 : (cinfo.density_unit == 2 ? 2.54 : 0.0);
+        out.dpiX = cinfo.X_density * factor;
+        out.dpiY = cinfo.Y_density * factor;
+    }
+    out.width = w;
+    out.height = h;
+    jpeg_finish_decompress(&cinfo);
+    jpeg_destroy_decompress(&cinfo);
+    return true;
+}
+
+struct MemoryDest {
+    unsigned char* buffer = nullptr;
+    unsigned long size = 0;
+    ~MemoryDest() { std::free(buffer); }
+};
+
+bool encode(const std::vector<core::ColorBgra>& pixels, int w, int h, int quality, double dpiX, double dpiY,
+            MemoryDest& dest, std::string& error) {
+    jpeg_compress_struct cinfo;
+    JpegError jerr;
+    cinfo.err = jpeg_std_error(&jerr.pub);
+    jerr.pub.error_exit = onError;
+    jerr.pub.output_message = onOutputMessage;
+    if (setjmp(jerr.jump)) {
+        jpeg_destroy_compress(&cinfo);
+        error.assign(jerr.message);
+        return false;
+    }
+    jpeg_create_compress(&cinfo);
+    jpeg_mem_dest(&cinfo, &dest.buffer, &dest.size);
+    cinfo.image_width = static_cast<JDIMENSION>(w);
+    cinfo.image_height = static_cast<JDIMENSION>(h);
+    cinfo.input_components = 4;
+    cinfo.in_color_space = JCS_EXT_BGRA;
+    jpeg_set_defaults(&cinfo);
+    jpeg_set_quality(&cinfo, quality, TRUE);
+    cinfo.write_JFIF_header = TRUE;
+    cinfo.density_unit = 1;
+    cinfo.X_density = static_cast<UINT16>(std::clamp<long>(std::lround(dpiX), 1, 65535));
+    cinfo.Y_density = static_cast<UINT16>(std::clamp<long>(std::lround(dpiY), 1, 65535));
+    jpeg_start_compress(&cinfo, TRUE);
+    while (cinfo.next_scanline < cinfo.image_height) {
+        const auto* src = pixels.data() + static_cast<std::ptrdiff_t>(cinfo.next_scanline) * w;
+        JSAMPROW row = const_cast<JSAMPROW>(reinterpret_cast<const JSAMPLE*>(src));
+        jpeg_write_scanlines(&cinfo, &row, 1);
+    }
+    jpeg_finish_compress(&cinfo);
+    jpeg_destroy_compress(&cinfo);
+    return true;
+}
+
+class JpegFileType final : public FileType {
+public:
+    FileTypeInfo info() const override {
+        return {"jpeg", "JPEG", {"jpg", "jpeg", "jpe", "jfif"}, {"image/jpeg"}, false, true};
+    }
+
+    bool matchesSignature(ByteSpan head) const override {
+        return head.size() >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF;
+    }
+
+    PropertySchema saveOptions() const override {
+        // Check the default against the reference version ⚠︎
+        return {{"quality", "Quality", 1, 100, 95}};
+    }
+
+    std::unique_ptr<core::Document> load(ByteSpan data) const override {
+        Decoded decoded;
+        std::string error;
+        if (!decode(data, decoded, error)) {
+            throw FormatError("The JPEG file is damaged or not supported (" + error + ").");
+        }
+        return documentFromPixels({decoded.width, decoded.height}, decoded.pixels.data(), decoded.dpiX,
+                                  decoded.dpiY);
+    }
+
+    Bytes save(const core::Document& document, const PropertyValues& options) const override {
+        std::vector<core::ColorBgra> pixels = core::flatten(document);
+        // JPEG has no transparency: composite onto white.
+        for (auto& c : pixels) {
+            if (c.a != 255) {
+                core::ColorBgra opaque = core::ColorBgra::white();
+                core::blendNormal(&opaque, &c, 1, 255);
+                c = opaque;
+            }
+        }
+        const int quality = propertyValue(saveOptions(), options, "quality");
+        auto dest = std::make_unique<MemoryDest>();
+        std::string error;
+        if (!encode(pixels, document.size().width, document.size().height, quality, document.dpiX(), document.dpiY(),
+                    *dest, error)) {
+            throw FormatError("JPEG could not be created (" + error + ").");
+        }
+        return Bytes(dest->buffer, dest->buffer + dest->size);
+    }
+};
+
+} // namespace
+
+std::unique_ptr<FileType> createJpegFileType() { return std::make_unique<JpegFileType>(); }
+
+} // namespace zen::io

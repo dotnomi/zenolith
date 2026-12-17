@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# User interface: theme from the design tokens, windows, bars, dialogs.
+set(ZEN_UI_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(ZEN_TOKENS_JSON "${CMAKE_CURRENT_SOURCE_DIR}/tokens.json")
+set(ZEN_TOKENS_HEADER "${ZEN_UI_GENERATED}/zen/ui/Tokens.h")
+
+# Design tokens → C++ (one source for mockups and the program).
+add_custom_command(
+    OUTPUT "${ZEN_TOKENS_HEADER}"
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/gen_tokens.py"
+            "${ZEN_TOKENS_JSON}" "${ZEN_TOKENS_HEADER}"
+    DEPENDS "${ZEN_TOKENS_JSON}" "${PROJECT_SOURCE_DIR}/tools/scripts/gen_tokens.py"
+    COMMENT "Generating design tokens"
+    VERBATIM)
+
+configure_file(zen/ui/BuildInfo.h.in "${ZEN_UI_GENERATED}/zen/ui/BuildInfo.h" @ONLY)
+
+add_library(zen_ui STATIC
+    "${ZEN_TOKENS_HEADER}"
+    zen/ui/ActionCatalog.cpp zen/ui/ActionCatalog.h
+    zen/ui/Dialogs.cpp zen/ui/Dialogs.h
+    zen/ui/LineIcon.cpp zen/ui/LineIcon.h
+    zen/ui/MainWindow.cpp zen/ui/MainWindow.h
+    zen/ui/Panels.cpp zen/ui/Panels.h
+    zen/ui/Shell.cpp zen/ui/Shell.h
+    zen/ui/Theme.cpp zen/ui/Theme.h
+    zen/ui/Widgets.cpp zen/ui/Widgets.h
+)
+target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})
+target_link_libraries(zen_ui PUBLIC zen_render zen_io zen_tools zen_core Qt6::Widgets)
+zen_configure_target(zen_ui)
+
+# Line icons (SVG, 16 × 16, stroke currentColor).
+file(GLOB ZEN_ICON_FILES RELATIVE "${PROJECT_SOURCE_DIR}/resources" CONFIGURE_DEPENDS
+     "${PROJECT_SOURCE_DIR}/resources/icons/*.svg")
+set(ZEN_ICON_PATHS "")
+foreach(icon IN LISTS ZEN_ICON_FILES)
+    list(APPEND ZEN_ICON_PATHS "${PROJECT_SOURCE_DIR}/resources/${icon}")
+endforeach()
+qt_add_resources(zen_ui "icons"
+    PREFIX "/"
+    BASE "${PROJECT_SOURCE_DIR}/resources"
+    FILES ${ZEN_ICON_PATHS})

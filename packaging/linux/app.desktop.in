@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=@ZEN_PROJECT_NAME@
+GenericName=Image Editor
+GenericName[de]=Bildbearbeitung
+Comment=Edit images and photos
+Comment[de]=Bilder und Fotos bearbeiten
+Exec=@ZEN_EXECUTABLE_NAME@ %F
+Icon=@ZEN_APP_ID@
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;Qt;
+MimeType=image/png;image/jpeg;image/bmp;
+Keywords=Paint;Image;Photo;Drawing;
+Keywords[de]=Paint;Bild;Foto;Zeichnen;
+StartupNotify=true
+StartupWMClass=@ZEN_EXECUTABLE_NAME@

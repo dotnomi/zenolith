@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests with Qt Test. Catch2 is the target for core tests once it is
+# available as a dependency; until then all tests run on Qt Test.
+function(zen_add_test name)
+    cmake_parse_arguments(ARG "" "" "SOURCES;LIBS" ${ARGN})
+    add_executable(${name} ${ARG_SOURCES})
+    target_link_libraries(${name} PRIVATE ${ARG_LIBS} Qt6::Test)
+    target_compile_definitions(${name} PRIVATE ZEN_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+    zen_configure_target(${name})
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endfunction()
+
+zen_add_test(tst_core SOURCES unit/tst_core.cpp LIBS zen_core)
+zen_add_test(tst_io SOURCES unit/tst_io.cpp LIBS zen_io zen_core)
+zen_add_test(tst_tools SOURCES unit/tst_tools.cpp LIBS zen_tools)
+zen_add_test(tst_ui SOURCES ui/tst_ui.cpp LIBS zen_ui)
+
+# Golden image tool: identical images must pass, differing ones must fail.
+if(ZEN_BUILD_TOOLS)
+    add_test(NAME zen_golden_self COMMAND zen-golden "${PROJECT_SOURCE_DIR}/tests/data/golden-a.png"
+                                                    "${PROJECT_SOURCE_DIR}/tests/data/golden-a.png")
+    add_test(NAME zen_golden_detects_difference
+             COMMAND zen-golden "${PROJECT_SOURCE_DIR}/tests/data/golden-a.png"
+                               "${PROJECT_SOURCE_DIR}/tests/data/golden-b.png")
+    set_tests_properties(zen_golden_detects_difference PROPERTIES WILL_FAIL TRUE)
+endif()

@@ -1,0 +1,588 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <zen/ui/Shell.h>
+
+#include <zen/core/Compositor.h>
+#include <zen/tools/ToolRegistry.h>
+#include <zen/tools/ZoomLevels.h>
+#include <zen/ui/ActionCatalog.h>
+#include <zen/ui/BuildInfo.h>
+#include <zen/ui/LineIcon.h>
+#include <zen/ui/Theme.h>
+#include <zen/ui/Widgets.h>
+
+#include <QAction>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLocale>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QSlider>
+#include <QWindow>
+
+#include <cmath>
+
+namespace zen::ui {
+
+using tokens::ThemeColors;
+namespace m = tokens::metrics;
+
+namespace {
+
+QColor themed(Theme::ColorToken token) { return Theme::color(token); }
+
+/// Application logo (own design).
+void paintLogo(QPainter& p, const QRectF& r) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    p.translate(r.topLeft());
+    p.scale(r.width() / 16.0, r.height() / 16.0);
+    QLinearGradient g(0, 0, 16, 16);
+    g.setColorAt(0, QColor(0x7C, 0x78, 0xFF));
+    g.setColorAt(1, QColor(0xC0, 0x5C, 0xE8));
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(0, 0, 16, 16), 4.5, 4.5);
+    const QPainterPath stroke = LineIcon::parsePath(u"M4 12c2-1 2.5-3 4-4.5S11.25 4.25 12.25 4.25");
+    p.setPen(QPen(Qt::white, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(stroke);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0xFF, 0xE2, 0x7A));
+    p.drawEllipse(QPointF(12, 4.4), 1.5, 1.5);
+    p.restore();
+}
+
+class LogoWidget : public QWidget {
+public:
+    explicit LogoWidget(QWidget* parent) : QWidget(parent) {
+        setFixedSize(30, 20);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        paintLogo(p, QRectF(0, 0, 20, 20));
+    }
+};
+
+QWidget* windowOf(QWidget* w) { return w->window(); }
+
+} // namespace
+
+QString formatZoom(double scale) {
+    const double percent = scale * 100.0;
+    QLocale locale;
+    // Whole percentages without decimals, otherwise up to two (e.g. "6.25 %").
+    QString text = std::abs(percent - std::round(percent)) < 0.005 ? locale.toString(qRound64(percent))
+                                                                     : locale.toString(percent, 'f', 2);
+    if (text.contains(locale.decimalPoint())) {
+        while (text.endsWith(u'0')) {
+            text.chop(1);
+        }
+        if (text.endsWith(locale.decimalPoint())) {
+            text.chop(1);
+        }
+    }
+    return text + QStringLiteral(" %");
+}
+
+// --- TitleBar ---------------------------------------------------------------------------------
+
+TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* parent)
+    : QWidget(parent), m_csd(clientSideDecorations), m_menuBar(new QMenuBar(this)), m_rightGroup(new QWidget(this)) {
+    setFixedHeight(m::titleBarHeight);
+    setAutoFillBackground(false);
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(12, 0, 10, 0);
+    layout->setSpacing(0);
+
+    layout->addWidget(new LogoWidget(this));
+    m_menuBar->setNativeMenuBar(false);
+    m_menuBar->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    actions.populateMenuBar(m_menuBar);
+    layout->addWidget(m_menuBar, 0, Qt::AlignVCenter);
+    layout->addStretch(1);
+
+    auto* right = new QHBoxLayout(m_rightGroup);
+    right->setContentsMargins(0, 0, 0, 0);
+    right->setSpacing(2);
+    auto* windows = new SegmentGroup(m_rightGroup);
+    windows->setObjectName(QStringLiteral("windowToggles"));
+    for (const char* id : {"WIN-TOOLS", "WIN-HIST", "WIN-LAYERS", "WIN-COLORS"}) {
+        const QString sid = QString::fromLatin1(id);
+        QAction* a = actions.action(sid);
+        const auto spec = std::ranges::find_if(ActionCatalog::actionSpecs(),
+                                               [&](const ActionSpec& s) { return s.id == sid; });
+        windows->addButton(spec->icon, a);
+    }
+    right->addWidget(windows);
+    right->addSpacing(10);
+
+    auto* settings = new IconButton(QStringLiteral("settings"), IconButton::Variant::Ghost, m_rightGroup);
+    settings->setButtonSize(30);
+    settings->setIconSize(17);
+    settings->setAction(actions.action(QStringLiteral("WIN-SETTINGS")));
+    right->addWidget(settings);
+
+    auto* help = new IconButton(QStringLiteral("help"), IconButton::Variant::Ghost, m_rightGroup);
+    help->setButtonSize(30);
+    help->setIconSize(17);
+    help->setToolTip(QStringLiteral("Help"));
+    help->setAccessibleName(QStringLiteral("Help"));
+    QMenu* helpMenu = actions.createHelpMenu(help);
+    connect(help, &QAbstractButton::clicked, help,
+            [help, helpMenu] { helpMenu->popup(help->mapToGlobal(QPoint(help->width() - helpMenu->sizeHint().width(), help->height() + 4))); });
+    right->addWidget(help);
+
+    if (m_csd) {
+        right->addSpacing(14);
+        auto* minimize = new IconButton(QStringLiteral("minimize"), IconButton::Variant::Window, m_rightGroup);
+        m_maximize = new IconButton(QStringLiteral("maximize"), IconButton::Variant::Window, m_rightGroup);
+        auto* close = new IconButton(QStringLiteral("close"), IconButton::Variant::Window, m_rightGroup);
+        minimize->setToolTip(QStringLiteral("Minimize"));
+        m_maximize->setToolTip(QStringLiteral("Maximize"));
+        close->setToolTip(QStringLiteral("Close"));
+        for (IconButton* b : {minimize, m_maximize, close}) {
+            b->setAccessibleName(b->toolTip());
+            b->setFocusPolicy(Qt::NoFocus);
+            right->addWidget(b);
+            right->addSpacing(6);
+        }
+        connect(minimize, &QAbstractButton::clicked, this, [this] { windowOf(this)->showMinimized(); });
+        connect(m_maximize, &QAbstractButton::clicked, this, [this] {
+            QWidget* w = windowOf(this);
+            w->isMaximized() ? w->showNormal() : w->showMaximized();
+        });
+        connect(close, &QAbstractButton::clicked, this, [this] { windowOf(this)->close(); });
+    }
+    layout->addWidget(m_rightGroup);
+}
+
+void TitleBar::setDocumentTitle(const QString& name, bool modified) {
+    m_documentName = name;
+    m_modified = modified;
+    update();
+}
+
+void TitleBar::updateWindowState() {
+    if (m_maximize) {
+        m_maximize->setToolTip(windowOf(this)->isMaximized() ? QStringLiteral("Restore")
+                                                             : QStringLiteral("Maximize"));
+    }
+}
+
+void TitleBar::paintEvent(QPaintEvent* /*event*/) {
+    if (!m_csd || m_documentName.isEmpty()) {
+        return; // With the system title bar, the title is shown there.
+    }
+    QPainter p(this);
+    const QFont nameFont = Theme::font(tokens::font::sizeBody, tokens::font::weightMedium);
+    const QFont appFont = Theme::font(tokens::font::sizeBody);
+    const QString name = m_documentName + (m_modified ? QStringLiteral(" •") : QString());
+    const QString app = QStringLiteral(" — ") + QString::fromUtf8(build::kProjectName);
+    const int left = m_menuBar->geometry().right() + 16;
+    const int right = m_rightGroup->geometry().left() - 16;
+    if (right - left < 60) {
+        return;
+    }
+    const QFontMetrics nfm(nameFont);
+    const QFontMetrics afm(appFont);
+    const int appW = afm.horizontalAdvance(app);
+    QString shownName = nfm.elidedText(name, Qt::ElideMiddle, std::max(0, right - left - appW));
+    const int total = nfm.horizontalAdvance(shownName) + appW;
+    // Centered in the window if there is room, otherwise centered in the free area.
+    int x = (width() - total) / 2;
+    if (x < left || x + total > right) {
+        x = left + (right - left - total) / 2;
+    }
+    p.setFont(nameFont);
+    p.setPen(themed(&ThemeColors::textPrimary));
+    p.drawText(QRect(x, 0, total, height()), Qt::AlignVCenter | Qt::AlignLeft, shownName);
+    p.setFont(appFont);
+    p.setPen(themed(&ThemeColors::textSecondary));
+    p.drawText(QRect(x + nfm.horizontalAdvance(shownName), 0, appW + 2, height()), Qt::AlignVCenter | Qt::AlignLeft,
+               app);
+}
+
+void TitleBar::mousePressEvent(QMouseEvent* event) {
+    if (m_csd && event->button() == Qt::LeftButton) {
+        if (QWindow* handle = windowOf(this)->windowHandle()) {
+            handle->startSystemMove();
+            event->accept();
+            return;
+        }
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void TitleBar::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (m_csd && event->button() == Qt::LeftButton) {
+        QWidget* w = windowOf(this);
+        w->isMaximized() ? w->showNormal() : w->showMaximized();
+        event->accept();
+        return;
+    }
+    QWidget::mouseDoubleClickEvent(event);
+}
+
+// --- CommandBar -------------------------------------------------------------------------------
+
+CommandBar::CommandBar(ActionCatalog& actions, QWidget* parent) : QWidget(parent) {
+    setFixedHeight(m::toolbarHeight);
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(10, 4, 10, 4);
+    layout->setSpacing(2);
+    const std::vector<std::vector<const char*>> groups = {
+        {"FILE-01", "FILE-02", "FILE-05"}, {"EDIT-03", "EDIT-04", "EDIT-07"}, {"IMG-01", "EDIT-12"},
+        {"EDIT-01", "EDIT-02"},            {"VIEW-06", "VIEW-07"},
+    };
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        for (const char* id : groups[g]) {
+            const QString sid = QString::fromLatin1(id);
+            const auto spec = std::ranges::find_if(ActionCatalog::actionSpecs(),
+                                                   [&](const ActionSpec& s) { return s.id == sid; });
+            auto* b = new IconButton(spec->icon, IconButton::Variant::Ghost, this);
+            b->setObjectName(sid);
+            b->setAction(actions.action(sid));
+            layout->addWidget(b);
+        }
+        if (g + 1 < groups.size()) {
+            layout->addWidget(new Divider(this));
+        }
+    }
+    layout->addStretch(1);
+}
+
+// --- OptionsBar -------------------------------------------------------------------------------
+
+OptionsBar::OptionsBar(QWidget* parent) : QWidget(parent), m_toolChip(new Chip(this)), m_options(new QHBoxLayout) {
+    setFixedHeight(m::toolOptionsHeight - 4);
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(6, 0, 8, 0);
+    layout->setSpacing(6);
+    m_toolChip->setAccent(true);
+    m_toolChip->setObjectName(QStringLiteral("toolChip"));
+    m_toolChip->setToolTip(QStringLiteral("Choose tool"));
+    layout->addWidget(m_toolChip, 0, Qt::AlignVCenter);
+    layout->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+    m_options->setSpacing(6);
+    layout->addLayout(m_options);
+    layout->addStretch(1);
+
+    connect(m_toolChip, &QAbstractButton::clicked, this, [this] {
+        QMenu menu(this);
+        for (const tools::ToolInfo& info : tools::toolCatalog()) {
+            const QString id = QString::fromStdString(info.id);
+            QAction* a = menu.addAction(lineIcon(QString::fromStdString(info.iconName)),
+                                        QString::fromStdString(info.name));
+            a->setShortcut(QKeySequence(QString(QChar::fromLatin1(info.shortcutKey))));
+            a->setEnabled(std::ranges::any_of(m_tools, [&](const tools::ToolInfo& t) { return t.id == info.id; }));
+            connect(a, &QAction::triggered, this, [this, id] { emit toolRequested(id); });
+        }
+        menu.exec(m_toolChip->mapToGlobal(QPoint(0, m_toolChip->height() + 4)));
+    });
+}
+
+void OptionsBar::setAvailableTools(const std::vector<tools::ToolInfo>& tools) { m_tools = tools; }
+
+void OptionsBar::setTool(const tools::ToolInfo& info) {
+    m_toolChip->setIconName(QString::fromStdString(info.iconName));
+    // Short name as in the design: first word ("Paint Bucket" → "Paint").
+    const QString name = QString::fromStdString(info.name);
+    m_toolChip->setValue(name.section(u' ', 0, 0));
+    m_toolChip->setAccessibleName(QStringLiteral("Tool: ") + name);
+    // Zoom and Pan have no options (as in the original). Painting tools follow in phase 2.
+}
+
+void OptionsBar::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(themed(&ThemeColors::bgSubtle));
+    p.drawRoundedRect(QRectF(rect()), 10, 10);
+}
+
+// --- ImageTab ---------------------------------------------------------------------------------
+
+ImageTab::ImageTab(QWidget* parent) : QWidget(parent) {
+    setFixedSize(sizeHint());
+    setAttribute(Qt::WA_Hover);
+    m_timer.setSingleShot(true);
+    m_timer.setInterval(200);
+    connect(&m_timer, &QTimer::timeout, this, &ImageTab::rebuildThumbnail);
+}
+
+QSize ImageTab::sizeHint() const { return {m::imageTabWidth, m::imageTabHeight}; }
+
+void ImageTab::setDocument(const core::Document* document, const QString& name, bool modified) {
+    const bool changed = document != m_document;
+    m_document = document;
+    m_name = name;
+    m_modified = modified;
+    setToolTip(name);
+    setAccessibleName(name);
+    if (changed) {
+        rebuildThumbnail();
+    }
+    update();
+}
+
+void ImageTab::scheduleThumbnailUpdate() { m_timer.start(); }
+
+void ImageTab::rebuildThumbnail() {
+    m_thumbnail = QImage();
+    if (!m_document) {
+        update();
+        return;
+    }
+    const core::Size size = m_document->size();
+    const QSize target = QSize(size.width, size.height).scaled(112, 76, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    // Point sampling of the flattened image: cheap enough for the tab thumbnail.
+    QImage img(target, QImage::Format_ARGB32);
+    std::vector<core::ColorBgra> row(static_cast<std::size_t>(size.width));
+    for (int y = 0; y < target.height(); ++y) {
+        const int sy = std::min(size.height - 1, int((y + 0.5) * size.height / target.height()));
+        core::compositeRect(*m_document, core::Rect{0, sy, size.width, 1}, row.data(), size.width);
+        auto* line = reinterpret_cast<core::ColorBgra*>(img.scanLine(y));
+        for (int x = 0; x < target.width(); ++x) {
+            const int sx = std::min(size.width - 1, int((x + 0.5) * size.width / target.width()));
+            line[x] = row[static_cast<std::size_t>(sx)];
+        }
+    }
+    m_thumbnail = img;
+    update();
+}
+
+void ImageTab::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
+    p.setPen(QPen(themed(&ThemeColors::accent), 1.5));
+    p.setBrush(themed(&ThemeColors::bgSelected));
+    p.drawRoundedRect(r, 10, 10);
+
+    const QRectF thumbArea(8, 8, width() - 16, 38);
+    QPainterPath clip;
+    clip.addRoundedRect(thumbArea, 6, 6);
+    p.save();
+    p.setClipPath(clip);
+    p.fillRect(thumbArea, themed(&ThemeColors::checkerA));
+    for (int y = 0; y < thumbArea.height(); y += 4) {
+        for (int x = (y / 4) % 2 * 4; x < thumbArea.width(); x += 8) {
+            p.fillRect(QRectF(thumbArea.left() + x, thumbArea.top() + y, 4, 4), themed(&ThemeColors::checkerB));
+        }
+    }
+    if (!m_thumbnail.isNull()) {
+        // As in the design: the preview fills the area (cropped instead of bordered).
+        const QSizeF s = QSizeF(m_thumbnail.size()).scaled(thumbArea.size(), Qt::KeepAspectRatioByExpanding);
+        p.drawImage(QRectF(thumbArea.center() - QPointF(s.width(), s.height()) / 2, s), m_thumbnail);
+    }
+    p.restore();
+    p.setPen(QPen(themed(&ThemeColors::borderSubtle), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(thumbArea, 6, 6);
+
+    p.setFont(Theme::font(tokens::font::sizeCaption, tokens::font::weightMedium));
+    p.setPen(themed(&ThemeColors::textPrimary));
+    const QString title = p.fontMetrics().elidedText(m_name + (m_modified ? QStringLiteral(" •") : QString()),
+                                                     Qt::ElideMiddle, width() - 10);
+    p.drawText(QRectF(5, height() - 24, width() - 10, 20), Qt::AlignCenter, title);
+
+    // close button at the top right
+    const QPointF c(width() - 9, 9);
+    p.setPen(QPen(themed(&ThemeColors::borderSubtle), 1));
+    p.setBrush(themed(&ThemeColors::bgElevated));
+    p.drawEllipse(c, 8, 8);
+    paintIcon(p, QStringLiteral("close"), QRectF(c.x() - 5, c.y() - 5, 10, 10), themed(&ThemeColors::textSecondary));
+}
+
+void ImageTab::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && QLineF(event->position(), QPointF(width() - 9, 9)).length() <= 9) {
+        emit closeRequested();
+        return;
+    }
+    if (event->button() == Qt::MiddleButton) {
+        emit closeRequested();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+// --- StatusBar --------------------------------------------------------------------------------
+
+namespace {
+
+constexpr int kSliderSteps = 1000;
+
+int sliderFromScale(double scale) {
+    const double lo = std::log(tools::kMinZoom);
+    const double hi = std::log(tools::kMaxZoom);
+    return int(std::lround((std::log(std::clamp(scale, tools::kMinZoom, tools::kMaxZoom)) - lo) / (hi - lo) *
+                           kSliderSteps));
+}
+
+double scaleFromSlider(int value) {
+    const double lo = std::log(tools::kMinZoom);
+    const double hi = std::log(tools::kMaxZoom);
+    const double raw = std::exp(lo + (hi - lo) * value / kSliderSteps);
+    // Snap to the nearest zoom level when it is close (more pleasant dragging).
+    for (double preset : tools::zoomPresets()) {
+        if (std::abs(std::log(raw / preset)) < 0.04) {
+            return preset;
+        }
+    }
+    return raw;
+}
+
+QLabel* statusLabel(QWidget* parent) {
+    auto* l = new QLabel(parent);
+    l->setFont(Theme::font(tokens::font::sizeSmall));
+    l->setProperty("role", QStringLiteral("secondary"));
+    return l;
+}
+
+class StatusIcon : public QWidget {
+public:
+    StatusIcon(const QString& name, QWidget* parent) : QWidget(parent), m_name(name) { setFixedSize(18, 18); }
+    void setIconName(const QString& name) {
+        m_name = name;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        paintIcon(p, m_name, QRectF(1.5, 1.5, 15, 15), themed(&ThemeColors::textSecondary));
+    }
+
+private:
+    QString m_name;
+};
+
+} // namespace
+
+StatusBar::StatusBar(ActionCatalog& actions, QWidget* parent)
+    : QWidget(parent), m_hint(statusLabel(this)), m_selection(statusLabel(this)), m_cursor(statusLabel(this)),
+      m_zoomChip(new Chip(this)), m_zoomSlider(new QSlider(Qt::Horizontal, this)) {
+    setFixedHeight(m::statusBarHeight);
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(10, 0, 12, 0);
+    layout->setSpacing(6);
+
+    auto* hintIcon = new StatusIcon(QString(), this);
+    hintIcon->setObjectName(QStringLiteral("hintIcon"));
+    layout->addWidget(hintIcon);
+    m_hint->setTextFormat(Qt::PlainText);
+    m_hint->setMinimumWidth(40);
+    m_hint->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    layout->addWidget(m_hint, 1);
+
+    layout->addWidget(new StatusIcon(QStringLiteral("rectSelect"), this));
+    m_selection->setMinimumWidth(QFontMetrics(m_selection->font()).horizontalAdvance(QStringLiteral("00000 × 00000")));
+    layout->addWidget(m_selection);
+    layout->addSpacing(8);
+    layout->addWidget(new StatusIcon(QStringLiteral("cursorPos"), this));
+    m_cursor->setMinimumWidth(QFontMetrics(m_cursor->font()).horizontalAdvance(QStringLiteral("-00000, -00000")));
+    layout->addWidget(m_cursor);
+    layout->addSpacing(4);
+
+    auto* unit = new Chip(this);
+    unit->setCompact(true);
+    unit->setValue(QStringLiteral("px"));
+    unit->setToolTip(QStringLiteral("Units"));
+    unit->setEnabled(false); // VIEW-08 follows with the rulers
+    layout->addWidget(unit);
+    layout->addWidget(new Divider(this));
+
+    auto* zoomOut = new IconButton(QStringLiteral("minus"), IconButton::Variant::Ghost, this);
+    zoomOut->setButtonSize(22);
+    zoomOut->setIconSize(14);
+    zoomOut->setAction(actions.action(QStringLiteral("VIEW-02")));
+    layout->addWidget(zoomOut);
+
+    m_zoomChip->setCompact(true);
+    m_zoomChip->setShowChevron(false);
+    m_zoomChip->setObjectName(QStringLiteral("zoomChip"));
+    m_zoomChip->setToolTip(QStringLiteral("Zoom level"));
+    m_zoomChip->setMinimumWidth(QFontMetrics(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium))
+                                    .horizontalAdvance(QStringLiteral("3200 %")) +
+                                20);
+    layout->addWidget(m_zoomChip);
+    connect(m_zoomChip, &QAbstractButton::clicked, this, [this, &actions] {
+        QMenu menu(this);
+        const auto presets = tools::zoomPresets();
+        for (auto it = presets.rbegin(); it != presets.rend(); ++it) {
+            const double preset = *it;
+            menu.addAction(formatZoom(preset), this, [this, preset] { emit scaleRequested(preset); });
+        }
+        menu.addSeparator();
+        menu.addAction(actions.action(QStringLiteral("VIEW-03")));
+        menu.exec(m_zoomChip->mapToGlobal(QPoint(0, -menu.sizeHint().height() - 4)));
+    });
+
+    auto* zoomIn = new IconButton(QStringLiteral("plus"), IconButton::Variant::Ghost, this);
+    zoomIn->setButtonSize(22);
+    zoomIn->setIconSize(14);
+    zoomIn->setAction(actions.action(QStringLiteral("VIEW-01")));
+    layout->addWidget(zoomIn);
+
+    m_zoomSlider->setRange(0, kSliderSteps);
+    m_zoomSlider->setFixedWidth(110);
+    m_zoomSlider->setFocusPolicy(Qt::NoFocus);
+    m_zoomSlider->setAccessibleName(QStringLiteral("Zoom"));
+    layout->addSpacing(4);
+    layout->addWidget(m_zoomSlider);
+    connect(m_zoomSlider, &QSlider::sliderMoved, this, [this](int v) { emit scaleRequested(scaleFromSlider(v)); });
+    connect(m_zoomSlider, &QSlider::actionTriggered, this, [this](int action) {
+        if (action == QAbstractSlider::SliderPageStepAdd || action == QAbstractSlider::SliderPageStepSub ||
+            action == QAbstractSlider::SliderSingleStepAdd || action == QAbstractSlider::SliderSingleStepSub) {
+            emit scaleRequested(scaleFromSlider(m_zoomSlider->sliderPosition()));
+        }
+    });
+
+    setCursorPosition(std::nullopt);
+    setSelectionSize(std::nullopt);
+    setScale(1.0);
+}
+
+void StatusBar::setToolHint(const QString& iconName, const QString& text) {
+    if (auto* icon = findChild<QWidget*>(QStringLiteral("hintIcon"))) {
+        static_cast<StatusIcon*>(icon)->setIconName(iconName);
+    }
+    m_hint->setText(text);
+    m_hint->setToolTip(text);
+}
+
+void StatusBar::setCursorPosition(std::optional<QPoint> pos) {
+    m_cursor->setText(pos ? QStringLiteral("%1, %2").arg(pos->x()).arg(pos->y()) : QStringLiteral("–"));
+}
+
+void StatusBar::setSelectionSize(std::optional<QSize> size) {
+    m_selection->setText(size ? QStringLiteral("%1 × %2").arg(size->width()).arg(size->height())
+                              : QStringLiteral("–"));
+}
+
+void StatusBar::setScale(double scale) {
+    m_zoomChip->setValue(formatZoom(scale));
+    const QSignalBlocker block(m_zoomSlider);
+    if (!m_zoomSlider->isSliderDown()) {
+        m_zoomSlider->setValue(sliderFromScale(scale));
+    }
+}
+
+void StatusBar::setZoomEnabled(bool enabled) {
+    m_zoomChip->setEnabled(enabled);
+    m_zoomSlider->setEnabled(enabled);
+}
+
+void StatusBar::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    p.fillRect(rect(), themed(&ThemeColors::bgWindow));
+    p.fillRect(QRect(0, 0, width(), 1), themed(&ThemeColors::borderSubtle));
+}
+
+} // namespace zen::ui

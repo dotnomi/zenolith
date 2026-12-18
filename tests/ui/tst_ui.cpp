@@ -9,6 +9,7 @@
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/Dialogs.h>
+#include <zen/ui/EffectDialog.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/MainWindow.h>
 #include <zen/ui/Panels.h>
@@ -190,7 +191,8 @@ private slots:
         QVERIFY(w.actions().action(QStringLiteral("FILE-01"))->isEnabled());
         QVERIFY(w.actions().action(QStringLiteral("VIEW-01"))->isEnabled());
         QVERIFY(!w.actions().action(QStringLiteral("FILE-08"))->isEnabled());
-        QVERIFY(!w.actions().action(QStringLiteral("FX-BLUR-03"))->isEnabled());
+        QVERIFY(w.actions().action(QStringLiteral("FX-REND-01"))->isEnabled());
+        QVERIFY(!w.actions().action(QStringLiteral("FX-MISC-01"))->isEnabled()); // no effect applied yet
         QVERIFY(!w.actions().action(QStringLiteral("EDIT-01"))->isEnabled()); // nothing to undo
 
         QVERIFY(w.document());
@@ -776,6 +778,91 @@ private slots:
             QImage img(reinterpret_cast<const uchar*>(pixels.data()), doc->size().width, doc->size().height,
                        QImage::Format_ARGB32);
             img.copy().save(QDir(dir).filePath(QStringLiteral("shapes-catalog.png")));
+        }
+    }
+
+    void effectDialogPreviewAndCommit() {
+        auto doc = core::Document::createBlank({80, 60});
+        for (int y = 0; y < 60; ++y) {
+            for (int x = 0; x < 40; ++x) {
+                doc->layer(0).surface.setPixel(x, y, core::ColorBgra::black());
+            }
+        }
+        const effects::Effect* blur = effects::EffectRegistry::builtin().byId("gaussian-blur");
+        QVERIFY(blur);
+        {
+            EffectDialog dlg(*blur, *doc, effects::PropertyValues::defaults(blur->schema()), {}, nullptr);
+            dlg.show();
+            QVERIFY(dlg.findChild<QDoubleSpinBox*>(QStringLiteral("radius")));
+            dlg.setNumber(QStringLiteral("radius"), 10);
+            QVERIFY(dlg.waitForPreview());
+            const int previewed = doc->layer(0).surface.pixel(40, 30).r;
+            QVERIFY(previewed > 0 && previewed < 255); // preview is on the layer
+            QCOMPARE(doc->history().count(), 0);
+            dlg.reject();
+            QCOMPARE(int(doc->layer(0).surface.pixel(40, 30).r), 255); // cancel restores
+        }
+        {
+            EffectDialog dlg(*blur, *doc, effects::PropertyValues::defaults(blur->schema()), {}, nullptr);
+            dlg.setNumber(QStringLiteral("radius"), 6);
+            QVERIFY(dlg.commit());
+            QCOMPARE(doc->history().count(), 1);
+            QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Gaussian Blur"));
+            QVERIFY(doc->layer(0).surface.pixel(40, 30).r < 255);
+        }
+        // All dialogs can be created; with ZEN_SCREENSHOT_DIR as an image for visual inspection
+        for (const auto& e : effects::EffectRegistry::builtin().all()) {
+            if (!e->info().hasDialog) {
+                continue;
+            }
+            EffectDialog dlg(*e, *doc, effects::PropertyValues::defaults(e->schema()), {}, nullptr);
+            dlg.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+            QVERIFY2(dlg.waitForPreview(), e->info().id.c_str());
+            maybeSaveShot(dlg, QStringLiteral("fx-") + QString::fromStdString(e->info().id));
+            dlg.reject();
+        }
+    }
+
+    void levelsAndCurvesDialogs() {
+        auto doc = core::Document::createBlank({64, 32});
+        for (int y = 0; y < 32; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                const auto v = std::uint8_t(64 + x * 2);
+                doc->layer(0).surface.setPixel(x, y, {v, v, v, 255});
+            }
+        }
+        const auto& reg = effects::EffectRegistry::builtin();
+        {
+            EffectDialog dlg(*reg.byId("levels"), *doc, {}, {}, nullptr);
+            dlg.show();
+            auto* autoButton = dlg.findChild<QPushButton*>(QStringLiteral("auto"));
+            QVERIFY(autoButton);
+            autoButton->click();
+            QVERIFY(dlg.isVisible()); // "Auto" does not close the dialog
+            QVERIFY(dlg.waitForPreview());
+            QVERIFY(dlg.findChild<QSpinBox*>(QStringLiteral("inLow"))->value() > 60);
+            QVERIFY(dlg.commit());
+            QVERIFY(doc->layer(0).surface.pixel(0, 0).r < 10);
+            QVERIFY(doc->layer(0).surface.pixel(63, 0).r > 245);
+        }
+        {
+            EffectDialog dlg(*reg.byId("curves"), *doc, {}, {}, nullptr);
+            dlg.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+            auto* editor = dlg.findChild<QWidget*>(QStringLiteral("curveEditor"));
+            QVERIFY(editor);
+            // Click the point in the middle and drag it up → image gets brighter
+            const QPoint mid(editor->width() / 2, editor->height() / 2);
+            QTest::mousePress(editor, Qt::LeftButton, {}, mid);
+            QMouseEvent move(QEvent::MouseMove, QPointF(mid.x(), mid.y() - 60), editor->mapToGlobal(QPointF(mid.x(), mid.y() - 60)),
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(editor, &move);
+            QTest::mouseRelease(editor, Qt::LeftButton, {}, QPoint(mid.x(), mid.y() - 60));
+            QCOMPARE(dlg.values().list("luminosity").size(), std::size_t(6));
+            const int before = doc->layer(0).surface.pixel(32, 0).r;
+            QVERIFY(dlg.commit());
+            QVERIFY(doc->layer(0).surface.pixel(32, 0).r > before + 20);
         }
     }
 

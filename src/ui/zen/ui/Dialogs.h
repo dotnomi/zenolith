@@ -42,6 +42,8 @@ public:
 
     void setSubtitle(const QString& subtitle);
     [[nodiscard]] QVBoxLayout* contentLayout() const { return m_content; }
+    /// `result` for buttons that do not close the dialog (e.g. "Reset").
+    static constexpr int kKeepOpen = -1000;
     /// Adds a button to the footer. The first primary one becomes the default (Enter).
     QPushButton* addButton(const QString& text, bool primary, int result);
     /// OK + Cancel.

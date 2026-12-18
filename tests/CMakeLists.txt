@@ -14,6 +14,7 @@ endfunction()
 zen_add_test(tst_core SOURCES unit/tst_core.cpp LIBS zen_core)
 zen_add_test(tst_io SOURCES unit/tst_io.cpp LIBS zen_io zen_core)
 zen_add_test(tst_tools SOURCES unit/tst_tools.cpp LIBS zen_tools)
+zen_add_test(tst_effects SOURCES unit/tst_effects.cpp LIBS zen_effects)
 zen_add_test(tst_ui SOURCES ui/tst_ui.cpp LIBS zen_ui)
 
 # Golden image tool: identical images must pass, differing ones must fail.

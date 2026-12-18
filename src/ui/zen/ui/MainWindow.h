@@ -17,6 +17,10 @@ namespace zen::render {
 class CanvasView;
 }
 
+namespace zen::effects {
+class Effect;
+}
+
 namespace zen::ui {
 
 class ActionCatalog;
@@ -132,6 +136,7 @@ private:
     void showResizeDialog();
     void showCanvasSizeDialog();
     void showLayerProperties(int index);
+    void runEffect(const effects::Effect& effect, bool repeat);
     void importLayerFromFile();
     // Clipboard (EDIT-03 … EDIT-10)
     void copyToClipboard(bool merged);

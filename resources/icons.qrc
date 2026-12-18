@@ -2,6 +2,7 @@
 <RCC version="1.0">
   <qresource prefix="/icons">
     <file alias="activity.svg">icons/activity.svg</file>
+    <file alias="adjustment.svg">icons/adjustment.svg</file>
     <file alias="alignCenter.svg">icons/alignCenter.svg</file>
     <file alias="alignLeft.svg">icons/alignLeft.svg</file>
     <file alias="alignRight.svg">icons/alignRight.svg</file>
@@ -26,6 +27,7 @@
     <file alias="dash.svg">icons/dash.svg</file>
     <file alias="delete.svg">icons/delete.svg</file>
     <file alias="deselect.svg">icons/deselect.svg</file>
+    <file alias="effect.svg">icons/effect.svg</file>
     <file alias="ellipseSelect.svg">icons/ellipseSelect.svg</file>
     <file alias="eraser.svg">icons/eraser.svg</file>
     <file alias="eye.svg">icons/eye.svg</file>

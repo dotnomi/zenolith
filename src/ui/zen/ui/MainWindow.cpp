@@ -13,6 +13,7 @@
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/Dialogs.h>
+#include <zen/ui/EffectDialog.h>
 #include <zen/ui/Panels.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
@@ -472,6 +473,16 @@ void MainWindow::bindActions() {
            layerOp([](core::Document& d) { core::flipLayer(d, core::FlipDirection::Horizontal); }));
     a.bind(QStringLiteral("LAY-07"),
            layerOp([](core::Document& d) { core::flipLayer(d, core::FlipDirection::Vertical); }));
+    // Adjustments and effects (phase 5)
+    for (const auto& fx : effects::EffectRegistry::builtin().all()) {
+        const effects::Effect* effect = fx.get();
+        a.bind(QString::fromStdString(effect->info().inventoryId), [this, effect] { runEffect(*effect, false); });
+    }
+    a.bind(QStringLiteral("FX-MISC-01"), [this] {
+        if (const effects::Effect* effect = lastEffect()) {
+            runEffect(*effect, true);
+        }
+    });
     a.bind(QStringLiteral("LAY-08"), [this] {
         if (!m_document) {
             return;
@@ -1021,6 +1032,22 @@ void MainWindow::showCanvasSizeDialog() {
     }
 }
 
+void MainWindow::runEffect(const effects::Effect& effect, bool repeat) {
+    if (!m_document) {
+        return;
+    }
+    canvas()->commitTool();
+    effects::EffectEnvironment env;
+    env.primary = canvas()->primaryColor();
+    env.secondary = canvas()->secondaryColor();
+    runEffectInteractive(effect, *m_document, env, this, repeat);
+    if (const effects::Effect* last = lastEffect()) {
+        actions().action(QStringLiteral("FX-MISC-01"))
+            ->setText(QStringLiteral("Repeat %1").arg(QString::fromStdString(last->info().name)));
+    }
+    updateActionStates();
+}
+
 void MainWindow::showLayerProperties(int index) {
     if (!m_document || index < 0 || index >= m_document->layerCount()) {
         return;
@@ -1161,6 +1188,10 @@ void MainWindow::updateActionStates() {
     a.setAvailable(QStringLiteral("VIEW-03"), hasDoc);
     a.setAvailable(QStringLiteral("VIEW-05"), hasDoc);
     a.setAvailable(QStringLiteral("VIEW-06"), hasDoc);
+    for (const auto& fx : effects::EffectRegistry::builtin().all()) {
+        a.setAvailable(QString::fromStdString(fx->info().inventoryId), hasDoc);
+    }
+    a.setAvailable(QStringLiteral("FX-MISC-01"), hasDoc && lastEffect());
     const bool hasSelection = hasDoc && !m_document->selection().isEmpty();
     a.setAvailable(QStringLiteral("EDIT-11"), hasDoc);
     for (const char* id : {"EDIT-03", "EDIT-04", "EDIT-05"}) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/ActionCatalog.h>
 
+#include <zen/effects/Effect.h>
 #include <zen/ui/LineIcon.h>
 
 #include <QAction>
@@ -19,12 +20,23 @@ MenuItemSpec sub(const QString& title, std::vector<MenuItemSpec> items) {
     return {MenuItemSpec::Kind::Submenu, {}, title, std::move(items)};
 }
 
+std::vector<MenuItemSpec> effectMenuItems(const std::string& category) {
+    std::vector<MenuItemSpec> items;
+    for (const effects::CatalogEntry& e : effects::effectCatalog()) {
+        if (e.category == category) {
+            items.push_back({MenuItemSpec::Kind::Action, QString::fromStdString(e.inventoryId), {}, {}});
+        }
+    }
+    return items;
+}
+
 } // namespace
 
 const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
     // Texts and shortcuts as in the original.
     // Secondary bindings marked ⚠︎ are deliberately missing until verified against the original (P0-KEYS).
-    static const std::vector<ActionSpec> kSpecs = {
+    static const std::vector<ActionSpec> kSpecs = [] {
+        std::vector<ActionSpec> specs = {
         // File
         {"FILE-01", "&New…", "Ctrl+N", "new"},
         {"FILE-02", "&Open…", "Ctrl+O", "open"},
@@ -98,55 +110,7 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"LAY-09", "Layer &Properties…", "F4", "properties"},
         {"LAY-10", "Move Layer &Up", "", "arrowUp"},
         {"LAY-11", "Move Layer Dow&n", "", "arrowDown"},
-        // Adjustments
-        {"ADJ-01", "Auto-Level", "Ctrl+Shift+L", ""},
-        {"ADJ-02", "Black and White", "Ctrl+Shift+G", ""},
-        {"ADJ-03", "Brightness / Contrast…", "", ""},
-        {"ADJ-04", "Curves…", "Ctrl+Shift+M", ""},
-        {"ADJ-05", "Hue / Saturation…", "Ctrl+Shift+U", ""},
-        {"ADJ-06", "Invert Colors", "Ctrl+Shift+I", ""},
-        {"ADJ-07", "Levels…", "Ctrl+L", ""},
-        {"ADJ-08", "Posterize…", "Ctrl+Shift+P", ""},
-        {"ADJ-09", "Sepia", "Ctrl+Shift+E", ""},
-        // Effects
-        {"FX-MISC-01", "Repeat Last Effect", "Ctrl+F", ""},
-        {"FX-ART-01", "Ink Sketch…", "", ""},
-        {"FX-ART-02", "Oil Painting…", "", ""},
-        {"FX-ART-03", "Pencil Sketch…", "", ""},
-        {"FX-BLUR-01", "Bokeh…", "", ""},
-        {"FX-BLUR-02", "Fragment…", "", ""},
-        {"FX-BLUR-03", "Gaussian Blur…", "", ""},
-        {"FX-BLUR-04", "Motion Blur…", "", ""},
-        {"FX-BLUR-05", "Radial Blur…", "", ""},
-        {"FX-BLUR-06", "Surface Blur…", "", ""},
-        {"FX-BLUR-07", "Unfocus…", "", ""},
-        {"FX-BLUR-08", "Zoom Blur…", "", ""},
-        {"FX-DIST-01", "Bulge…", "", ""},
-        {"FX-DIST-02", "Dents…", "", ""},
-        {"FX-DIST-03", "Frosted Glass…", "", ""},
-        {"FX-DIST-04", "Pixelate…", "", ""},
-        {"FX-DIST-05", "Polar Inversion…", "", ""},
-        {"FX-DIST-06", "Tile Reflection…", "", ""},
-        {"FX-DIST-07", "Twist…", "", ""},
-        {"FX-NOISE-01", "Add Noise…", "", ""},
-        {"FX-NOISE-02", "Median…", "", ""},
-        {"FX-NOISE-03", "Reduce Noise…", "", ""},
-        {"FX-OBJ-01", "Align Object…", "", ""},
-        {"FX-OBJ-02", "Drop Shadow…", "", ""},
-        {"FX-OBJ-03", "Object Outline…", "", ""},
-        {"FX-PHOTO-01", "Glow…", "", ""},
-        {"FX-PHOTO-02", "Red Eye Removal…", "", ""},
-        {"FX-PHOTO-03", "Sharpen…", "", ""},
-        {"FX-PHOTO-04", "Soften Portrait…", "", ""},
-        {"FX-PHOTO-05", "Vignette…", "", ""},
-        {"FX-REND-01", "Clouds…", "", ""},
-        {"FX-REND-02", "Julia Fractal…", "", ""},
-        {"FX-REND-03", "Mandelbrot Fractal…", "", ""},
-        {"FX-REND-04", "Voronoi Diagram…", "", ""},
-        {"FX-STYL-01", "Edge Detect…", "", ""},
-        {"FX-STYL-02", "Emboss…", "", ""},
-        {"FX-STYL-03", "Outline…", "", ""},
-        {"FX-STYL-04", "Relief…", "", ""},
+        {"FX-MISC-01", "Repeat", "Ctrl+F", ""},
         // Windows & Help (title bar)
         {"WIN-TOOLS", "Tools", "F5", "winTools", true},
         {"WIN-HIST", "History", "F6", "winHistory", true},
@@ -155,7 +119,17 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"WIN-SETTINGS", "Settings…", "", "settings"},
         {"HELP-01", "Help", "F1", "help"},
         {"DLG-ABOUT", "About Zenolith…", "", ""},
-    };
+        };
+        // Adjustments and effects from the original's catalog (zen_effects)
+        for (const effects::CatalogEntry& e : effects::effectCatalog()) {
+            QString text = QString::fromStdString(e.name);
+            if (e.hasDialog) {
+                text += QStringLiteral(" …");
+            }
+            specs.push_back({QString::fromStdString(e.inventoryId), text, QString::fromStdString(e.shortcut), {}});
+        }
+        return specs;
+    }();
     return kSpecs;
 }
 
@@ -184,22 +158,14 @@ const std::vector<MenuSpec>& ActionCatalog::menuSpecs() {
         {"&Layers",
          {act("LAY-01"), act("LAY-02"), act("LAY-03"), act("LAY-04"), act("LAY-05"), sep(), act("LAY-06"),
           act("LAY-07"), act("LAY-08"), sep(), act("LAY-09"), sep(), act("LAY-10"), act("LAY-11")}},
-        {"&Adjustments",
-         {act("ADJ-01"), act("ADJ-02"), act("ADJ-03"), act("ADJ-04"), act("ADJ-05"), act("ADJ-06"), act("ADJ-07"),
-          act("ADJ-08"), act("ADJ-09")}},
-        {"Effe&cts",
-         {act("FX-MISC-01"), sep(),
-          sub("Artistic", {act("FX-ART-01"), act("FX-ART-02"), act("FX-ART-03")}),
-          sub("Blurs", {act("FX-BLUR-01"), act("FX-BLUR-02"), act("FX-BLUR-03"), act("FX-BLUR-04"), act("FX-BLUR-05"),
-                        act("FX-BLUR-06"), act("FX-BLUR-07"), act("FX-BLUR-08")}),
-          sub("Distort", {act("FX-DIST-01"), act("FX-DIST-02"), act("FX-DIST-03"), act("FX-DIST-04"), act("FX-DIST-05"),
-                          act("FX-DIST-06"), act("FX-DIST-07")}),
-          sub("Noise", {act("FX-NOISE-01"), act("FX-NOISE-02"), act("FX-NOISE-03")}),
-          sub("Object", {act("FX-OBJ-01"), act("FX-OBJ-02"), act("FX-OBJ-03")}),
-          sub("Photo", {act("FX-PHOTO-01"), act("FX-PHOTO-02"), act("FX-PHOTO-03"), act("FX-PHOTO-04"),
-                        act("FX-PHOTO-05")}),
-          sub("Render", {act("FX-REND-01"), act("FX-REND-02"), act("FX-REND-03"), act("FX-REND-04")}),
-          sub("Stylize", {act("FX-STYL-01"), act("FX-STYL-02"), act("FX-STYL-03"), act("FX-STYL-04")})}},
+        {"&Adjustments", effectMenuItems("Adjustments")},
+        {"Effe&cts", [] {
+             std::vector<MenuItemSpec> items = {act("FX-MISC-01"), sep()};
+             for (const std::string& category : effects::effectCategories()) {
+                 items.push_back(sub(QString::fromStdString(category), effectMenuItems(category)));
+             }
+             return items;
+         }()},
     };
     return kMenus;
 }

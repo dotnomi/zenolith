@@ -241,6 +241,8 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     m_optionsBar->setAvailableTools(available);
     m_optionsBar->setSettings(&m_workspace->canvas()->settings());
     connect(m_optionsBar, &OptionsBar::settingsChanged, m_workspace->canvas(), &render::CanvasView::settingsChanged);
+    connect(m_optionsBar, &OptionsBar::focusCanvasRequested, m_workspace->canvas(),
+            [canvas = m_workspace->canvas()] { canvas->setFocus(Qt::OtherFocusReason); });
     connect(m_optionsBar, &OptionsBar::finishRequested, m_workspace->canvas(), &render::CanvasView::commitTool);
 
     bindActions();

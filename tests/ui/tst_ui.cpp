@@ -5,6 +5,7 @@
 #include <zen/io/FileAccess.h>
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/render/CanvasView.h>
+#include <zen/tools/ToolRegistry.h>
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/Dialogs.h>
@@ -37,6 +38,9 @@
 #include <QPushButton>
 #include <QMimeData>
 #include <QUrl>
+#include <zen/core/Shapes.h>
+#include <zen/core/Stroke.h>
+#include <zen/core/Compositor.h>
 #include <QTest>
 
 #include <set>
@@ -236,8 +240,8 @@ private slots:
         QCOMPARE(w.currentToolId(), QStringLiteral("zoom"));
         QTest::keyClick(w.canvas(), Qt::Key_B);
         QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush"));
-        QTest::keyClick(w.canvas(), Qt::Key_T); // Text: not implemented yet, nothing happens
-        QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush"));
+        QTest::keyClick(w.canvas(), Qt::Key_T); // Text: without active input the shortcut still works
+        QCOMPARE(w.currentToolId(), QStringLiteral("text"));
         QTest::keyClick(w.canvas(), Qt::Key_H);
         QCOMPARE(w.currentToolId(), QStringLiteral("pan"));
         auto* zoomButton = w.findChild<QAbstractButton*>(QStringLiteral("zoom"));
@@ -245,8 +249,11 @@ private slots:
         QTest::mouseClick(zoomButton, Qt::LeftButton);
         QCOMPARE(w.currentToolId(), QStringLiteral("zoom"));
         QVERIFY(zoomButton->isChecked());
-        auto* text = w.findChild<QAbstractButton*>(QStringLiteral("text"));
-        QVERIFY(text && !text->isEnabled());
+        // Phase 4: all tools present
+        for (const char* id : {"text", "clone-stamp", "recolor", "line-curve", "shapes", "gradient"}) {
+            auto* button = w.findChild<QAbstractButton*>(QString::fromLatin1(id));
+            QVERIFY2(button && button->isEnabled(), id);
+        }
     }
 
     void panelToggles() {
@@ -737,6 +744,97 @@ private slots:
         QCOMPARE(w.document()->size(), (core::Size{20, 10}));
         QCOMPARE(w.document()->layer(0).surface.pixel(5, 5), core::ColorBgra::fromRgba(255, 0, 0));
         QApplication::clipboard()->clear();
+    }
+
+    void shapesCatalogRender() {
+        // All shapes as outline + fill; with ZEN_SCREENSHOT_DIR as an image for visual inspection.
+        auto doc = core::Document::createBlank({8 * 90, 4 * 90});
+        for (int i = 0; i < core::kShapeKindCount; ++i) {
+            const double x = (i % 8) * 90 + 10;
+            const double y = (i / 8) * 90 + 10;
+            const auto polys = core::shapeOutline(core::ShapeKind(i), {x, y}, {x + 70, y + 70});
+            QVERIFY(!polys.empty());
+            {
+                core::StrokeRasterizer fill(*doc, 0, core::ColorBgra::fromRgba(150, 170, 240), core::PaintBlend::Normal);
+                fill.addPolygons(polys, true);
+            }
+            core::StrokeRasterizer line(*doc, 0, core::ColorBgra::black(), core::PaintBlend::Normal);
+            for (auto poly : polys) {
+                poly.push_back(poly[0]);
+                poly.push_back(poly[1]);
+                core::StrokeStyle st;
+                core::strokePolyline(line, poly, st);
+            }
+        }
+        // The gear has a hole: the center stays white
+        const double gx = (int(core::ShapeKind::Gear) % 8) * 90 + 45;
+        const double gy = (int(core::ShapeKind::Gear) / 8) * 90 + 45;
+        QCOMPARE(doc->layer(0).surface.pixel(int(gx), int(gy)), core::ColorBgra::white());
+        const QString dir = qEnvironmentVariable("ZEN_SCREENSHOT_DIR");
+        if (!dir.isEmpty()) {
+            const auto pixels = core::flatten(*doc);
+            QImage img(reinterpret_cast<const uchar*>(pixels.data()), doc->size().width, doc->size().height,
+                       QImage::Format_ARGB32);
+            img.copy().save(QDir(dir).filePath(QStringLiteral("shapes-catalog.png")));
+        }
+    }
+
+    void textLayoutAndTool() {
+        render::CanvasView view;
+        tools::TextRequest req;
+        req.text = U"Ab\ncd";
+        req.pixelSize = 20;
+        const tools::TextLayout lay = view.layoutText(req);
+        QCOMPARE(lay.carets.size(), std::size_t(6)); // A b | c d + end
+        QVERIFY(lay.width > 10);
+        QVERIFY(lay.lineHeight >= 20);
+        QCOMPARE(lay.carets[3].x, 0.0);           // start of the second line
+        QVERIFY(lay.carets[3].y > lay.carets[0].y);
+        int inked = 0;
+        for (auto c : lay.mask) {
+            inked += c > 128 ? 1 : 0;
+        }
+        QVERIFY(inked > 20);
+
+        // Tool on a real canvas: typing, line break, finishing
+        auto doc = core::Document::createBlank({200, 100});
+        view.setDocument(doc.get());
+        const tools::ToolRegistry registry = tools::ToolRegistry::createDefault();
+        tools::Tool* text = registry.byId("text");
+        view.setTool(text);
+        tools::PointerEvent e;
+        e.docX = 20;
+        e.docY = 30;
+        e.button = tools::PointerButton::Left;
+        text->pointerDown(view, e);
+        text->pointerUp(view, e);
+        QVERIFY(text->capturesKeyboard());
+        core::Rect changed;
+        const int listener = doc->addListener([&](const core::DocumentChange& c) { changed = changed.united(c.rect); });
+        tools::KeyInput in;
+        in.text = U"Hi";
+        QVERIFY(text->keyInput(view, in));
+        QVERIFY(!changed.isEmpty()); // otherwise the canvas does not redraw the text
+        doc->removeListener(listener);
+        int dark = 0;
+        for (int y = 0; y < 100; ++y) {
+            for (int x = 0; x < 200; ++x) {
+                dark += doc->layer(0).surface.pixel(x, y).r < 128 ? 1 : 0;
+            }
+        }
+        QVERIFY(dark > 10);
+        QCOMPARE(doc->history().count(), 0); // no entry yet while typing
+        // Keyboard via the canvas (letters are otherwise tool shortcuts)
+        QTest::keyClicks(&view, QStringLiteral("xy"));
+        QTest::keyClick(&view, Qt::Key_Return);
+        QTest::keyClicks(&view, QStringLiteral("z"));
+        QCOMPARE(doc->history().count(), 0);
+        text->commit(view);
+        QCOMPARE(doc->history().count(), 1);
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Text"));
+        QVERIFY(!text->capturesKeyboard());
+        view.setTool(nullptr);
+        view.setDocument(nullptr);
     }
 
     void layerPropertiesDialog() {

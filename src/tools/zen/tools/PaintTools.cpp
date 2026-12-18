@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Painting tools of phase 2: Paint Bucket (TOOL-09), Paintbrush (TOOL-11), Eraser (TOOL-12),
-// Pencil (TOOL-13), Color Picker (TOOL-14).
+// Painting tools: Paint Bucket (TOOL-09), Paintbrush (TOOL-11), Eraser (TOOL-12), Pencil (TOOL-13),
+// Color Picker (TOOL-14), Clone Stamp (TOOL-15), Recolor (TOOL-16).
 #include <zen/core/Compositor.h>
 #include <zen/core/Raster.h>
 #include <zen/core/TileDiffHistoryItem.h>
 #include <zen/tools/ToolRegistry.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 
 namespace zen::tools {
 
@@ -32,7 +34,11 @@ public:
         }
         m_button = e.button;
         m_stroke = std::make_unique<core::StrokeRasterizer>(*doc, doc->activeLayerIndex(), strokeColor(ctx, e.button),
-                                                            blend(ctx));
+                                                            blend(ctx), ctx.settings().blendMode);
+        if (!configure(ctx, e)) {
+            m_stroke.reset();
+            return;
+        }
         m_lastX = e.docX;
         m_lastY = e.docY;
         paint(ctx, e.docX, e.docY, e.docX, e.docY);
@@ -66,6 +72,9 @@ public:
 
 protected:
     virtual void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) = 0;
+    /// After the stroke is created (e.g. custom pixel computation); false = do not start a stroke.
+    virtual bool configure(ToolContext& /*ctx*/, const PointerEvent& /*e*/) { return true; }
+    [[nodiscard]] bool stroking() const { return m_stroke != nullptr; }
     [[nodiscard]] virtual core::PaintBlend blend(ToolContext& ctx) const { return ctx.settings().blend; }
     [[nodiscard]] virtual core::ColorBgra strokeColor(ToolContext& ctx, PointerButton b) const {
         return colorFor(ctx, b);
@@ -145,6 +154,121 @@ std::vector<core::ColorBgra> readSource(const core::Document& doc, SampleSource 
     return pixels;
 }
 
+/// Clone Stamp: Ctrl+click sets the source; the first stroke after that fixes the offset,
+/// which is kept for further strokes (aligned ⚠︎). The source layer is read as it was at the
+/// start of the stroke, so copied content does not repeat itself.
+class CloneStampTool final : public StrokeTool {
+public:
+    ToolInfo info() const override { return catalogInfo("clone-stamp"); }
+    double brushPreviewDiameter(const ToolSettings& s) const override { return s.brushWidth; }
+
+    void pointerDown(ToolContext& ctx, const PointerEvent& e) override {
+        core::Document* doc = ctx.document();
+        if (!doc) {
+            return;
+        }
+        if (e.modifiers.ctrl && e.button == PointerButton::Left && !stroking()) {
+            m_source = core::PointF{e.docX, e.docY};
+            m_sourceLayer = doc->activeLayerIndex();
+            m_offset.reset();
+            m_doc = doc;
+            showMarker(ctx, e);
+            return;
+        }
+        if (!m_source || m_doc != doc) {
+            return; // set the source first
+        }
+        StrokeTool::pointerDown(ctx, e);
+    }
+
+    void pointerMove(ToolContext& ctx, const PointerEvent& e) override {
+        StrokeTool::pointerMove(ctx, e);
+        if (m_source && m_doc == ctx.document()) {
+            showMarker(ctx, e);
+        }
+    }
+
+    void deactivate(ToolContext& ctx) override {
+        StrokeTool::deactivate(ctx);
+        ctx.setOverlayHandles(std::nullopt);
+    }
+
+protected:
+    bool configure(ToolContext& ctx, const PointerEvent& e) override {
+        core::Document* doc = ctx.document();
+        if (!m_offset) {
+            m_offset = core::PointF{e.docX - m_source->x, e.docY - m_source->y};
+        }
+        const int srcLayer = std::min(m_sourceLayer, doc->layerCount() - 1);
+        const core::TiledSurface& src = doc->layer(srcLayer).surface;
+        auto tiles = std::make_shared<std::vector<core::TilePtr>>(src.snapshot());
+        const int tilesX = src.tilesX();
+        const int width = src.width();
+        const int height = src.height();
+        const int dx = int(std::lround(m_offset->x));
+        const int dy = int(std::lround(m_offset->y));
+        stroke().setPixelPainter([tiles, tilesX, width, height, dx, dy](int x, int y, core::ColorBgra base,
+                                                                         std::uint8_t coverage) {
+            const int sx = x - dx;
+            const int sy = y - dy;
+            if (sx < 0 || sy < 0 || sx >= width || sy >= height) {
+                return base;
+            }
+            const int tx = sx / core::kTileSize;
+            const int ty = sy / core::kTileSize;
+            const core::TilePtr& tile = (*tiles)[std::size_t(ty * tilesX + tx)];
+            const core::ColorBgra c = tile ? tile->row(sy - ty * core::kTileSize)[sx - tx * core::kTileSize]
+                                           : core::ColorBgra::transparent();
+            return core::applyPaint(base, c, coverage, core::PaintBlend::Normal);
+        });
+        return true;
+    }
+
+    void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) override {
+        stroke().addSegment(x0, y0, x1, y1, ctx.settings().brush());
+    }
+
+private:
+    void showMarker(ToolContext& ctx, const PointerEvent& e) {
+        OverlayHandles h;
+        h.points = {m_offset ? core::PointF{e.docX - m_offset->x, e.docY - m_offset->y} : *m_source};
+        ctx.setOverlayHandles(h);
+    }
+
+    std::optional<core::PointF> m_source;
+    std::optional<core::PointF> m_offset;
+    int m_sourceLayer = 0;
+    const core::Document* m_doc = nullptr;
+};
+
+/// Recolor: under the brush, replaces the sampled color (once under the start point, or the
+/// respective other color) with the primary or secondary color, see core::recolorPixel.
+class RecolorTool final : public StrokeTool {
+public:
+    ToolInfo info() const override { return catalogInfo("recolor"); }
+    double brushPreviewDiameter(const ToolSettings& s) const override { return s.brushWidth; }
+
+protected:
+    bool configure(ToolContext& ctx, const PointerEvent& e) override {
+        const ToolSettings& s = ctx.settings();
+        const bool right = e.button == PointerButton::Right;
+        const core::ColorBgra replacement = right ? ctx.secondaryColor() : ctx.primaryColor();
+        const core::ColorBgra sample =
+            s.recolorSampleSecondary ? (right ? ctx.primaryColor() : ctx.secondaryColor())
+                                     : stroke().beforePixel(int(std::floor(e.docX)), int(std::floor(e.docY)));
+        const double tolerance = s.tolerance / 100.0;
+        const bool premultiplied = s.tolerancePremultiplied;
+        stroke().setPixelPainter([=](int, int, core::ColorBgra base, std::uint8_t coverage) {
+            return core::recolorPixel(base, sample, replacement, tolerance, premultiplied, coverage);
+        });
+        return true;
+    }
+
+    void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) override {
+        stroke().addSegment(x0, y0, x1, y1, ctx.settings().brush());
+    }
+};
+
 class PaintBucketTool final : public Tool {
 public:
     ToolInfo info() const override { return catalogInfo("paint-bucket"); }
@@ -178,7 +302,7 @@ public:
         const int layer = doc->activeLayerIndex();
         core::TiledSurface& surface = doc->layer(layer).surface;
         const auto before = surface.snapshot();
-        const core::Rect dirty = core::fillMask(surface, mask, colorFor(ctx, e.button), s.blend);
+        const core::Rect dirty = core::fillMask(surface, mask, colorFor(ctx, e.button), s.blend, s.blendMode);
         if (dirty.isEmpty()) {
             return;
         }
@@ -240,6 +364,8 @@ private:
 std::unique_ptr<Tool> createPaintbrushTool() { return std::make_unique<PaintbrushTool>(); }
 std::unique_ptr<Tool> createEraserTool() { return std::make_unique<EraserTool>(); }
 std::unique_ptr<Tool> createPencilTool() { return std::make_unique<PencilTool>(); }
+std::unique_ptr<Tool> createCloneStampTool() { return std::make_unique<CloneStampTool>(); }
+std::unique_ptr<Tool> createRecolorTool() { return std::make_unique<RecolorTool>(); }
 std::unique_ptr<Tool> createPaintBucketTool() { return std::make_unique<PaintBucketTool>(); }
 std::unique_ptr<Tool> createColorPickerTool() { return std::make_unique<ColorPickerTool>(); }
 

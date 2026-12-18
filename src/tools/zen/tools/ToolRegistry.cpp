@@ -25,7 +25,10 @@ const std::vector<ToolInfo>& toolCatalog() {
         {"pan", "TOOL-08", "Pan", "pan", 'H',
          "Drag to pan the view. Also available by holding the space bar."},
         {"paint-bucket", "TOOL-09", "Paint Bucket", "bucket", 'F', "Click to fill an area with the primary color.", {ToolOption::FloodMode, ToolOption::Tolerance, ToolOption::Sampling, ToolOption::Blend}},
-        {"gradient", "TOOL-10", "Gradient", "gradient", 'G', "Drag to draw a gradient."},
+        {"gradient", "TOOL-10", "Gradient", "gradient", 'G',
+         "Drag to draw a gradient, Shift snaps the angle. Right-click a point to swap the colors.",
+         {ToolOption::GradientType, ToolOption::GradientMode, ToolOption::GradientRepeat, ToolOption::Antialias,
+          ToolOption::Blend, ToolOption::Finish}},
         {"paintbrush", "TOOL-11", "Paintbrush", "paintbrush", 'B',
          "Left click to draw with the primary color, right click to draw with the secondary color.", {ToolOption::BrushWidth, ToolOption::Hardness, ToolOption::Antialias, ToolOption::Blend}},
         {"eraser", "TOOL-12", "Eraser", "eraser", 'E', "Drag to make pixels transparent.", {ToolOption::BrushWidth, ToolOption::Hardness, ToolOption::Antialias}},
@@ -33,11 +36,23 @@ const std::vector<ToolInfo>& toolCatalog() {
         {"color-picker", "TOOL-14", "Color Picker", "colorPicker", 'K',
          "Left click to set the primary color, right click to set the secondary color.", {ToolOption::PickerSize, ToolOption::Sampling}},
         {"clone-stamp", "TOOL-15", "Clone Stamp", "cloneStamp", 'L',
-         "Ctrl+click to set the source, then paint."},
-        {"recolor", "TOOL-16", "Recolor", "recolor", 'R', "Replaces the secondary color with the primary color."},
-        {"text", "TOOL-17", "Text", "text", 'T', "Click and type to add text."},
-        {"line-curve", "TOOL-18", "Line/Curve", "lineCurve", 'O', "Drag to draw a line."},
-        {"shapes", "TOOL-19", "Shapes", "shapes", 'O', "Drag to draw the shape."},
+         "Ctrl+click to set the source, then paint.", {ToolOption::BrushWidth, ToolOption::Hardness, ToolOption::Antialias}},
+        {"recolor", "TOOL-16", "Recolor", "recolor", 'R',
+         "Left click to replace the sampled color with the primary color, right click with the secondary color.",
+         {ToolOption::BrushWidth, ToolOption::Hardness, ToolOption::Tolerance, ToolOption::ToleranceAlphaMode,
+          ToolOption::RecolorSampling, ToolOption::Antialias}},
+        {"text", "TOOL-17", "Text", "text", 'T',
+         "Click and type to add text. Drag the handle to move the text.",
+         {ToolOption::Font, ToolOption::FontSize, ToolOption::FontStyle, ToolOption::TextRenderMode,
+          ToolOption::TextAlign, ToolOption::Antialias, ToolOption::Blend, ToolOption::Finish}},
+        {"line-curve", "TOOL-18", "Line/Curve", "lineCurve", 'O',
+         "Drag to draw a line; drag its points to bend it into a curve. Press Enter to finish.",
+         {ToolOption::CurveType, ToolOption::BrushWidth, ToolOption::LineStyle, ToolOption::Antialias,
+          ToolOption::Blend, ToolOption::Finish}},
+        {"shapes", "TOOL-19", "Shapes", "shapes", 'O',
+         "Drag to draw the shape. Shift: equal sides, Alt: from the center. Press Enter to finish.",
+         {ToolOption::ShapeKind, ToolOption::ShapeDrawType, ToolOption::BrushWidth, ToolOption::DashStyle,
+          ToolOption::Antialias, ToolOption::Blend, ToolOption::Finish}},
     };
     return kCatalog;
 }
@@ -93,10 +108,16 @@ ToolRegistry ToolRegistry::createDefault() {
     registry.add(createMoveSelectionTool());
     registry.add(createMovePixelsTool());
     registry.add(createPaintBucketTool());
+    registry.add(createGradientTool());
     registry.add(createPaintbrushTool());
     registry.add(createEraserTool());
     registry.add(createPencilTool());
     registry.add(createColorPickerTool());
+    registry.add(createLineCurveTool());
+    registry.add(createShapesTool());
+    registry.add(createTextTool());
+    registry.add(createCloneStampTool());
+    registry.add(createRecolorTool());
     return registry;
 }
 

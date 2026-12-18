@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace zen::core {
@@ -24,6 +25,22 @@ public:
     virtual void redo(Document& document) = 0;
 
     [[nodiscard]] virtual std::size_t memoryUsage() const { return 0; }
+};
+
+/// Entry without a change of its own, e.g. "Finish Gradient": marks the end of an edit,
+/// so the history shows the same steps as the original.
+class MarkerHistoryItem final : public HistoryItem {
+public:
+    MarkerHistoryItem(std::string name, std::string iconName)
+        : m_name(std::move(name)), m_iconName(std::move(iconName)) {}
+    [[nodiscard]] std::string name() const override { return m_name; }
+    [[nodiscard]] std::string iconName() const override { return m_iconName; }
+    void undo(Document& /*document*/) override {}
+    void redo(Document& /*document*/) override {}
+
+private:
+    std::string m_name;
+    std::string m_iconName;
 };
 
 /// History of a document.

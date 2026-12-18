@@ -4,7 +4,9 @@
 #include <zen/core/Document.h>
 #include <zen/core/Clipboard.h>
 #include <zen/core/ImageOperations.h>
+#include <zen/core/Gradient.h>
 #include <zen/core/RotateZoom.h>
+#include <zen/core/Stroke.h>
 #include <zen/core/LayerOperations.h>
 #include <zen/core/Raster.h>
 #include <zen/core/SelectionOperations.h>
@@ -576,6 +578,138 @@ private slots:
         const auto fresh = zen::core::documentFromImage(copied->image);
         QCOMPARE(fresh->size(), (zen::core::Size{20, 20}));
         QCOMPARE(fresh->layer(0).surface.pixel(10, 10), ColorBgra::fromRgba(0, 0, 255));
+    }
+
+    void recolorMath() {
+        using zen::core::ColorBgra;
+        const ColorBgra red = ColorBgra::fromRgba(200, 20, 20);
+        const ColorBgra blue = ColorBgra::fromRgba(0, 0, 255);
+        // The sample itself becomes the replacement color
+        QCOMPARE(zen::core::recolorPixel(red, red, blue, 0.5, true, 255), blue);
+        // Shading is kept: slightly darker red → slightly darker blue
+        const ColorBgra darker = ColorBgra::fromRgba(180, 10, 10);
+        const ColorBgra out = zen::core::recolorPixel(darker, red, blue, 0.5, true, 255);
+        QCOMPARE(int(out.b), 245);
+        QCOMPARE(int(out.r), 0);
+        // not similar: unchanged; half coverage: half
+        QCOMPARE(zen::core::recolorPixel(ColorBgra::white(), red, blue, 0.2, true, 255), ColorBgra::white());
+        const ColorBgra half = zen::core::recolorPixel(red, red, blue, 0.5, true, 128);
+        QVERIFY(half.r > 90 && half.r < 110);
+        QVERIFY(half.b > 130 && half.b < 145); // 20 → 255 halfway
+    }
+
+    void strokeGeometry() {
+        using namespace zen::core;
+        const std::vector<PointF> pts{{0, 0}, {10, 30}, {20, 30}, {30, 0}};
+        // Straight: points unchanged; spline passes through all points; Bézier only through the ends
+        QCOMPARE(int(flattenCurve(CurveType::Straight, pts).size()), 4);
+        const auto spline = flattenCurve(CurveType::Spline, pts);
+        auto passes = [](const std::vector<PointF>& line, PointF p) {
+            for (const PointF& q : line) {
+                if (std::hypot(q.x - p.x, q.y - p.y) < 1e-6) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        QVERIFY(passes(spline, {10, 30}) && passes(spline, {20, 30}));
+        const auto bezier = flattenCurve(CurveType::Bezier, pts);
+        QVERIFY(!passes(bezier, {10, 30}));
+        QVERIFY(passes(bezier, {30, 0}));
+        QCOMPARE(int(dashPattern(DashStyle::Solid).size()), 0);
+        QCOMPARE(int(dashPattern(DashStyle::DashDotDot).size()), 6);
+
+        // Horizontal line, width 4, flat caps: covers y 8..11, ends at x = 40
+        auto doc = Document::createBlank({60, 20});
+        doc->layer(0).surface.fill(ColorBgra::transparent());
+        {
+            StrokeRasterizer r(*doc, 0, ColorBgra::black(), PaintBlend::Normal);
+            StrokeStyle st;
+            st.width = 4;
+            st.antialias = false;
+            strokePolyline(r, {{10, 10}, {40, 10}}, st);
+        }
+        auto& surf = doc->layer(0).surface;
+        QCOMPARE(int(surf.pixel(20, 8).a), 255);
+        QCOMPARE(int(surf.pixel(20, 11).a), 255);
+        QCOMPARE(int(surf.pixel(20, 12).a), 0);
+        QCOMPARE(int(surf.pixel(41, 10).a), 0);
+        // Dashed: gap after 3 × width
+        doc->layer(0).surface.fill(ColorBgra::transparent());
+        {
+            StrokeRasterizer r(*doc, 0, ColorBgra::black(), PaintBlend::Normal);
+            StrokeStyle st;
+            st.width = 2;
+            st.antialias = false;
+            st.dash = DashStyle::Dash;
+            strokePolyline(r, {{0, 10}, {40, 10}}, st);
+        }
+        QCOMPARE(int(surf.pixel(2, 10).a), 255);
+        QCOMPARE(int(surf.pixel(6, 10).a), 0);
+        QCOMPARE(int(surf.pixel(9, 10).a), 255);
+        // Filled arrow at the end: wider than the line
+        doc->layer(0).surface.fill(ColorBgra::transparent());
+        {
+            StrokeRasterizer r(*doc, 0, ColorBgra::black(), PaintBlend::Normal);
+            StrokeStyle st;
+            st.width = 2;
+            st.endCap = LineCap::FilledArrow;
+            strokePolyline(r, {{5, 10}, {50, 10}}, st);
+        }
+        QVERIFY(surf.pixel(45, 8).a > 128); // covered only by the tip (line: y 9–10)
+        QCOMPARE(int(surf.pixel(30, 8).a), 0);
+    }
+
+    void gradientMath() {
+        using namespace zen::core;
+        GradientParams p;
+        p.start = {100, 0};
+        p.end = {300, 0};
+        // Linear: at pixel coordinates, truncated as in the original (100 → 0, 150 → 63, 200 → 127, 299 → 253)
+        QCOMPARE(int(gradientColor(p.startColor, p.endColor, gradientPosition(p, 150, 7)).r), 63);
+        QCOMPARE(int(gradientColor(p.startColor, p.endColor, gradientPosition(p, 200, 7)).r), 127);
+        QCOMPARE(int(gradientColor(p.startColor, p.endColor, gradientPosition(p, 299, 7)).r), 253);
+        QCOMPARE(gradientPosition(p, 50, 0), -0.25);
+        p.type = GradientType::LinearReflected;
+        QCOMPARE(gradientPosition(p, 50, 0), 0.25);
+        p.type = GradientType::Radial;
+        QCOMPARE(gradientPosition(p, 100, 200), 1.0);
+        p.type = GradientType::Diamond;
+        QCOMPARE(gradientPosition(p, 150, 50), 0.5);
+        p.type = GradientType::Conical;
+        QCOMPARE(gradientPosition(p, 0, 0), 1.0);
+        QCOMPARE(gradientPosition(p, 200, 0), 0.0);
+        QCOMPARE(applyGradientRepeat(GradientRepeat::None, 1.5), 1.0);
+        QCOMPARE(applyGradientRepeat(GradientRepeat::Sawtooth, 1.25), 0.25);
+        QCOMPARE(applyGradientRepeat(GradientRepeat::Triangle, 1.25), 0.75);
+        QCOMPARE(applyGradientRepeat(GradientRepeat::Triangle, -0.25), 0.25);
+
+        // Transparency mode: opaque at the start, transparent at the end; only inside the selection
+        auto doc = Document::createBlank({40, 10});
+        doc->setSelection(Selection::fromRect({0, 0, 30, 10}));
+        GradientParams alpha;
+        alpha.alphaOnly = true;
+        alpha.start = {0, 0};
+        alpha.end = {20, 0};
+        const auto before = doc->layer(0).surface.snapshot();
+        renderGradient(*doc, 0, before, alpha);
+        QCOMPARE(int(doc->layer(0).surface.pixel(0, 5).a), 255);
+        QCOMPARE(int(doc->layer(0).surface.pixel(25, 5).a), 0);
+        QCOMPARE(int(doc->layer(0).surface.pixel(35, 5).a), 255); // outside the selection
+        QVERIFY(std::abs(int(doc->layer(0).surface.pixel(10, 5).a) - 128) <= 1);
+        // Redrawing always starts from the previous state
+        alpha.end = {40, 0};
+        renderGradient(*doc, 0, before, alpha);
+        QVERIFY(doc->layer(0).surface.pixel(25, 5).a > 50);
+        // Blend mode: Multiply black → white over white yields the gradient itself
+        auto doc2 = Document::createBlank({40, 10});
+        GradientParams mul;
+        mul.blendMode = BlendMode::Multiply;
+        mul.start = {0, 0};
+        mul.end = {40, 0};
+        renderGradient(*doc2, 0, doc2->layer(0).surface.snapshot(), mul);
+        QCOMPARE(int(doc2->layer(0).surface.pixel(0, 0).r), 0);
+        QVERIFY(doc2->layer(0).surface.pixel(39, 0).r > 240);
     }
 
     void rotateZoomMapping() {

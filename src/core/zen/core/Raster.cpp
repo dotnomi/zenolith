@@ -52,7 +52,7 @@ double brushCoverage(double distance, const BrushShape& brush) {
     return 1.0 - smoothstep((distance - inner) / (r - inner));
 }
 
-ColorBgra applyPaint(ColorBgra dst, ColorBgra color, std::uint8_t coverage, PaintBlend blend) {
+ColorBgra applyPaint(ColorBgra dst, ColorBgra color, std::uint8_t coverage, PaintBlend blend, BlendMode mode) {
     if (coverage == 0) {
         return dst;
     }
@@ -60,7 +60,11 @@ ColorBgra applyPaint(ColorBgra dst, ColorBgra color, std::uint8_t coverage, Pain
     case PaintBlend::Normal: {
         ColorBgra src = color;
         src.a = static_cast<std::uint8_t>((color.a * coverage + 127) / 255);
-        blendNormal(&dst, &src, 1, 255);
+        if (mode == BlendMode::Normal) {
+            blendNormal(&dst, &src, 1, 255);
+        } else {
+            blendLayer(mode, &dst, &src, 1, 255);
+        }
         return dst;
     }
     case PaintBlend::Overwrite: {
@@ -88,8 +92,9 @@ ColorBgra applyPaint(ColorBgra dst, ColorBgra color, std::uint8_t coverage, Pain
 
 // --- StrokeRasterizer -------------------------------------------------------------------------
 
-StrokeRasterizer::StrokeRasterizer(Document& document, int layerIndex, ColorBgra color, PaintBlend blend)
-    : m_document(document), m_layerIndex(layerIndex), m_color(color), m_blend(blend),
+StrokeRasterizer::StrokeRasterizer(Document& document, int layerIndex, ColorBgra color, PaintBlend blend,
+                                   BlendMode mode)
+    : m_document(document), m_layerIndex(layerIndex), m_color(color), m_blend(blend), m_mode(mode),
       m_selection(document.selection()), m_before(document.layer(layerIndex).surface.snapshot()) {}
 
 void StrokeRasterizer::cover(int x, int y, std::uint8_t coverage) {
@@ -116,7 +121,19 @@ void StrokeRasterizer::cover(int x, int y, std::uint8_t coverage) {
     slot = coverage;
     const TilePtr& original = m_before[static_cast<std::size_t>(index)];
     const ColorBgra base = original ? original->row(ly)[lx] : ColorBgra::transparent();
-    surface.mutableTile(tx, ty).row(ly)[lx] = applyPaint(base, m_color, coverage, m_blend);
+    surface.mutableTile(tx, ty).row(ly)[lx] =
+        m_painter ? m_painter(x, y, base, coverage) : applyPaint(base, m_color, coverage, m_blend, m_mode);
+}
+
+ColorBgra StrokeRasterizer::beforePixel(int x, int y) const {
+    const TiledSurface& surface = m_document.layer(m_layerIndex).surface;
+    if (x < 0 || y < 0 || x >= surface.width() || y >= surface.height()) {
+        return ColorBgra::transparent();
+    }
+    const int tx = x / kTileSize;
+    const int ty = y / kTileSize;
+    const TilePtr& tile = m_before[static_cast<std::size_t>(ty * surface.tilesX() + tx)];
+    return tile ? tile->row(y - ty * kTileSize)[x - tx * kTileSize] : ColorBgra::transparent();
 }
 
 void StrokeRasterizer::addSegment(double x0, double y0, double x1, double y1, const BrushShape& brush) {
@@ -132,6 +149,99 @@ void StrokeRasterizer::addSegment(double x0, double y0, double x1, double y1, co
             const double c = brushCoverage(d, brush);
             if (c > 0.0) {
                 cover(x, y, toByte(c * 255.0));
+            }
+        }
+    }
+    m_dirty = m_dirty.united(area);
+    m_total = m_total.united(area);
+}
+
+void StrokeRasterizer::addMask(int x, int y, int w, int h, const std::vector<std::uint8_t>& mask) {
+    if (w <= 0 || h <= 0 || mask.size() < std::size_t(w) * std::size_t(h)) {
+        return;
+    }
+    for (int row = 0; row < h; ++row) {
+        for (int col = 0; col < w; ++col) {
+            const std::uint8_t c = mask[std::size_t(row) * std::size_t(w) + std::size_t(col)];
+            if (c != 0) {
+                cover(x + col, y + row, c);
+            }
+        }
+    }
+    const Rect area = Rect{x, y, w, h}.intersected(m_document.bounds());
+    m_dirty = m_dirty.united(area);
+    m_total = m_total.united(area);
+}
+
+void StrokeRasterizer::addPolygon(const std::vector<PointF>& points, bool antialias) {
+    addPolygons({points}, antialias);
+}
+
+void StrokeRasterizer::addPolygons(const std::vector<std::vector<PointF>>& polygons, bool antialias) {
+    double minX = 1e300, maxX = -1e300, minY = 1e300, maxY = -1e300;
+    for (const auto& poly : polygons) {
+        if (poly.size() < 3) {
+            continue;
+        }
+        for (const PointF& p : poly) {
+            minX = std::min(minX, p.x);
+            maxX = std::max(maxX, p.x);
+            minY = std::min(minY, p.y);
+            maxY = std::max(maxY, p.y);
+        }
+    }
+    if (minX > maxX) {
+        return;
+    }
+    const Rect area = Rect{int(std::floor(minX)), int(std::floor(minY)), int(std::ceil(maxX)) - int(std::floor(minX)) + 1,
+                           int(std::ceil(maxY)) - int(std::floor(minY)) + 1}
+                          .intersected(m_document.bounds());
+    if (area.isEmpty()) {
+        return;
+    }
+    const int sub = antialias ? 4 : 1;
+    std::vector<int> counts(std::size_t(area.width));
+    std::vector<std::pair<double, int>> crossings;
+    for (int y = area.top(); y < area.bottom(); ++y) {
+        std::fill(counts.begin(), counts.end(), 0);
+        for (int sy = 0; sy < sub; ++sy) {
+            const double py = y + (sy + 0.5) / sub;
+            crossings.clear();
+            for (const auto& points : polygons) {
+                const std::size_t n = points.size();
+                if (n < 3) {
+                    continue;
+                }
+                for (std::size_t i = 0; i < n; ++i) {
+                    const PointF& a = points[i];
+                    const PointF& b = points[(i + 1) % n];
+                    if ((a.y <= py && b.y > py) || (b.y <= py && a.y > py)) {
+                        const double x = a.x + (py - a.y) * (b.x - a.x) / (b.y - a.y);
+                        crossings.emplace_back(x, b.y > a.y ? 1 : -1);
+                    }
+                }
+            }
+            std::sort(crossings.begin(), crossings.end());
+            int winding = 0;
+            for (std::size_t k = 0; k < crossings.size(); ++k) {
+                winding += crossings[k].second;
+                if (winding == 0 || k + 1 >= crossings.size()) {
+                    continue;
+                }
+                const double xa = crossings[k].first;
+                const double xb = crossings[k + 1].first;
+                // Subsample points x + (i + 0.5) / sub in [xa, xb)
+                const int first = int(std::ceil(xa * sub - 0.5));
+                const int last = int(std::ceil(xb * sub - 0.5)); // exclusive
+                for (int s = std::max(first, area.left() * sub); s < std::min(last, area.right() * sub); ++s) {
+                    ++counts[std::size_t(s / sub - area.left())];
+                }
+            }
+        }
+        for (int x = area.left(); x < area.right(); ++x) {
+            const int c = counts[std::size_t(x - area.left())];
+            if (c > 0) {
+                cover(x, y, toByte(255.0 * c / (sub * sub)));
             }
         }
     }
@@ -184,6 +294,25 @@ void StrokeRasterizer::revert() {
 }
 
 // --- Fill -------------------------------------------------------------------------------------
+
+ColorBgra recolorPixel(ColorBgra base, ColorBgra sample, ColorBgra replacement, double tolerance,
+                       bool premultiplied, std::uint8_t coverage) {
+    const auto premul = [](ColorBgra c) {
+        return ColorBgra{std::uint8_t((c.b * c.a + 127) / 255), std::uint8_t((c.g * c.a + 127) / 255),
+                         std::uint8_t((c.r * c.a + 127) / 255), c.a};
+    };
+    const bool similar = premultiplied ? colorsSimilar(premul(base), premul(sample), tolerance)
+                                       : colorsSimilar(base, sample, tolerance);
+    if (!similar || coverage == 0) {
+        return base;
+    }
+    const auto shift = [](int b, int s, int r) { return std::clamp(r + (b - s), 0, 255); };
+    const ColorBgra target{std::uint8_t(shift(base.b, sample.b, replacement.b)),
+                           std::uint8_t(shift(base.g, sample.g, replacement.g)),
+                           std::uint8_t(shift(base.r, sample.r, replacement.r)), base.a};
+    const auto mix = [coverage](int from, int to) { return std::uint8_t(from + ((to - from) * coverage + (to >= from ? 127 : -127)) / 255); };
+    return {mix(base.b, target.b), mix(base.g, target.g), mix(base.r, target.r), base.a};
+}
 
 bool colorsSimilar(ColorBgra a, ColorBgra b, double tolerance) {
     const int diff = std::max({std::abs(a.b - b.b), std::abs(a.g - b.g), std::abs(a.r - b.r), std::abs(a.a - b.a)});
@@ -241,7 +370,8 @@ std::vector<std::uint8_t> floodMask(const std::vector<ColorBgra>& pixels, Size s
     return mask;
 }
 
-Rect fillMask(TiledSurface& surface, const std::vector<std::uint8_t>& mask, ColorBgra color, PaintBlend blend) {
+Rect fillMask(TiledSurface& surface, const std::vector<std::uint8_t>& mask, ColorBgra color, PaintBlend blend,
+              BlendMode mode) {
     Rect dirty;
     const int w = surface.width();
     for (int ty = 0; ty < surface.tilesY(); ++ty) {
@@ -261,7 +391,7 @@ Rect fillMask(TiledSurface& surface, const std::vector<std::uint8_t>& mask, Colo
                 ColorBgra* out = tile.row(y - r.top());
                 for (int x = r.left(); x < r.right(); ++x) {
                     if (row[x]) {
-                        out[x - r.left()] = applyPaint(out[x - r.left()], color, 255, blend);
+                        out[x - r.left()] = applyPaint(out[x - r.left()], color, 255, blend, mode);
                     }
                 }
             }

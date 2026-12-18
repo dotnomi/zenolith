@@ -74,6 +74,9 @@ public:
     void setCursor(tools::CursorShape shape) override;
     void setOverlayRect(std::optional<tools::RectF> docRect) override;
     void setOverlayFrame(std::optional<tools::OverlayFrame> frame) override;
+    void setOverlayHandles(std::optional<tools::OverlayHandles> handles) override;
+    void setOverlayCaret(std::optional<std::array<core::PointF, 2>> line) override;
+    [[nodiscard]] tools::TextLayout layoutText(const tools::TextRequest& request) override;
     /// Commit the tool's intermediate state ("Finish", Enter).
     void commitTool();
     /// Hands a pasted image to the active tool (must be "Move Selected Pixels").
@@ -111,6 +114,8 @@ protected:
     void keyReleaseEvent(QKeyEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     bool viewportEvent(QEvent* event) override;
+    bool event(QEvent* event) override;
+    void inputMethodEvent(QInputMethodEvent* event) override;
 
 private:
     [[nodiscard]] QPointF imageOffset() const;
@@ -137,6 +142,8 @@ private:
 
     std::optional<tools::RectF> m_overlay;
     std::optional<tools::OverlayFrame> m_frame;
+    std::optional<tools::OverlayHandles> m_handles;
+    std::optional<std::array<core::PointF, 2>> m_caret;
     QVector<QRect> m_panelShadows;
     int m_panelRadius = 12;
     CanvasColors m_colors;

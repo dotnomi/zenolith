@@ -48,6 +48,8 @@ public:
     void setCursor(CursorShape) override {}
     void setOverlayRect(std::optional<RectF> r) override { overlay = r; }
     void setOverlayFrame(std::optional<OverlayFrame> f) override { frame = f; }
+    void setOverlayHandles(std::optional<OverlayHandles> h) override { handles = h; }
+    std::optional<OverlayHandles> handles;
 
     double m_scale = 1.0;
     std::optional<RectF> zoomedTo;
@@ -91,7 +93,8 @@ private slots:
         QCOMPARE(registry.nextForKey('Z', zoom), zoom); // only tool in the group
         QCOMPARE(QString::fromStdString(registry.nextForKey('H', zoom)->info().id), QStringLiteral("pan"));
         QCOMPARE(QString::fromStdString(registry.nextForKey('B', nullptr)->info().id), QStringLiteral("paintbrush"));
-        QVERIFY(registry.nextForKey('T', nullptr) == nullptr); // Text not implemented yet
+        QCOMPARE(QString::fromStdString(registry.nextForKey('T', nullptr)->info().id), QStringLiteral("text"));
+        QVERIFY(registry.nextForKey('Q', nullptr) == nullptr); // no key
     }
 
     void zoomPresetsSorted() {
@@ -109,6 +112,187 @@ private slots:
         QCOMPARE(nextZoomOut(1.2), 1.0);
         QCOMPARE(nextZoomIn(kMaxZoom), kMaxZoom);
         QCOMPARE(nextZoomOut(kMinZoom), kMinZoom);
+    }
+
+    void gradientToolDrawEditFinish() {
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* tool = registry.byId("gradient");
+        QVERIFY(tool);
+        auto doc = zen::core::Document::createBlank({200, 50});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        tool->activate(ctx);
+        // Drag from x=50 to x=150: black on the left, white on the right
+        tool->pointerDown(ctx, at(50, 25));
+        tool->pointerMove(ctx, at(150, 25));
+        tool->pointerUp(ctx, at(150, 25));
+        auto& surface = doc->layer(0).surface;
+        QCOMPARE(surface.pixel(10, 10), zen::core::ColorBgra::black());
+        QCOMPARE(surface.pixel(190, 10), zen::core::ColorBgra::white());
+        QCOMPARE(int(surface.pixel(100, 10).r), 127);
+        QCOMPARE(doc->history().count(), 1);
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Gradient"));
+        QVERIFY(ctx.handles.has_value());
+        QCOMPARE(int(ctx.handles->points.size()), 2);
+
+        // Drag the end point: gradient is recomputed, one edit step
+        tool->pointerDown(ctx, at(150, 25));
+        tool->pointerMove(ctx, at(100, 25));
+        tool->pointerUp(ctx, at(100, 25));
+        QCOMPARE(surface.pixel(120, 10), zen::core::ColorBgra::white());
+        QCOMPARE(QString::fromStdString(doc->history().item(1).name()), QStringLiteral("Edit Gradient"));
+
+        // Right-click on a point swaps the colors
+        tool->pointerDown(ctx, at(50, 25, PointerButton::Right));
+        QCOMPARE(surface.pixel(10, 10), zen::core::ColorBgra::white());
+        QCOMPARE(doc->history().count(), 3);
+
+        // Changing an option takes effect immediately
+        ctx.toolSettings.gradientRepeat = zen::core::GradientRepeat::Triangle;
+        tool->settingsChanged(ctx);
+        QCOMPARE(doc->history().count(), 4);
+
+        // Undo discards the editing state
+        doc->history().undo(*doc);
+        tool->documentChanged(ctx);
+        QVERIFY(!ctx.handles.has_value());
+
+        // Enter finishes
+        tool->pointerDown(ctx, at(0, 0));
+        tool->pointerMove(ctx, at(10, 0));
+        tool->pointerUp(ctx, at(10, 0));
+        QVERIFY(ctx.handles.has_value());
+        tool->commit(ctx);
+        QVERIFY(!ctx.handles.has_value());
+        // Click without dragging draws nothing
+        const int before = doc->history().count();
+        tool->pointerDown(ctx, at(20, 20));
+        tool->pointerUp(ctx, at(20, 20));
+        QCOMPARE(doc->history().count(), before);
+    }
+
+    void lineCurveTool() {
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* tool = registry.byId("line-curve");
+        QVERIFY(tool);
+        auto doc = zen::core::Document::createBlank({100, 60});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.toolSettings.brushWidth = 3;
+        tool->activate(ctx);
+        tool->pointerDown(ctx, at(10, 30));
+        tool->pointerMove(ctx, at(90, 30));
+        tool->pointerUp(ctx, at(90, 30));
+        auto& surface = doc->layer(0).surface;
+        QCOMPARE(surface.pixel(50, 30), zen::core::ColorBgra::black());
+        QCOMPARE(surface.pixel(50, 10), zen::core::ColorBgra::white());
+        QVERIFY(ctx.handles.has_value());
+        QCOMPARE(int(ctx.handles->points.size()), 4);
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Line / Curve Shape"));
+        // Drag an inner point up: the curve follows, the old line disappears
+        const double innerX = ctx.handles->points[1].x;
+        tool->pointerDown(ctx, at(innerX, 30));
+        tool->pointerMove(ctx, at(innerX, 10));
+        tool->pointerUp(ctx, at(innerX, 10));
+        QCOMPARE(surface.pixel(int(innerX), 30), zen::core::ColorBgra::white());
+        QVERIFY(surface.pixel(int(innerX), 10).r < 128);
+        QCOMPARE(QString::fromStdString(doc->history().item(1).name()), QStringLiteral("Edit Line / Curve"));
+        // Change the curve type
+        ctx.toolSettings.curveType = zen::core::CurveType::Bezier;
+        tool->settingsChanged(ctx);
+        QCOMPARE(QString::fromStdString(doc->history().item(2).name()), QStringLiteral("Change Line Type"));
+        // Finish
+        tool->commit(ctx);
+        QCOMPARE(QString::fromStdString(doc->history().item(3).name()), QStringLiteral("Finish Line / Curve"));
+        QVERIFY(!ctx.handles.has_value());
+    }
+
+    void shapesTool() {
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* tool = registry.byId("shapes");
+        QVERIFY(tool);
+        auto doc = zen::core::Document::createBlank({100, 100});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.toolSettings.shapeDrawType = zen::core::ShapeDrawType::Filled;
+        tool->activate(ctx);
+        tool->pointerDown(ctx, at(10, 10));
+        tool->pointerMove(ctx, at(40, 30));
+        tool->pointerUp(ctx, at(40, 30));
+        auto& surface = doc->layer(0).surface;
+        QCOMPARE(surface.pixel(25, 20), zen::core::ColorBgra::black());
+        QCOMPARE(surface.pixel(60, 60), zen::core::ColorBgra::white());
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Rectangle Shape"));
+        QVERIFY(ctx.frame.has_value());
+        // Move by dragging inside
+        tool->pointerDown(ctx, at(25, 20));
+        tool->pointerMove(ctx, at(65, 60));
+        tool->pointerUp(ctx, at(65, 60));
+        QCOMPARE(surface.pixel(25, 20), zen::core::ColorBgra::white());
+        QCOMPARE(surface.pixel(65, 60), zen::core::ColorBgra::black());
+        QCOMPARE(QString::fromStdString(doc->history().item(1).name()), QStringLiteral("Edit Rectangle"));
+        // Drag the bottom-right handle (now 80,70) outward
+        tool->pointerDown(ctx, at(80, 70));
+        tool->pointerMove(ctx, at(95, 95));
+        tool->pointerUp(ctx, at(95, 95));
+        QCOMPARE(surface.pixel(90, 90), zen::core::ColorBgra::black());
+        // Changing the shape takes effect immediately: the ellipse leaves the corner empty
+        ctx.toolSettings.shapeKind = zen::core::ShapeKind::Ellipse;
+        tool->settingsChanged(ctx);
+        QCOMPARE(surface.pixel(51, 51), zen::core::ColorBgra::white());
+        QCOMPARE(QString::fromStdString(doc->history().item(3).name()), QStringLiteral("Edit Ellipse"));
+        tool->commit(ctx);
+        QVERIFY(!ctx.frame.has_value());
+        QCOMPARE(doc->history().count(), 4); // no separate finish entry
+    }
+
+    void cloneStampAndRecolor() {
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        auto doc = zen::core::Document::createBlank({100, 100});
+        auto& surface = doc->layer(0).surface;
+        const auto red = zen::core::ColorBgra::fromRgba(255, 0, 0);
+        for (int y = 10; y < 20; ++y) {
+            for (int x = 10; x < 20; ++x) {
+                surface.setPixel(x, y, red);
+            }
+        }
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.toolSettings.brushWidth = 4;
+        ctx.toolSettings.hardness = 100;
+
+        Tool* clone = registry.byId("clone-stamp");
+        QVERIFY(clone);
+        clone->activate(ctx);
+        // nothing happens without a source
+        clone->pointerDown(ctx, at(60, 60));
+        clone->pointerUp(ctx, at(60, 60));
+        QCOMPARE(doc->history().count(), 0);
+        PointerEvent src = at(15, 15);
+        src.modifiers.ctrl = true;
+        clone->pointerDown(ctx, src);
+        clone->pointerUp(ctx, src);
+        clone->pointerDown(ctx, at(65, 65));
+        clone->pointerMove(ctx, at(66, 65));
+        clone->pointerUp(ctx, at(66, 65));
+        QCOMPARE(surface.pixel(65, 65), red);
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Clone Stamp"));
+        // a further stroke keeps the offset (50, 50): source (35, 35) is white
+        clone->pointerDown(ctx, at(85, 85));
+        clone->pointerUp(ctx, at(85, 85));
+        QCOMPARE(surface.pixel(85, 85), zen::core::ColorBgra::white());
+        clone->deactivate(ctx);
+
+        Tool* recolor = registry.byId("recolor");
+        QVERIFY(recolor);
+        ctx.primary = zen::core::ColorBgra::fromRgba(0, 0, 255);
+        recolor->activate(ctx);
+        ctx.toolSettings.brushWidth = 30;
+        recolor->pointerDown(ctx, at(15, 15)); // sample: red
+        recolor->pointerUp(ctx, at(15, 15));
+        QCOMPARE(surface.pixel(15, 15), zen::core::ColorBgra::fromRgba(0, 0, 255));
+        QCOMPARE(surface.pixel(25, 15), zen::core::ColorBgra::white()); // white is not similar
+        QCOMPARE(QString::fromStdString(doc->history().item(doc->history().count() - 1).name()), QStringLiteral("Recolor"));
     }
 
     void zoomToolClickAndDrag() {

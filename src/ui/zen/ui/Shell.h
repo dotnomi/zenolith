@@ -75,6 +75,8 @@ public:
 signals:
     void toolRequested(const QString& id);
     void settingsChanged();
+    /// Focus back to the canvas (e.g. after choosing a font while typing).
+    void focusCanvasRequested();
     /// "Finish" of the move tool
     void finishRequested();
 
@@ -83,6 +85,7 @@ protected:
 
 private:
     void addOption(tools::ToolOption option);
+    [[nodiscard]] QIcon shapeIcon(core::ShapeKind kind, int size = 18) const;
     void addChoice(const QString& label, const QString& icon, const QStringList& values, int current,
                    std::function<void(int)> apply);
 

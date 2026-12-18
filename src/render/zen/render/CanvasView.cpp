@@ -5,6 +5,9 @@
 #include <zen/tools/ZoomLevels.h>
 
 #include <QKeyEvent>
+#include <QFontMetricsF>
+#include <QInputMethodEvent>
+#include <QTextLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -105,6 +108,8 @@ void CanvasView::setDocument(core::Document* document) {
         m_listenerId = m_document->addListener([this](const core::DocumentChange& c) { onDocumentChanged(c); });
     }
     m_overlay.reset();
+    m_handles.reset();
+    m_caret.reset();
     m_frame.reset();
     rebuildSelectionPath();
     if (m_tool && m_document) {
@@ -397,7 +402,127 @@ void CanvasView::setSecondaryColor(core::ColorBgra color) {
     }
 }
 
-void CanvasView::settingsChanged() { viewport()->update(); }
+void CanvasView::settingsChanged() {
+    if (m_tool && m_document) {
+        m_tool->settingsChanged(*this);
+    }
+    viewport()->update();
+}
+
+void CanvasView::setOverlayCaret(std::optional<std::array<core::PointF, 2>> line) {
+    m_caret = line;
+    setAttribute(Qt::WA_InputMethodEnabled, line.has_value());
+    viewport()->update();
+}
+
+tools::TextLayout CanvasView::layoutText(const tools::TextRequest& request) {
+    tools::TextLayout out;
+    QFont font(QString::fromStdString(request.style.family));
+    font.setPixelSize(std::max(1, qRound(request.pixelSize)));
+    font.setBold(request.style.bold);
+    font.setItalic(request.style.italic);
+    font.setUnderline(request.style.underline);
+    font.setStrikeOut(request.style.strikeout);
+    // Smooth: no hinting; Sharp (Modern): vertical; Sharp (Classic): full ⚠︎ mapping
+    switch (request.style.renderMode) {
+    case tools::TextRenderMode::Smooth:
+        font.setHintingPreference(QFont::PreferNoHinting);
+        break;
+    case tools::TextRenderMode::SharpModern:
+        font.setHintingPreference(QFont::PreferVerticalHinting);
+        break;
+    case tools::TextRenderMode::SharpClassic:
+        font.setHintingPreference(QFont::PreferFullHinting);
+        break;
+    }
+    font.setStyleStrategy(request.antialias ? QFont::PreferAntialias : QFont::NoAntialias);
+    const QFontMetricsF fm(font);
+    const double lineHeight = fm.lineSpacing();
+    out.lineHeight = lineHeight;
+
+    // Split lines, remember the position in the UTF-16 text for each character
+    struct Line {
+        QString text;
+        std::vector<int> utf16; ///< position before each character (+ end)
+        std::unique_ptr<QTextLayout> layout;
+        double width = 0;
+    };
+    std::vector<Line> lines(1);
+    for (char32_t c : request.text) {
+        if (c == U'\n') {
+            lines.emplace_back();
+            continue;
+        }
+        Line& l = lines.back();
+        l.utf16.push_back(int(l.text.size()));
+        l.text += QString::fromUcs4(&c, 1);
+    }
+    for (Line& l : lines) {
+        l.utf16.push_back(int(l.text.size()));
+        l.layout = std::make_unique<QTextLayout>(l.text, font);
+        l.layout->beginLayout();
+        QTextLine tl = l.layout->createLine();
+        if (tl.isValid()) {
+            tl.setLineWidth(1e6);
+            tl.setPosition({0, 0});
+        }
+        l.layout->endLayout();
+        l.width = tl.isValid() ? tl.naturalTextWidth() : 0;
+        out.width = std::max(out.width, l.width);
+    }
+    out.height = lineHeight * double(lines.size());
+    auto offsetOf = [&](const Line& l) {
+        switch (request.style.align) {
+        case tools::TextAlign::Center:
+            return std::round((out.width - l.width) / 2);
+        case tools::TextAlign::Right:
+            return std::round(out.width - l.width);
+        case tools::TextAlign::Left:
+            break;
+        }
+        return 0.0;
+    };
+    for (std::size_t li = 0; li < lines.size(); ++li) {
+        const Line& l = lines[li];
+        const QTextLine tl = l.layout->lineAt(0);
+        const double off = offsetOf(l);
+        for (std::size_t k = 0; k < l.utf16.size(); ++k) {
+            const double x = tl.isValid() ? tl.cursorToX(l.utf16[k]) : 0;
+            out.carets.push_back({off + x, double(li) * lineHeight, lineHeight});
+        }
+    }
+
+    // Mask with margin for overhangs (italics, descenders)
+    const int pad = std::max(4, qRound(request.pixelSize * 0.5));
+    out.maskX = -pad;
+    out.maskY = -pad;
+    out.maskWidth = int(std::ceil(out.width)) + 2 * pad;
+    out.maskHeight = int(std::ceil(out.height)) + 2 * pad;
+    QImage img(out.maskWidth, out.maskHeight, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    {
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing, request.antialias);
+        p.setRenderHint(QPainter::TextAntialiasing, request.antialias);
+        p.setPen(Qt::black);
+        for (std::size_t li = 0; li < lines.size(); ++li) {
+            lines[li].layout->draw(&p, QPointF(pad + offsetOf(lines[li]), pad + double(li) * lineHeight));
+        }
+    }
+    out.mask.resize(std::size_t(out.maskWidth) * std::size_t(out.maskHeight));
+    for (int y = 0; y < out.maskHeight; ++y) {
+        const auto* row = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+        for (int x = 0; x < out.maskWidth; ++x) {
+            out.mask[std::size_t(y) * std::size_t(out.maskWidth) + std::size_t(x)] = std::uint8_t(qAlpha(row[x]));
+        }
+    }
+    return out;
+}
+
+void CanvasView::setOverlayHandles(std::optional<tools::OverlayHandles> handles) {
+    m_handles = std::move(handles);
+    viewport()->update();
+}
 
 void CanvasView::setCursor(tools::CursorShape shape) {
     if (!m_temporaryPan && !m_spaceHeld) {
@@ -443,6 +568,9 @@ void CanvasView::applyCursor(tools::CursorShape shape) {
         break;
     case tools::CursorShape::Rotate:
         viewport()->setCursor(Qt::ClosedHandCursor);
+        break;
+    case tools::CursorShape::Text:
+        viewport()->setCursor(Qt::IBeamCursor);
         break;
     }
 }
@@ -623,6 +751,39 @@ void CanvasView::paintEvent(QPaintEvent* /*event*/) {
         p.setRenderHint(QPainter::Antialiasing, false);
     }
 
+    if (m_handles && !m_handles->points.empty()) {
+        p.setRenderHint(QPainter::Antialiasing, true);
+        QPolygonF poly;
+        for (const core::PointF& pt : m_handles->points) {
+            poly << docToView({pt.x, pt.y});
+        }
+        if (m_handles->connect && poly.size() > 1) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(Qt::white, 1));
+            p.drawPolyline(poly);
+            QPen dashed(Qt::black, 1, Qt::CustomDashLine);
+            dashed.setDashPattern({4, 4});
+            p.setPen(dashed);
+            p.drawPolyline(poly);
+        }
+        for (int i = 0; i < poly.size(); ++i) {
+            const bool hot = i == m_handles->highlighted;
+            p.setPen(QPen(m_colors.handleBorder, 1.25));
+            p.setBrush(hot ? m_colors.handleBorder : QColor(Qt::white));
+            p.drawEllipse(poly[i], hot ? 5.5 : 4.5, hot ? 5.5 : 4.5);
+        }
+        p.setRenderHint(QPainter::Antialiasing, false);
+    }
+
+    if (m_caret) {
+        const QPointF a = docToView({(*m_caret)[0].x, (*m_caret)[0].y});
+        const QPointF b = docToView({(*m_caret)[1].x, (*m_caret)[1].y});
+        p.setPen(QPen(Qt::white, 3));
+        p.drawLine(a, b);
+        p.setPen(QPen(Qt::black, 1));
+        p.drawLine(a, b);
+    }
+
     if (m_overlay) {
         const QPointF a = docToView({m_overlay->x, m_overlay->y});
         const QPointF b = docToView({m_overlay->x + m_overlay->width, m_overlay->y + m_overlay->height});
@@ -730,7 +891,75 @@ void CanvasView::wheelEvent(QWheelEvent* event) {
     event->accept();
 }
 
+namespace {
+
+/// Translate a key for tools with text input; Key::None without text = not relevant.
+tools::KeyInput toKeyInput(const QKeyEvent* event) {
+    tools::KeyInput in;
+    in.modifiers.shift = event->modifiers().testFlag(Qt::ShiftModifier);
+    in.modifiers.ctrl = event->modifiers().testFlag(Qt::ControlModifier);
+    in.modifiers.alt = event->modifiers().testFlag(Qt::AltModifier);
+    using K = tools::KeyInput::Key;
+    switch (event->key()) {
+    case Qt::Key_Backspace: in.key = K::Backspace; break;
+    case Qt::Key_Delete: in.key = K::Delete; break;
+    case Qt::Key_Left: in.key = K::Left; break;
+    case Qt::Key_Right: in.key = K::Right; break;
+    case Qt::Key_Up: in.key = K::Up; break;
+    case Qt::Key_Down: in.key = K::Down; break;
+    case Qt::Key_Home: in.key = K::Home; break;
+    case Qt::Key_End: in.key = K::End; break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter: in.key = K::Return; break;
+    case Qt::Key_Escape: in.key = K::Escape; break;
+    default:
+        if (!in.modifiers.ctrl && !event->text().isEmpty()) {
+            const QList<uint> ucs4 = event->text().toUcs4();
+            for (uint c : ucs4) {
+                in.text.push_back(char32_t(c));
+            }
+        }
+        break;
+    }
+    return in;
+}
+
+} // namespace
+
+bool CanvasView::event(QEvent* event) {
+    // During text input, letter shortcuts (tool keys) belong to the tool.
+    if (event->type() == QEvent::ShortcutOverride && m_tool && m_tool->capturesKeyboard()) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        const tools::KeyInput in = toKeyInput(key);
+        if (in.key != tools::KeyInput::Key::None || !in.text.empty()) {
+            event->accept();
+            return true;
+        }
+    }
+    return QAbstractScrollArea::event(event);
+}
+
+void CanvasView::inputMethodEvent(QInputMethodEvent* event) {
+    if (m_tool && m_tool->capturesKeyboard() && !event->commitString().isEmpty()) {
+        tools::KeyInput in;
+        for (uint c : event->commitString().toUcs4()) {
+            in.text.push_back(char32_t(c));
+        }
+        m_tool->keyInput(*this, in);
+        event->accept();
+        return;
+    }
+    QAbstractScrollArea::inputMethodEvent(event);
+}
+
 void CanvasView::keyPressEvent(QKeyEvent* event) {
+    if (m_tool && m_document && m_tool->capturesKeyboard()) {
+        const tools::KeyInput in = toKeyInput(event);
+        if ((in.key != tools::KeyInput::Key::None || !in.text.empty()) && m_tool->keyInput(*this, in)) {
+            event->accept();
+            return;
+        }
+    }
     if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
         m_spaceHeld = true;
         applyCursor(tools::CursorShape::OpenHand);

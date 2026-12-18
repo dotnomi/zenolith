@@ -13,6 +13,8 @@
 #include <zen/render/CanvasView.h>
 
 #include <QAction>
+#include <QButtonGroup>
+#include <QFontComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
@@ -24,6 +26,9 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QSlider>
+#include <QToolButton>
+#include <QWidgetAction>
+#include <QVBoxLayout>
 #include <QWindow>
 
 #include <cmath>
@@ -348,6 +353,31 @@ void OptionsBar::addChoice(const QString& label, const QString& icon, const QStr
     });
 }
 
+QIcon OptionsBar::shapeIcon(core::ShapeKind kind, int size) const {
+    const qreal dpr = devicePixelRatioF();
+    QPixmap pm(QSize(size, size) * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    QPainterPath path;
+    path.setFillRule(Qt::WindingFill);
+    for (const auto& poly : core::shapeOutline(kind, {2, 2}, {size - 2.0, size - 2.0})) {
+        QPolygonF q;
+        for (const core::PointF& pt : poly) {
+            q << QPointF(pt.x, pt.y);
+        }
+        path.addPolygon(q);
+        path.closeSubpath();
+    }
+    QColor fill = themed(&ThemeColors::accent);
+    fill.setAlphaF(0.35);
+    p.setBrush(fill);
+    p.setPen(QPen(themed(&ThemeColors::accent), 1.2));
+    p.drawPath(path);
+    return QIcon(pm);
+}
+
 void OptionsBar::addOption(tools::ToolOption option) {
     tools::ToolSettings& s = *m_settings;
     switch (option) {
@@ -397,12 +427,22 @@ void OptionsBar::addOption(tools::ToolOption option) {
         addChoice(QString(), QStringLiteral("antialias"), {QStringLiteral("Antialiasing"), QStringLiteral("Antialiasing off")},
                   s.antialias ? 0 : 1, [this](int i) { m_settings->antialias = i == 0; });
         break;
-    case tools::ToolOption::Blend:
-        addChoice(QString(), QStringLiteral("blend"), {QStringLiteral("Normal"), QStringLiteral("Overwrite")},
-                  s.blend == core::PaintBlend::Overwrite ? 1 : 0, [this](int i) {
-                      m_settings->blend = i == 1 ? core::PaintBlend::Overwrite : core::PaintBlend::Normal;
+    case tools::ToolOption::Blend: {
+        // Blend mode: all 14 blend modes + "Overwrite"; wording as in the tool menu of the original 5.2
+        static const QStringList names = {
+            QStringLiteral("Normal"),         QStringLiteral("Multiply"),      QStringLiteral("Additive"),
+            QStringLiteral("Color Burn"), QStringLiteral("Color Dodge"), QStringLiteral("Reflect"),
+            QStringLiteral("Glow"),       QStringLiteral("Overlay"),        QStringLiteral("Difference"),
+            QStringLiteral("Negation"),      QStringLiteral("Lighten"),           QStringLiteral("Darken"),
+            QStringLiteral("Screen"), QStringLiteral("XOR"),         QStringLiteral("Overwrite")};
+        const int overwrite = int(names.size()) - 1;
+        addChoice(QString(), QStringLiteral("blend"), names,
+                  s.blend == core::PaintBlend::Overwrite ? overwrite : int(s.blendMode), [this, overwrite](int i) {
+                      m_settings->blend = i == overwrite ? core::PaintBlend::Overwrite : core::PaintBlend::Normal;
+                      m_settings->blendMode = i == overwrite ? core::BlendMode::Normal : core::BlendMode(i);
                   });
         break;
+    }
     case tools::ToolOption::FloodMode:
         addChoice(QStringLiteral("Flood mode"), QString(), {QStringLiteral("Contiguous"), QStringLiteral("Global")},
                   s.floodMode == core::FloodMode::Global ? 1 : 0, [this](int i) {
@@ -438,6 +478,236 @@ void OptionsBar::addOption(tools::ToolOption option) {
                   [this](int i) { m_settings->interpolation = modes[i]; });
         break;
     }
+    case tools::ToolOption::GradientType: {
+        // Order and names as in the original 5.2
+        static const std::pair<const char*, const char*> types[] = {
+            {"gradLinear", "Linear"},       {"gradReflected", "Linear (Reflected)"}, {"gradDiamond", "Diamond"},
+            {"gradRadial", "Radial"},       {"gradConical", "Conical"},
+            {"gradSpiral", "Spiral (Clockwise)"}, {"gradSpiralCCW", "Spiral (Counter-Clockwise)"}};
+        auto* group = new SegmentGroup(this);
+        group->setObjectName(QStringLiteral("optionGradientType"));
+        auto* buttons = new QButtonGroup(group);
+        buttons->setExclusive(true);
+        for (int i = 0; i < core::kGradientTypeCount; ++i) {
+            IconButton* b = group->addButton(QString::fromLatin1(types[i].first));
+            b->setCheckable(true);
+            b->setChecked(int(s.gradientType) == i);
+            b->setToolTip(QString::fromUtf8(types[i].second));
+            b->setAccessibleName(QString::fromUtf8(types[i].second));
+            buttons->addButton(b, i);
+        }
+        connect(buttons, &QButtonGroup::idClicked, this, [this](int id) {
+            m_settings->gradientType = core::GradientType(id);
+            emit settingsChanged();
+        });
+        m_options->addWidget(group, 0, Qt::AlignVCenter);
+        m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::ToleranceAlphaMode:
+        addChoice(QString(), QString(), {QStringLiteral("Premultiplied"), QStringLiteral("Straight")},
+                  s.tolerancePremultiplied ? 0 : 1,
+                  [this](int i) { m_settings->tolerancePremultiplied = i == 0; });
+        break;
+    case tools::ToolOption::RecolorSampling:
+        addChoice(QStringLiteral("Sampling"), QString(), {QStringLiteral("Once"), QStringLiteral("Secondary Color")},
+                  s.recolorSampleSecondary ? 1 : 0,
+                  [this](int i) { m_settings->recolorSampleSecondary = i == 1; });
+        break;
+    case tools::ToolOption::Font: {
+        auto* fonts = new QFontComboBox(this);
+        fonts->setObjectName(QStringLiteral("optionFont"));
+        fonts->setToolTip(QStringLiteral("Font"));
+        fonts->setAccessibleName(QStringLiteral("Font"));
+        fonts->setFixedWidth(180);
+        fonts->setCurrentFont(QFont(QString::fromStdString(s.text.family)));
+        // Write back the chosen family (fallback font if the stored one is missing)
+        m_settings->text.family = fonts->currentFont().family().toStdString();
+        connect(fonts, &QFontComboBox::currentFontChanged, this, [this](const QFont& f) {
+            m_settings->text.family = f.family().toStdString();
+            emit settingsChanged();
+        });
+        // Allow typing on right after the selection
+        connect(fonts, qOverload<int>(&QComboBox::activated), this, [this] { emit focusCanvasRequested(); });
+        m_options->addWidget(fonts, 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::FontSize: {
+        auto* spin = new OptionSpin(QStringLiteral("Size"), 1, 2000, QStringLiteral(" pt"), this);
+        spin->setPresets({8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 84, 96, 108, 144, 192, 216, 288});
+        spin->setValue(int(s.text.pointSize));
+        spin->setObjectName(QStringLiteral("optionFontSize"));
+        connect(spin, &OptionSpin::valueChanged, this, [this](int v) {
+            m_settings->text.pointSize = v;
+            emit settingsChanged();
+        });
+        m_options->addWidget(spin, 0, Qt::AlignVCenter);
+        addChoice(QStringLiteral("Metric"), QString(),
+                  {QStringLiteral("Points (image DPI)"), QStringLiteral("Fixed (96 DPI)")}, s.text.fixed96 ? 1 : 0,
+                  [this](int i) { m_settings->text.fixed96 = i == 1; });
+        break;
+    }
+    case tools::ToolOption::FontStyle: {
+        static const std::pair<const char*, const char*> styles[] = {
+            {"bold", "Bold"}, {"italic", "Italic"}, {"underline", "Underline"}, {"strikeout", "Strikeout"}};
+        m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+        auto* group = new SegmentGroup(this);
+        group->setObjectName(QStringLiteral("optionFontStyle"));
+        bool* flags[] = {&m_settings->text.bold, &m_settings->text.italic, &m_settings->text.underline,
+                         &m_settings->text.strikeout};
+        for (int i = 0; i < 4; ++i) {
+            IconButton* b = group->addButton(QString::fromLatin1(styles[i].first));
+            b->setCheckable(true);
+            b->setChecked(*flags[i]);
+            b->setToolTip(QString::fromUtf8(styles[i].second));
+            b->setAccessibleName(QString::fromUtf8(styles[i].second));
+            bool* flag = flags[i];
+            connect(b, &QAbstractButton::toggled, this, [this, flag](bool on) {
+                *flag = on;
+                emit settingsChanged();
+            });
+        }
+        m_options->addWidget(group, 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::TextRenderMode:
+        addChoice(QString(), QString(),
+                  {QStringLiteral("Smooth"), QStringLiteral("Sharp (Modern)"), QStringLiteral("Sharp (Classic)")},
+                  int(s.text.renderMode),
+                  [this](int i) { m_settings->text.renderMode = tools::TextRenderMode(i); });
+        break;
+    case tools::ToolOption::TextAlign: {
+        static const std::pair<const char*, const char*> aligns[] = {
+            {"alignLeft", "Left align"}, {"alignCenter", "Centered"}, {"alignRight", "Right align"}};
+        auto* group = new SegmentGroup(this);
+        group->setObjectName(QStringLiteral("optionTextAlign"));
+        auto* buttons = new QButtonGroup(group);
+        for (int i = 0; i < 3; ++i) {
+            IconButton* b = group->addButton(QString::fromLatin1(aligns[i].first));
+            b->setCheckable(true);
+            b->setChecked(int(s.text.align) == i);
+            b->setToolTip(QString::fromUtf8(aligns[i].second));
+            b->setAccessibleName(QString::fromUtf8(aligns[i].second));
+            buttons->addButton(b, i);
+        }
+        connect(buttons, &QButtonGroup::idClicked, this, [this](int id) {
+            m_settings->text.align = tools::TextAlign(id);
+            emit settingsChanged();
+        });
+        m_options->addWidget(group, 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::CurveType: {
+        static const std::pair<const char*, const char*> types[] = {
+            {"curveStraight", "Straight"}, {"curveSpline", "Spline (Polyline)"}, {"curveBezier", "Bézier"}};
+        auto* group = new SegmentGroup(this);
+        group->setObjectName(QStringLiteral("optionCurveType"));
+        auto* buttons = new QButtonGroup(group);
+        for (int i = 0; i < 3; ++i) {
+            IconButton* b = group->addButton(QString::fromLatin1(types[i].first));
+            b->setCheckable(true);
+            b->setChecked(int(s.curveType) == i);
+            b->setToolTip(QString::fromUtf8(types[i].second));
+            b->setAccessibleName(QString::fromUtf8(types[i].second));
+            buttons->addButton(b, i);
+        }
+        connect(buttons, &QButtonGroup::idClicked, this, [this](int id) {
+            m_settings->curveType = core::CurveType(id);
+            emit settingsChanged();
+        });
+        m_options->addWidget(group, 0, Qt::AlignVCenter);
+        m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+        break;
+    }
+    case tools::ToolOption::LineStyle: {
+        static const QStringList caps = {QStringLiteral("Flat"), QStringLiteral("Arrow"),
+                                         QStringLiteral("Filled arrow"), QStringLiteral("Rounded")};
+        m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+        addChoice(QStringLiteral("Start"), QString(), caps, int(s.lineStartCap),
+                  [this](int i) { m_settings->lineStartCap = core::LineCap(i); });
+        addChoice(QStringLiteral("Dash"), QString(),
+                  {QStringLiteral("Solid"), QStringLiteral("Dashed"), QStringLiteral("Dotted"),
+                   QStringLiteral("Dash, dot"), QStringLiteral("Dash, dot, dot")},
+                  int(s.lineDash), [this](int i) { m_settings->lineDash = core::DashStyle(i); });
+        addChoice(QStringLiteral("End"), QString(), caps, int(s.lineEndCap),
+                  [this](int i) { m_settings->lineEndCap = core::LineCap(i); });
+        break;
+    }
+    case tools::ToolOption::DashStyle:
+        addChoice(QStringLiteral("Style"), QString(),
+                  {QStringLiteral("Solid"), QStringLiteral("Dashed"), QStringLiteral("Dotted"),
+                   QStringLiteral("Dash, dot"), QStringLiteral("Dash, dot, dot")},
+                  int(s.lineDash), [this](int i) { m_settings->lineDash = core::DashStyle(i); });
+        break;
+    case tools::ToolOption::ShapeDrawType:
+        addChoice(QString(), QStringLiteral("shapeOutline"),
+                  {QStringLiteral("Draw shape outline"), QStringLiteral("Draw filled shape"),
+                   QStringLiteral("Draw filled shape with outline")},
+                  int(s.shapeDrawType), [this](int i) { m_settings->shapeDrawType = core::ShapeDrawType(i); });
+        break;
+    case tools::ToolOption::ShapeKind: {
+        auto* chip = new Chip(this);
+        chip->setObjectName(QStringLiteral("optionShapeKind"));
+        chip->setIconName(QStringLiteral("shapes"));
+        chip->setValue(QString::fromUtf8(core::shapeName(s.shapeKind).data(), qsizetype(core::shapeName(s.shapeKind).size())));
+        chip->setToolTip(QStringLiteral("Shape"));
+        m_options->addWidget(chip, 0, Qt::AlignVCenter);
+        connect(chip, &QAbstractButton::clicked, this, [this, chip] {
+            // Grid with groups as in the original instead of one long list
+            QMenu menu(this);
+            auto* panel = new QWidget(&menu);
+            auto* layout = new QVBoxLayout(panel);
+            layout->setContentsMargins(10, 8, 10, 10);
+            layout->setSpacing(4);
+            for (const core::ShapeGroup& group : core::shapeGroups()) {
+                auto* caption = new QLabel(QString::fromUtf8(group.name.data(), qsizetype(group.name.size())), panel);
+                caption->setProperty("role", QStringLiteral("secondary"));
+                layout->addWidget(caption);
+                auto* row = new QHBoxLayout;
+                row->setSpacing(4);
+                for (int i = 0; i < group.count; ++i) {
+                    const auto kind = core::ShapeKind(int(group.first) + i);
+                    const auto name = core::shapeName(kind);
+                    const QString label = QString::fromUtf8(name.data(), qsizetype(name.size()));
+                    auto* button = new QToolButton(panel);
+                    button->setIcon(shapeIcon(kind, 24));
+                    button->setIconSize(QSize(24, 24));
+                    button->setFixedSize(34, 34);
+                    button->setAutoRaise(true);
+                    button->setCheckable(true);
+                    button->setChecked(kind == m_settings->shapeKind);
+                    button->setToolTip(label);
+                    button->setAccessibleName(label);
+                    button->setObjectName(QStringLiteral("shape%1").arg(int(kind)));
+                    connect(button, &QToolButton::clicked, &menu, [this, chip, kind, label, &menu] {
+                        m_settings->shapeKind = kind;
+                        chip->setValue(label);
+                        menu.close();
+                        emit settingsChanged();
+                    });
+                    row->addWidget(button);
+                }
+                row->addStretch(1);
+                layout->addLayout(row);
+            }
+            auto* action = new QWidgetAction(&menu);
+            action->setDefaultWidget(panel);
+            menu.addAction(action);
+            menu.exec(chip->mapToGlobal(QPoint(0, chip->height() + 4)));
+        });
+        break;
+    }
+    case tools::ToolOption::GradientMode:
+        addChoice(QString(), s.gradientAlpha ? QStringLiteral("modeAlpha") : QStringLiteral("modeColor"),
+                  {QStringLiteral("Gradient"), QStringLiteral("Transparency mode")}, s.gradientAlpha ? 1 : 0,
+                  [this](int i) { m_settings->gradientAlpha = i == 1; });
+        break;
+    case tools::ToolOption::GradientRepeat:
+        addChoice(QString(), QString(),
+                  {QStringLiteral("No repeat"), QStringLiteral("Sawtooth repeat"),
+                   QStringLiteral("Triangle repeat")},
+                  int(s.gradientRepeat), [this](int i) { m_settings->gradientRepeat = core::GradientRepeat(i); });
+        break;
     case tools::ToolOption::Finish: {
         m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
         auto* chip = new Chip(this);

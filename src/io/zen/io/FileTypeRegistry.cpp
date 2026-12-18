@@ -57,10 +57,16 @@ const FileType* FileTypeRegistry::detect(ByteSpan data, const std::filesystem::p
 
 FileTypeRegistry FileTypeRegistry::createDefault() {
     FileTypeRegistry registry;
+    // Order as in the file type menu of the original 5.2
     registry.add(createPdnFileType());
     registry.add(createPngFileType());
     registry.add(createJpegFileType());
+    registry.add(createWebpFileType());
+    registry.add(createDdsFileType());
+    registry.add(createTiffFileType());
+    registry.add(createGifFileType());
     registry.add(createBmpFileType());
+    registry.add(createTgaFileType());
     return registry;
 }
 

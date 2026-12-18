@@ -10,6 +10,8 @@
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/EffectDialog.h>
+#include <zen/ui/Integration.h>
+#include <zen/ui/PropertyForm.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/MainWindow.h>
 #include <zen/ui/Panels.h>
@@ -39,6 +41,10 @@
 #include <QPushButton>
 #include <QMimeData>
 #include <QUrl>
+#include <QDropEvent>
+#include <QFile>
+#include <QPrinter>
+#include <thread>
 #include <zen/core/Shapes.h>
 #include <zen/core/Stroke.h>
 #include <zen/core/Compositor.h>
@@ -190,7 +196,8 @@ private slots:
         // Implemented items are enabled, the rest stays visible but disabled.
         QVERIFY(w.actions().action(QStringLiteral("FILE-01"))->isEnabled());
         QVERIFY(w.actions().action(QStringLiteral("VIEW-01"))->isEnabled());
-        QVERIFY(!w.actions().action(QStringLiteral("FILE-08"))->isEnabled());
+        QVERIFY(w.actions().action(QStringLiteral("FILE-08"))->isEnabled());
+        QVERIFY(w.actions().action(QStringLiteral("FILE-04"))->isEnabled());
         QVERIFY(w.actions().action(QStringLiteral("FX-REND-01"))->isEnabled());
         QVERIFY(!w.actions().action(QStringLiteral("FX-MISC-01"))->isEnabled()); // no effect applied yet
         QVERIFY(!w.actions().action(QStringLiteral("EDIT-01"))->isEnabled()); // nothing to undo
@@ -1086,9 +1093,178 @@ private slots:
         SaveOptionsDialog dialog(*registry.byId("jpeg"), *doc, {}, nullptr);
         auto* chip = dialog.findChild<QLabel*>(QStringLiteral("fileSizeChip"));
         QVERIFY(chip);
+        QVERIFY(dialog.waitForPreview());
         QVERIFY(chip->text().startsWith(QStringLiteral("File size: ")));
-        QCOMPARE(dialog.values().at("quality"), 95);
+        QVERIFY(!chip->text().contains(QStringLiteral("error")));
+        QCOMPARE(dialog.values().integer("quality"), 95);
+        QCOMPARE(dialog.values().choice("subsampling"), 1);
+        // Changing the quality → new file size; "Defaults" resets
+        const QString before = chip->text();
+        dialog.form()->setNumber(QStringLiteral("quality"), 10);
+        QVERIFY(dialog.waitForPreview());
+        QCOMPARE(dialog.values().integer("quality"), 10);
+        dialog.findChild<QPushButton*>(QStringLiteral("defaults"))->click();
+        QVERIFY(dialog.waitForPreview());
+        QCOMPARE(dialog.values().integer("quality"), 95);
+        QCOMPARE(chip->text(), before);
         maybeSaveShot(dialog, QStringLiteral("dialog-jpeg"));
+
+        // Dependent fields: DDS dithering only for matching formats, gamma only with mipmaps
+        {
+            SaveOptionsDialog dds(*registry.byId("dds"), *doc, {}, nullptr);
+            QVERIFY(!dds.form()->field(QStringLiteral("dither"))->isEnabled());
+            QVERIFY(!dds.form()->field(QStringLiteral("gamma"))->isEnabled());
+            dds.form()->setNumber(QStringLiteral("format"), 0); // BC1
+            dds.form()->setNumber(QStringLiteral("mipmaps"), 1);
+            QVERIFY(dds.form()->field(QStringLiteral("dither"))->isEnabled());
+            QVERIFY(dds.form()->field(QStringLiteral("gamma"))->isEnabled());
+            QVERIFY(dds.waitForPreview());
+        }
+
+        // All formats: dialog opens, preview succeeds with default values
+        auto photo = core::Document::createBlank({96, 64});
+        for (const auto& t : registry.all()) {
+            if (t->saveOptions().empty()) {
+                continue;
+            }
+            SaveOptionsDialog d(*t, *photo, {}, nullptr);
+            QVERIFY2(d.waitForPreview(), t->info().id.c_str());
+            auto* c = d.findChild<QLabel*>(QStringLiteral("fileSizeChip"));
+            QVERIFY2(!c->text().contains(QStringLiteral("error")), t->info().id.c_str());
+            maybeSaveShot(d, QStringLiteral("dialog-save-") + QString::fromStdString(t->info().id));
+        }
+    }
+
+    void singleInstanceForwardsFiles() {
+        QTemporaryDir dir;
+        const QString key = QStringLiteral("zen-test-%1").arg(QCoreApplication::applicationPid());
+        SingleInstance first(key);
+        SingleInstance second(key);
+        QVERIFY(!second.forward({QStringLiteral("x.png")})); // nobody there yet
+        QVERIFY(first.listen());
+        QStringList received;
+        int calls = 0;
+        connect(&first, &SingleInstance::filesRequested, this, [&](const QStringList& files) {
+            received = files;
+            ++calls;
+        });
+        // The second start blocks (like a separate process) – hence in its own thread.
+        bool forwarded = false;
+        std::thread client([&] { forwarded = second.forward({dir.filePath(QStringLiteral("ä b.png")), QStringLiteral("rel.jpg")}); });
+        QTRY_COMPARE(calls, 1);
+        client.join();
+        QVERIFY(forwarded);
+        QCOMPARE(received.size(), 2);
+        QCOMPARE(received[0], dir.filePath(QStringLiteral("ä b.png")));
+        QCOMPARE(received[1], QDir::current().absoluteFilePath(QStringLiteral("rel.jpg")));
+        // Without files: only bring to front
+        std::thread empty([&] { forwarded = second.forward({}); });
+        QTRY_COMPARE(calls, 2);
+        empty.join();
+        QVERIFY(forwarded);
+        QVERIFY(received.isEmpty());
+    }
+
+    void dropOpensOrImportsLayers() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("dropped.png"));
+        QImage img(30, 20, QImage::Format_ARGB32);
+        img.fill(Qt::blue);
+        QVERIFY(img.save(file));
+        QMimeData mime;
+        mime.setUrls({QUrl::fromLocalFile(file), QUrl(QStringLiteral("https://example.invalid/x.png"))});
+        auto drop = [&](QPoint pos) {
+            QDragEnterEvent enter(pos, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(&w, &enter);
+            QVERIFY(enter.isAccepted());
+            QDropEvent dropEvent(QPointF(pos), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(&w, &dropEvent);
+        };
+        auto answer = [](const QString& button) {
+            QTimer::singleShot(0, [button] {
+                QWidget* dialog = nullptr;
+                QTRY_VERIFY((dialog = QApplication::activeModalWidget()) != nullptr);
+                maybeSaveShot(*dialog, QStringLiteral("dialog-drop"));
+                for (QPushButton* b : dialog->findChildren<QPushButton*>()) {
+                    if (b->text() == button) {
+                        b->click();
+                    }
+                }
+            });
+        };
+        const int layers = w.document()->layerCount();
+        const QPoint center = w.rect().center();
+        answer(QStringLiteral("Add as Layers"));
+        drop(center);
+        QTRY_COMPARE(w.document()->layerCount(), layers + 1);
+        QCOMPARE(w.imageCount(), 1);
+        answer(QStringLiteral("Open"));
+        drop(center);
+        QTRY_COMPARE(w.imageCount(), 2);
+        QCOMPARE(w.document()->size(), (core::Size{30, 20}));
+        // Non-local URLs alone are rejected
+        QMimeData remote;
+        remote.setUrls({QUrl(QStringLiteral("https://example.invalid/x.png"))});
+        QDragEnterEvent enter(center, Qt::CopyAction, &remote, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&w, &enter);
+        QVERIFY(!enter.isAccepted());
+    }
+
+    void printToPdf() {
+        QTemporaryDir dir;
+        auto doc = core::Document::createBlank({300, 200});
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        printer.setOutputFileName(dir.filePath(QStringLiteral("print.pdf")));
+        QVERIFY(printTo(printer, *doc));
+        QFile pdf(dir.filePath(QStringLiteral("print.pdf")));
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        QVERIFY(pdf.read(5) == "%PDF-");
+    }
+
+    void scanWithSane() {
+        // Stand-in for scanimage: one device, delivers a PNG
+        QTemporaryDir dir;
+        const QString png = dir.filePath(QStringLiteral("scan.png"));
+        QImage img(40, 25, QImage::Format_RGB32);
+        img.fill(Qt::green);
+        QVERIFY(img.save(png));
+        const QString script = dir.filePath(QStringLiteral("scanimage"));
+        QFile f(script);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QStringLiteral("#!/bin/sh\nif [ \"$1\" = -f ]; then printf 'test:0\\tFlatbed with ümlaut\\n'; exit 0; fi\n"
+                               "cat '%1'\n").arg(png).toUtf8());
+        f.close();
+        f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("ZEN_SCANIMAGE", script.toUtf8());
+
+        MainWindow w({true});
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTimer::singleShot(0, [] {
+            QWidget* dialog = nullptr;
+            QTRY_VERIFY((dialog = QApplication::activeModalWidget()) != nullptr);
+            QCOMPARE(dialog->objectName(), QStringLiteral("scanDialog"));
+            auto* devices = dialog->findChild<QComboBox*>();
+            QTRY_COMPARE(devices->count(), 1);
+            QCOMPARE(devices->currentText(), QStringLiteral("Flatbed with ümlaut"));
+            maybeSaveShot(*dialog, QStringLiteral("dialog-scan"));
+            for (QPushButton* b : dialog->findChildren<QPushButton*>()) {
+                if (b->text() == QStringLiteral("Scan")) {
+                    QTRY_VERIFY(b->isEnabled());
+                    b->click();
+                }
+            }
+        });
+        w.actions().action(QStringLiteral("FILE-04"))->trigger();
+        qunsetenv("ZEN_SCANIMAGE");
+        QCOMPARE(w.imageCount(), 2);
+        QCOMPARE(w.document()->size(), (core::Size{40, 25}));
+        QCOMPARE(w.document()->layer(0).surface.pixel(3, 3), core::ColorBgra::fromRgba(0, 255, 0));
     }
 
     void formatting() {

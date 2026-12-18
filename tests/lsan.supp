@@ -1,0 +1,3 @@
+# LeakSanitizer: known leaks in system libraries (not in Zenolith).
+# libcups never frees the default printer's PPD cache (QPrinter in the printToPdf test).
+leak:_ppdCacheCreateWithPPD

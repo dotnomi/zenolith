@@ -22,7 +22,7 @@ public:
     /// Signature first, extension as fallback.
     [[nodiscard]] const FileType* detect(ByteSpan data, const std::filesystem::path& path = {}) const;
 
-    /// Registry with all built-in formats (PNG, JPEG, BMP).
+    /// Registry with all built-in formats in the original's order.
     [[nodiscard]] static FileTypeRegistry createDefault();
 
 private:
@@ -33,5 +33,10 @@ std::unique_ptr<FileType> createPngFileType();
 std::unique_ptr<FileType> createJpegFileType();
 std::unique_ptr<FileType> createBmpFileType();
 std::unique_ptr<FileType> createPdnFileType();
+std::unique_ptr<FileType> createDdsFileType();
+std::unique_ptr<FileType> createGifFileType();
+std::unique_ptr<FileType> createTgaFileType();
+std::unique_ptr<FileType> createTiffFileType();
+std::unique_ptr<FileType> createWebpFileType();
 
 } // namespace zen::io

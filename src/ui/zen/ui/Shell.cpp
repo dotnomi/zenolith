@@ -23,6 +23,7 @@
 #include <QMouseEvent>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QIcon>
 #include <QPainter>
 #include <QPainterPath>
 #include <QSlider>
@@ -42,7 +43,7 @@ namespace {
 
 QColor themed(Theme::ColorToken token) { return Theme::color(token); }
 
-/// Application logo (own design).
+/// Application logo (own design; as SVG in packaging/linux/icons).
 void paintLogo(QPainter& p, const QRectF& r) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
@@ -81,6 +82,20 @@ protected:
 QWidget* windowOf(QWidget* w) { return w->window(); }
 
 } // namespace
+
+
+QIcon appIcon() {
+    QIcon icon;
+    for (int size : {16, 22, 24, 32, 48, 64, 128, 256}) {
+        QPixmap pixmap(size, size);
+        pixmap.fill(Qt::transparent);
+        QPainter p(&pixmap);
+        paintLogo(p, QRectF(0, 0, size, size));
+        p.end();
+        icon.addPixmap(pixmap);
+    }
+    return icon;
+}
 
 QString formatZoom(double scale) {
     const double percent = scale * 100.0;

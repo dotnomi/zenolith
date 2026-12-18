@@ -8,7 +8,8 @@ function(zen_add_test name)
     target_compile_definitions(${name} PRIVATE ZEN_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
     zen_configure_target(${name})
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
 endfunction()
 
 zen_add_test(tst_core SOURCES unit/tst_core.cpp LIBS zen_core)

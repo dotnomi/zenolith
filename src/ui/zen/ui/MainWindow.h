@@ -80,6 +80,10 @@ public:
 
     /// Opens a file. Shows errors as a dialog and returns false.
     bool openFile(const QString& path);
+    /// Opens several files and brings the window to the front (second program start, SHELL-14).
+    void openFiles(const QStringList& paths);
+    /// Adds image files as new layers to the current image (LAY-05, drag & drop).
+    void importLayers(const QStringList& paths);
     void newDocument(core::Size size, double dpi = 96.0);
 
     [[nodiscard]] core::Document* document() const { return m_document; }
@@ -106,6 +110,8 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void showEvent(QShowEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 private:
     void bindActions();

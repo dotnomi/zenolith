@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// PNG via the simplified libpng API (without setjmp). The resolution (pHYs) is read and
-// written by hand because the simplified API does not cover it.
+// PNG: reading via the simplified libpng API, writing via the full API (palette,
+// bit depths 1–32, interlacing). Resolution (pHYs) is evaluated separately when reading.
 #include <zen/core/Compositor.h>
 #include <zen/io/FileTypeRegistry.h>
+#include <zen/io/SaveOptions.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <csetjmp>
 #include <new>
+#include <string>
 
 #include <png.h>
-#include <zlib.h>
 
 namespace zen::io {
 
@@ -22,13 +24,6 @@ constexpr double kInchesPerMeter = 0.0254;
 
 std::uint32_t readBE32(const std::uint8_t* p) {
     return (std::uint32_t{p[0]} << 24) | (std::uint32_t{p[1]} << 16) | (std::uint32_t{p[2]} << 8) | p[3];
-}
-
-void writeBE32(Bytes& out, std::uint32_t v) {
-    out.push_back(static_cast<std::uint8_t>(v >> 24));
-    out.push_back(static_cast<std::uint8_t>(v >> 16));
-    out.push_back(static_cast<std::uint8_t>(v >> 8));
-    out.push_back(static_cast<std::uint8_t>(v));
 }
 
 /// Looks for the pHYs chunk before the image data. Returns pixels per meter or 0.
@@ -55,29 +50,78 @@ std::pair<double, double> readDpi(ByteSpan data) {
     return {0.0, 0.0};
 }
 
-/// Inserts a pHYs chunk after IHDR.
-Bytes insertDpi(const Bytes& png, double dpiX, double dpiY) {
-    constexpr std::size_t kAfterIhdr = 8 + 8 + 13 + 4;
-    if (png.size() < kAfterIhdr) {
-        return png;
-    }
-    Bytes chunk;
-    writeBE32(chunk, 9);
-    const char type[] = {'p', 'H', 'Y', 's'};
-    chunk.insert(chunk.end(), type, type + 4);
-    writeBE32(chunk, static_cast<std::uint32_t>(std::lround(dpiX / kInchesPerMeter)));
-    writeBE32(chunk, static_cast<std::uint32_t>(std::lround(dpiY / kInchesPerMeter)));
-    chunk.push_back(1);
-    const uLong crc = crc32(0L, chunk.data() + 4, 4 + 9);
-    writeBE32(chunk, static_cast<std::uint32_t>(crc));
+/// Input for the writer: fully prepared rows.
+struct PngData {
+    int width = 0;
+    int height = 0;
+    int colorType = PNG_COLOR_TYPE_RGB_ALPHA;
+    int bitDepth = 8;
+    bool interlace = false;
+    std::vector<std::uint8_t> rows; ///< height × rowBytes
+    std::size_t rowBytes = 0;
+    std::vector<png_color> palette;
+    std::vector<png_byte> trns;
+    double dpiX = 96;
+    double dpiY = 96;
+};
 
-    Bytes out;
-    out.reserve(png.size() + chunk.size());
-    out.insert(out.end(), png.begin(), png.begin() + kAfterIhdr);
-    out.insert(out.end(), chunk.begin(), chunk.end());
-    out.insert(out.end(), png.begin() + kAfterIhdr, png.end());
-    return out;
+void writeCallback(png_structp png, png_bytep data, png_size_t length) {
+    auto* out = static_cast<Bytes*>(png_get_io_ptr(png));
+    try {
+        out->insert(out->end(), data, data + length);
+    } catch (...) {
+        png_error(png, "Not enough memory");
+    }
 }
+
+void flushCallback(png_structp /*png*/) {}
+
+[[noreturn]] void errorCallback(png_structp png, png_const_charp message) {
+    auto* text = static_cast<std::string*>(png_get_error_ptr(png));
+    if (text != nullptr) {
+        *text = message;
+    }
+    png_longjmp(png, 1);
+}
+
+void warningCallback(png_structp /*png*/, png_const_charp /*message*/) {}
+
+/// Full libpng API (palette with 1–8 bits, tRNS, interlacing). No C++ objects with a
+/// destructor are created between setjmp and longjmp.
+bool writePng(const PngData& in, Bytes& out, std::string& error) {
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, &error, errorCallback, warningCallback);
+    if (png == nullptr) {
+        error = "libpng not available";
+        return false;
+    }
+    png_infop info = png_create_info_struct(png);
+    std::vector<png_bytep> rowPointers(std::size_t(in.height));
+    for (int y = 0; y < in.height; ++y) {
+        rowPointers[std::size_t(y)] = const_cast<png_bytep>(in.rows.data() + std::size_t(y) * in.rowBytes);
+    }
+    if (info == nullptr || setjmp(png_jmpbuf(png))) {
+        png_destroy_write_struct(&png, &info);
+        return false;
+    }
+    png_set_write_fn(png, &out, writeCallback, flushCallback);
+    png_set_IHDR(png, info, png_uint_32(in.width), png_uint_32(in.height), in.bitDepth, in.colorType,
+                 in.interlace ? PNG_INTERLACE_ADAM7 : PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
+                 PNG_FILTER_TYPE_DEFAULT);
+    if (!in.palette.empty()) {
+        png_set_PLTE(png, info, in.palette.data(), int(in.palette.size()));
+    }
+    if (!in.trns.empty()) {
+        png_set_tRNS(png, info, in.trns.data(), int(in.trns.size()), nullptr);
+    }
+    png_set_pHYs(png, info, png_uint_32(std::lround(in.dpiX / kInchesPerMeter)),
+                 png_uint_32(std::lround(in.dpiY / kInchesPerMeter)), PNG_RESOLUTION_METER);
+    png_set_rows(png, info, rowPointers.data());
+    png_write_png(png, info, PNG_TRANSFORM_IDENTITY, nullptr);
+    png_destroy_write_struct(&png, &info);
+    return true;
+}
+
+const std::vector<int> kDepths{32, 24, 8, 4, 2, 1};
 
 struct PngImage {
     png_image image{};
@@ -120,41 +164,70 @@ public:
         return documentFromPixels(size, pixels.data(), dpiX, dpiY);
     }
 
-    Bytes save(const core::Document& document, const PropertyValues& /*options*/) const override {
-        const std::vector<core::ColorBgra> pixels = core::flatten(document);
+    PropertySchema saveOptions() const override {
+        PropertySchema s{saveopt::bitDepth(kDepths)};
+        saveopt::addQuantizer(s, true, "bitDepth", saveopt::indexedEntries(kDepths));
+        s.push_back(Property::flag("interlace", "Interlaced", false));
+        return s;
+    }
+
+    Bytes save(const core::Document& document, const PropertyValues& options) const override {
+        const PropertyValues v = resolvedOptions(options);
+        std::vector<core::ColorBgra> pixels = core::flatten(document);
         const core::Size size = document.size();
-        const bool opaque = std::ranges::all_of(pixels, [](const core::ColorBgra& c) { return c.a == 255; });
-
-        // "Automatic": opaque images as 24 bit, otherwise 32 bit (like the bit depth option "Auto").
-        std::vector<std::uint8_t> bgr;
-        const void* buffer = pixels.data();
-        png_int_32 stride = size.width * 4;
-        PngImage png;
-        png.image.width = static_cast<png_uint_32>(size.width);
-        png.image.height = static_cast<png_uint_32>(size.height);
-        png.image.format = PNG_FORMAT_BGRA;
-        if (opaque) {
-            bgr.resize(pixels.size() * 3);
-            for (std::size_t i = 0; i < pixels.size(); ++i) {
-                bgr[i * 3] = pixels[i].b;
-                bgr[i * 3 + 1] = pixels[i].g;
-                bgr[i * 3 + 2] = pixels[i].r;
+        int depth = saveopt::chosenDepth(v, kDepths);
+        if (depth == 0) {
+            depth = core::autoBitDepth(pixels.data(), pixels.size());
+        }
+        PngData png;
+        png.width = size.width;
+        png.height = size.height;
+        png.interlace = v.flag("interlace");
+        png.dpiX = document.dpiX();
+        png.dpiY = document.dpiY();
+        const std::size_t w = std::size_t(size.width);
+        if (depth == 32 || depth == 24) {
+            if (depth == 24) {
+                saveopt::flattenOnWhite(pixels);
             }
-            buffer = bgr.data();
-            stride = size.width * 3;
-            png.image.format = PNG_FORMAT_BGR;
+            const std::size_t channels = depth / 8;
+            png.colorType = depth == 32 ? PNG_COLOR_TYPE_RGB_ALPHA : PNG_COLOR_TYPE_RGB;
+            png.rowBytes = w * channels;
+            png.rows.resize(png.rowBytes * std::size_t(size.height));
+            for (std::size_t i = 0; i < pixels.size(); ++i) {
+                std::uint8_t* p = png.rows.data() + i * channels;
+                p[0] = pixels[i].r;
+                p[1] = pixels[i].g;
+                p[2] = pixels[i].b;
+                if (channels == 4) {
+                    p[3] = pixels[i].a;
+                }
+            }
+        } else {
+            const core::IndexedImage img =
+                core::quantize(pixels.data(), size.width, size.height, saveopt::quantizeOptions(v, 1 << depth, true));
+            png.colorType = PNG_COLOR_TYPE_PALETTE;
+            png.bitDepth = depth;
+            for (const core::ColorBgra& c : img.palette) {
+                png.palette.push_back({c.r, c.g, c.b});
+            }
+            if (img.transparentIndex >= 0) {
+                png.trns.assign(std::size_t(img.transparentIndex) + 1, 255);
+                png.trns.back() = 0;
+            }
+            png.rowBytes = saveopt::packedRowBytes(size.width, depth);
+            png.rows.resize(png.rowBytes * std::size_t(size.height));
+            for (int y = 0; y < size.height; ++y) {
+                saveopt::packIndices(img.indices.data() + std::size_t(y) * w, size.width, depth,
+                                     png.rows.data() + std::size_t(y) * png.rowBytes);
+            }
         }
-
-        png_alloc_size_t bytes = 0;
-        if (!png_image_write_to_memory(&png.image, nullptr, &bytes, 0, buffer, stride, nullptr)) {
-            throw FormatError(std::string("PNG could not be created (") + png.image.message + ").");
+        Bytes out;
+        std::string error;
+        if (!writePng(png, out, error)) {
+            throw FormatError("PNG could not be created (" + error + ").");
         }
-        Bytes out(bytes);
-        if (!png_image_write_to_memory(&png.image, out.data(), &bytes, 0, buffer, stride, nullptr)) {
-            throw FormatError(std::string("PNG could not be created (") + png.image.message + ").");
-        }
-        out.resize(bytes);
-        return insertDpi(out, document.dpiX(), document.dpiY());
+        return out;
     }
 };
 

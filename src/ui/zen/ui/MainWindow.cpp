@@ -14,6 +14,7 @@
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/EffectDialog.h>
+#include <zen/ui/Integration.h>
 #include <zen/ui/Panels.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
@@ -21,6 +22,8 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QDropEvent>
+#include <QDragEnterEvent>
 #include <QClipboard>
 #include <QMimeData>
 #include <QCloseEvent>
@@ -44,6 +47,7 @@
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
+#include <optional>
 #include <set>
 
 namespace zen::ui {
@@ -327,6 +331,7 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     setTool(QStringLiteral("pan"));
     newDocument({800, 600});
     resize(1440, 900);
+    setAcceptDrops(true);
 }
 
 MainWindow::~MainWindow() {
@@ -357,6 +362,17 @@ void MainWindow::bindActions() {
         }
     });
     a.bind(QStringLiteral("FILE-07"), [this] { saveAll(); });
+    a.bind(QStringLiteral("FILE-08"), [this] {
+        if (m_document) {
+            canvas()->commitTool();
+            printDocument(this, *m_document, documentName());
+        }
+    });
+    a.bind(QStringLiteral("FILE-04"), [this] {
+        if (const auto image = scanImage(this)) {
+            addDocument(core::documentFromImage(toBuffer(*image)), QString(), QString());
+        }
+    });
     a.bind(QStringLiteral("FILE-10"), [this] { closeAll(); });
     a.bind(QStringLiteral("FILE-03-CLEAR"), [this] {
         QSettings().remove(QStringLiteral("recent/files"));
@@ -1063,40 +1079,119 @@ void MainWindow::importLayerFromFile() {
         return;
     }
     const QString dir = currentPath().isEmpty() ? QString() : QFileInfo(currentPath()).absolutePath();
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Import from File"), dir, openFilter());
-    if (path.isEmpty()) {
+    const QStringList paths =
+        QFileDialog::getOpenFileNames(this, QStringLiteral("Import from File"), dir, openFilter());
+    if (!paths.isEmpty()) {
+        importLayers(paths);
+    }
+}
+
+void MainWindow::importLayers(const QStringList& paths) {
+    if (!m_document) {
         return;
     }
-    try {
-        const std::filesystem::path fsPath = toFsPath(path);
-        const io::Bytes bytes = io::readFile(fsPath);
-        const io::FileType* type = m_fileTypes.detect(bytes, fsPath);
-        if (!type) {
-            throw io::FormatError("The file format is not supported.");
-        }
-        const auto loaded = type->load(bytes);
-        core::ImageBuffer image(loaded->size());
-        image.pixels = core::flatten(*loaded);
-        bool grow = false;
-        if (image.width() > m_document->size().width || image.height() > m_document->size().height) {
-            const int choice = showMessage(this, QStringLiteral("Import from File"),
-                                           QStringLiteral("The image is larger than the canvas. What would you "
-                                                          "like to do?"),
-                                           {QStringLiteral("Expand canvas"), QStringLiteral("Keep canvas")});
-            if (choice < 0) {
-                return;
+    canvas()->commitTool();
+    std::optional<bool> grow; // ask once, applies to all files
+    for (const QString& path : paths) {
+        try {
+            const std::filesystem::path fsPath = toFsPath(path);
+            const io::Bytes bytes = io::readFile(fsPath);
+            const io::FileType* type = m_fileTypes.detect(bytes, fsPath);
+            if (!type) {
+                throw io::FormatError("The file format is not supported.");
             }
-            grow = choice == 0;
+            const auto loaded = type->load(bytes);
+            core::ImageBuffer image(loaded->size());
+            image.pixels = core::flatten(*loaded);
+            if (!grow && (image.width() > m_document->size().width || image.height() > m_document->size().height)) {
+                const int choice = showMessage(this, QStringLiteral("Import from File"),
+                                               QStringLiteral("The image is larger than the canvas. What would you "
+                                                              "like to do?"),
+                                               {QStringLiteral("Expand canvas"),
+                                                QStringLiteral("Keep canvas")});
+                if (choice < 0) {
+                    return;
+                }
+                grow = choice == 0;
+            }
+            core::addImageAsLayer(*m_document, image, QFileInfo(path).completeBaseName().toStdString(), {0, 0},
+                                  grow.value_or(false), "Import from File", "import");
+            if (grow.value_or(false)) {
+                canvas()->fitIfLarger();
+            }
+        } catch (const std::exception& e) {
+            showError(this, QStringLiteral("The file could not be imported"),
+                      QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
         }
-        core::addImageAsLayer(*m_document, image, QFileInfo(path).completeBaseName().toStdString(), {0, 0}, grow,
-                              "Import from File", "import");
-        if (grow) {
-            canvas()->fitIfLarger();
-        }
-    } catch (const std::exception& e) {
-        showError(this, QStringLiteral("The file could not be imported"),
-                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
     }
+}
+
+void MainWindow::openFiles(const QStringList& paths) {
+    for (const QString& path : paths) {
+        openFile(path);
+    }
+    // From the second program start: bring the window to the front.
+    if (isMinimized()) {
+        showNormal();
+    }
+    raise();
+    activateWindow();
+}
+
+namespace {
+
+QStringList localFiles(const QMimeData* mime) {
+    QStringList files;
+    if (!mime || !mime->hasUrls()) {
+        return files;
+    }
+    for (const QUrl& url : mime->urls()) {
+        if (url.isLocalFile() && QFileInfo(url.toLocalFile()).isFile()) {
+            files << url.toLocalFile();
+        }
+    }
+    return files;
+}
+
+} // namespace
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (!localFiles(event->mimeData()).isEmpty()) {
+        event->acceptProposedAction();
+    }
+}
+
+void MainWindow::dropEvent(QDropEvent* event) {
+    const QStringList files = localFiles(event->mimeData());
+    if (files.isEmpty()) {
+        return;
+    }
+    event->acceptProposedAction();
+    // SHELL-11: dropping onto the image bar always opens; over the workspace with an open image
+    // it asks ⚠︎ (wording not verified in the original: drag & drop crashes there under Wine).
+    const bool overTabs = m_tabs->rect().contains(m_tabs->mapFrom(this, event->position().toPoint()));
+    bool asLayers = false;
+    if (m_document && !overTabs) {
+        const int choice = showMessage(this, QStringLiteral("Open or Import"),
+                                       files.size() == 1
+                                           ? QStringLiteral("Do you want to open the image, or add it as a new "
+                                                            "layer to the current image?")
+                                           : QStringLiteral("Do you want to open the images, or add them as new "
+                                                            "layers to the current image?"),
+                                       {QStringLiteral("Open"), QStringLiteral("Add as Layers")});
+        if (choice < 0) {
+            return;
+        }
+        asLayers = choice == 1;
+    }
+    // Only do the work after the drag operation has ended (dialogs, errors)
+    QTimer::singleShot(0, this, [this, files, asLayers] {
+        if (asLayers) {
+            importLayers(files);
+        } else {
+            openFiles(files);
+        }
+    });
 }
 
 QString MainWindow::documentName() const {
@@ -1180,6 +1275,7 @@ void MainWindow::updateActionStates() {
     a.setAvailable(QStringLiteral("FILE-06"), hasDoc);
     a.setAvailable(QStringLiteral("FILE-09"), hasDoc);
     a.setAvailable(QStringLiteral("FILE-07"), hasDoc);
+    a.setAvailable(QStringLiteral("FILE-08"), hasDoc);
     a.setAvailable(QStringLiteral("FILE-10"), hasDoc);
     a.setAvailable(QStringLiteral("EDIT-01"), hasDoc && m_document->history().canUndo());
     a.setAvailable(QStringLiteral("EDIT-02"), hasDoc && m_document->history().canRedo());

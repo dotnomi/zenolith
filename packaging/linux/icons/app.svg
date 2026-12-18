@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- App icon (own design, same geometry as paintLogo in src/ui/zen/ui/Shell.cpp) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 16 16">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="16" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C78FF"/>
+      <stop offset="1" stop-color="#C05CE8"/>
+    </linearGradient>
+  </defs>
+  <rect width="16" height="16" rx="4.5" fill="url(#g)"/>
+  <path d="M4 12c2-1 2.5-3 4-4.5S11.25 4.25 12.25 4.25" fill="none" stroke="#FFFFFF" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="12" cy="4.4" r="1.5" fill="#FFE27A"/>
+</svg>

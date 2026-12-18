@@ -6,9 +6,11 @@
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/io/PaletteFile.h>
 
+#include <QDir>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -47,6 +49,35 @@ double meanError(const std::vector<ColorBgra>& a, const std::vector<ColorBgra>& 
         sum += std::abs(a[i].r - b[i].r) + std::abs(a[i].g - b[i].g) + std::abs(a[i].b - b[i].b);
     }
     return sum / (3.0 * double(a.size()));
+}
+
+/// Equal except for the color of fully transparent pixels (codecs may discard it).
+bool sameVisible(const std::vector<ColorBgra>& a, const std::vector<ColorBgra>& b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (a[i].a != b[i].a || (a[i].a != 0 && (a[i].r != b[i].r || a[i].g != b[i].g || a[i].b != b[i].b))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Image with exactly `colors` colors (optionally with fully transparent pixels).
+std::unique_ptr<core::Document> makePaletteImage(int w, int h, int colors, bool transparent) {
+    std::vector<ColorBgra> px(static_cast<std::size_t>(w * h));
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int i = (x * 7 + y * 13) % colors;
+            ColorBgra c = ColorBgra::fromRgba(std::uint8_t(i * 37), std::uint8_t(255 - i * 11), std::uint8_t(i * 101 % 256));
+            if (transparent && (x + y) % 5 == 0) {
+                c = ColorBgra{0, 0, 0, 0};
+            }
+            px[static_cast<std::size_t>(y * w + x)] = c;
+        }
+    }
+    return io::documentFromPixels({w, h}, px.data(), 96, 96);
 }
 
 void put16(io::Bytes& v, std::size_t at, std::uint16_t x) {
@@ -157,6 +188,333 @@ private slots:
         QCOMPARE(doc->layer(0).surface.pixel(2, 0), ColorBgra::fromRgba(0, 0, 255));
     }
 
+    void losslessRoundTrips_data() {
+        QTest::addColumn<QString>("format");
+        QTest::addColumn<int>("bitDepth");
+        QTest::addColumn<bool>("alpha");
+        QTest::addColumn<QString>("extra");
+        QTest::newRow("png-32") << "png" << 1 << true << "";
+        QTest::newRow("png-24") << "png" << 2 << false << "";
+        QTest::newRow("png-auto-interlaced") << "png" << 0 << true << "interlace";
+        QTest::newRow("bmp-32") << "bmp" << 1 << true << "";
+        QTest::newRow("tga-32-rle") << "tga" << 1 << true << "";
+        QTest::newRow("tga-32-raw") << "tga" << 1 << true << "norle";
+        QTest::newRow("tga-24") << "tga" << 2 << false << "";
+        QTest::newRow("tiff-32") << "tiff" << 1 << true << "";
+        QTest::newRow("tiff-24") << "tiff" << 2 << false << "";
+        QTest::newRow("webp-lossless") << "webp" << -1 << true << "lossless";
+    }
+
+    void losslessRoundTrips() {
+        QFETCH(QString, format);
+        QFETCH(int, bitDepth);
+        QFETCH(bool, alpha);
+        QFETCH(QString, extra);
+        const io::FileType& t = type(format.toLatin1().constData());
+        auto doc = makeImage(67, 41, alpha);
+        doc->setDpi(150, 150);
+        io::PropertyValues opts;
+        if (bitDepth >= 0) {
+            opts.setNumber("bitDepth", bitDepth);
+        }
+        if (extra == "interlace") {
+            opts.setNumber("interlace", 1);
+        } else if (extra == "norle") {
+            opts.setNumber("rle", 0);
+        } else if (extra == "lossless") {
+            opts.setNumber("lossless", 1);
+        }
+        const io::Bytes bytes = t.save(*doc, opts);
+        QCOMPARE(m_registry.detect(bytes, "x." + t.info().extensions.front()), &t);
+        auto loaded = t.load(bytes);
+        QCOMPARE(loaded->size(), doc->size());
+        QVERIFY(sameVisible(core::flatten(*loaded), core::flatten(*doc)));
+        if (format == "png" || format == "tiff" || format == "bmp") {
+            QVERIFY(std::abs(loaded->dpiX() - 150.0) < 0.5);
+        }
+    }
+
+    void indexedRoundTrips_data() {
+        QTest::addColumn<QString>("format");
+        QTest::addColumn<int>("bitDepth"); // entry of the bit depth choice (−1: GIF without a choice)
+        QTest::addColumn<int>("colors");
+        QTest::addColumn<bool>("transparent");
+        QTest::newRow("png-8") << "png" << 3 << 200 << true;
+        QTest::newRow("png-4") << "png" << 4 << 15 << true;
+        QTest::newRow("png-2") << "png" << 5 << 3 << true;
+        QTest::newRow("png-1") << "png" << 6 << 2 << false;
+        QTest::newRow("png-auto-palette") << "png" << 0 << 40 << true;
+        QTest::newRow("bmp-8") << "bmp" << 3 << 256 << false;
+        QTest::newRow("bmp-4") << "bmp" << 4 << 16 << false;
+        QTest::newRow("bmp-1") << "bmp" << 5 << 2 << false;
+        QTest::newRow("tiff-8") << "tiff" << 3 << 256 << false;
+        QTest::newRow("tiff-4") << "tiff" << 4 << 16 << false;
+        QTest::newRow("tiff-1") << "tiff" << 5 << 2 << false;
+        QTest::newRow("gif-transparent") << "gif" << -1 << 255 << true;
+        QTest::newRow("gif-256") << "gif" << -1 << 256 << false;
+        QTest::newRow("gif-2") << "gif" << -1 << 2 << false;
+    }
+
+    void indexedRoundTrips() {
+        QFETCH(QString, format);
+        QFETCH(int, bitDepth);
+        QFETCH(int, colors);
+        QFETCH(bool, transparent);
+        const io::FileType& t = type(format.toLatin1().constData());
+        auto doc = makePaletteImage(123, 77, colors, transparent);
+        io::PropertyValues opts;
+        if (bitDepth >= 0) {
+            opts.setNumber("bitDepth", bitDepth);
+        }
+        const io::Bytes bytes = t.save(*doc, opts);
+        auto loaded = t.load(bytes);
+        QVERIFY(sameVisible(core::flatten(*loaded), core::flatten(*doc)));
+        // Palette is much smaller than 32 bit
+        QVERIFY(bytes.size() < std::size_t(123 * 77 * 2));
+    }
+
+    void gifLzwHandlesFullTable() {
+        // Noise with 256 colors: many clear codes and full 12-bit tables
+        std::vector<ColorBgra> px(400 * 300);
+        std::uint32_t seed = 12345;
+        for (auto& c : px) {
+            seed = seed * 1664525u + 1013904223u;
+            const auto i = std::uint8_t(seed >> 24);
+            c = ColorBgra::fromRgba(i, std::uint8_t(i * 3), std::uint8_t(255 - i));
+        }
+        auto doc = io::documentFromPixels({400, 300}, px.data(), 96, 96);
+        const io::Bytes bytes = type("gif").save(*doc, {});
+        QVERIFY(core::flatten(*type("gif").load(bytes)) == core::flatten(*doc));
+    }
+
+    void quantizedFormatsStayClose_data() {
+        QTest::addColumn<QString>("format");
+        QTest::addColumn<int>("quantizer");
+        QTest::addColumn<int>("dither");
+        QTest::newRow("gif-octree") << "gif" << 1 << 7;
+        QTest::newRow("gif-median") << "gif" << 0 << 7;
+        QTest::newRow("gif-no-dithering") << "gif" << 1 << 0;
+        QTest::newRow("png-8-median") << "png" << 0 << 8;
+    }
+
+    void quantizedFormatsStayClose() {
+        QFETCH(QString, format);
+        QFETCH(int, quantizer);
+        QFETCH(int, dither);
+        const io::FileType& t = type(format.toLatin1().constData());
+        auto doc = makeImage(160, 120, false, false); // smooth gradient with many colors
+        io::PropertyValues opts{{"quantizer", quantizer}, {"dither", dither}};
+        if (format == "png") {
+            opts.setNumber("bitDepth", 3);
+        }
+        auto loaded = t.load(t.save(*doc, opts));
+        const double err = meanError(core::flatten(*loaded), core::flatten(*doc));
+        QVERIFY2(err < 6.0, qPrintable(QStringLiteral("mean error %1").arg(err)));
+    }
+
+    void jpegChromaSubsampling() {
+        auto doc = makeImage(128, 128, false, true);
+        const io::Bytes full = type("jpeg").save(*doc, {{"subsampling", 0}});
+        const io::Bytes half = type("jpeg").save(*doc, {{"subsampling", 3}});
+        QVERIFY(half.size() < full.size());
+        // SOF0: luminance sampling factors (4:4:4 → 0x11, 4:2:0 → 0x22)
+        auto lumaFactor = [](const io::Bytes& b) {
+            for (std::size_t i = 0; i + 12 < b.size(); ++i) {
+                if (b[i] == 0xFF && (b[i + 1] == 0xC0 || b[i + 1] == 0xC2)) {
+                    return int(b[i + 11]);
+                }
+            }
+            return -1;
+        };
+        QCOMPARE(lumaFactor(full), 0x11);
+        QCOMPARE(lumaFactor(half), 0x22);
+    }
+
+    void webpLossyIsSmallerAndClose() {
+        // Gradient with slight noise (like a photo)
+        std::vector<ColorBgra> px(160 * 120);
+        std::uint32_t seed = 7;
+        for (int y = 0; y < 120; ++y) {
+            for (int x = 0; x < 160; ++x) {
+                seed = seed * 1664525u + 1013904223u;
+                const int n = int(seed >> 29) - 4;
+                px[std::size_t(y * 160 + x)] = ColorBgra::fromRgba(std::uint8_t(std::clamp(x + n, 0, 255)),
+                                                                   std::uint8_t(std::clamp(y * 2 + n, 0, 255)), 128);
+            }
+        }
+        auto doc = io::documentFromPixels({160, 120}, px.data(), 96, 96);
+        const io::Bytes lossy = type("webp").save(*doc, {{"quality", 80}});
+        const io::Bytes lossless = type("webp").save(*doc, {{"lossless", 1}});
+        QVERIFY(lossy.size() < lossless.size());
+        QVERIFY(meanError(core::flatten(*type("webp").load(lossy)), core::flatten(*doc)) < 4.0);
+    }
+
+    void ddsAllFormatsRoundTrip() {
+        const io::FileType& t = type("dds");
+        auto doc = makeImage(37, 23, true, false); // odd size: edge blocks
+        const auto original = core::flatten(*doc);
+        std::vector<std::string> formats;
+        for (const auto& p : t.saveOptions()) {
+            if (p.id == "format") {
+                formats = p.choices;
+            }
+        }
+        QCOMPARE(int(formats.size()), 30);
+        for (std::size_t i = 0; i < formats.size(); ++i) {
+            const QString name = QString::fromStdString(formats[i]);
+            if (name.startsWith(QStringLiteral("BC6H"))) {
+                QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)t.save(*doc, {{"format", double(i)}}));
+                continue;
+            }
+            const io::Bytes bytes = t.save(*doc, {{"format", double(i)}});
+            auto loaded = t.load(bytes);
+            QCOMPARE(loaded->size(), doc->size());
+            const auto px = core::flatten(*loaded);
+            // Error only over the channels the format stores
+            const bool rgb = !name.startsWith(QStringLiteral("BC4")) && !name.startsWith(QStringLiteral("BC5")) &&
+                             !name.startsWith(QStringLiteral("R8")) && !name.startsWith(QStringLiteral("R32"));
+            if (rgb) {
+                double err = 0;
+                for (std::size_t k = 0; k < px.size(); ++k) {
+                    if (original[k].a < 128 && name.startsWith(QStringLiteral("BC1"))) {
+                        continue; // BC1: only 1 bit alpha
+                    }
+                    err += std::abs(px[k].r - original[k].r) + std::abs(px[k].g - original[k].g) +
+                           std::abs(px[k].b - original[k].b);
+                }
+                err /= 3.0 * double(px.size());
+                const double limit = name.contains(QStringLiteral("4G4")) ? 9.0 : 6.0;
+                QVERIFY2(err < limit, qPrintable(name + QStringLiteral(": %1").arg(err)));
+            }
+        }
+    }
+
+    void ddsCubeMapAndMipmaps() {
+        const io::FileType& t = type("dds");
+        auto cross = makeImage(64, 48, false); // horizontal cross, faces 16 × 16
+        const io::Bytes cube = t.save(*cross, {{"cubemap", 1}});
+        auto loaded = t.load(cube);
+        QCOMPARE(loaded->size(), (core::Size{64, 48}));
+        // The six faces come back exactly
+        const auto a = core::flatten(*cross), b = core::flatten(*loaded);
+        for (auto [col, row] : {std::pair{1, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}, {1, 2}}) {
+            for (int y = 0; y < 16; ++y) {
+                for (int x = 0; x < 16; ++x) {
+                    const std::size_t i = std::size_t((row * 16 + y) * 64 + col * 16 + x);
+                    QCOMPARE(b[i], a[i]);
+                }
+            }
+        }
+        QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)t.save(*makeImage(50, 50, false), {{"cubemap", 1}}));
+
+        auto img = makeImage(64, 32, true);
+        const io::Bytes plain = t.save(*img, {});
+        const io::Bytes mips = t.save(*img, {{"mipmaps", 1}});
+        // 64×32 + 32×16 + … + 1×1 at 4 bytes per pixel
+        QCOMPARE(mips.size() - plain.size(), std::size_t((32 * 16 + 16 * 8 + 8 * 4 + 4 * 2 + 2 * 1 + 1 * 1) * 4));
+        QCOMPARE(int(mips[28]), 7); // mip levels in the header
+        QVERIFY(core::flatten(*t.load(mips)) == core::flatten(*img));
+    }
+
+    void tgaReadsTopDownAndGray() {
+        // 2 × 2, type 3 (grayscale), origin top left
+        io::Bytes v{0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 8, 0x20, 10, 20, 30, 40};
+        auto doc = type("tga").load(v);
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), ColorBgra::fromRgba(10, 10, 10));
+        QCOMPARE(doc->layer(0).surface.pixel(1, 1), ColorBgra::fromRgba(40, 40, 40));
+    }
+
+    /// Writes sample files of all formats and bit depths to ZEN_IO_EXPORT (cross-check with
+    /// other decoders); skipped without the variable.
+    void exportSamples() {
+        const QByteArray dir = qgetenv("ZEN_IO_EXPORT");
+        if (dir.isEmpty()) {
+            QSKIP("ZEN_IO_EXPORT not set");
+        }
+        const bool opaque = qEnvironmentVariableIsSet("ZEN_IO_EXPORT_OPAQUE");
+        auto photo = makeImage(97, 61, !opaque, !opaque);
+        for (const auto& t : m_registry.all()) {
+            std::vector<std::pair<std::string, io::PropertyValues>> variants{{"default", {}}};
+            for (const auto& p : t->saveOptions()) {
+                if (p.id == "bitDepth") {
+                    for (std::size_t i = 1; i <= p.choices.size() - 1; ++i) {
+                        variants.push_back({"depth" + std::to_string(i), {{"bitDepth", double(i)}}});
+                    }
+                }
+                if (p.id == "format") {
+                    for (std::size_t i = 0; i < p.choices.size(); ++i) {
+                        if (p.choices[i].starts_with("BC6H")) {
+                            continue;
+                        }
+                        variants.push_back({"format" + std::to_string(i), {{"format", double(i)}}});
+                    }
+                }
+            }
+            for (const auto& [name, opts] : variants) {
+                const io::Bytes b = t->save(*photo, opts);
+                io::writeFileAtomic(std::string(dir.constData()) + "/" + t->info().id + "-" + name + "." +
+                                        t->info().extensions.front(),
+                                    b);
+            }
+        }
+        io::writeFileAtomic(std::string(dir.constData()) + "/reference.png", type("png").save(*photo, {{"bitDepth", 1}}));
+    }
+
+    /// Reads all files from ZEN_IO_IMPORT and stores them as PNG next to them (cross-check).
+    void importSamples() {
+        const QByteArray dir = qgetenv("ZEN_IO_IMPORT");
+        if (dir.isEmpty()) {
+            QSKIP("ZEN_IO_IMPORT not set");
+        }
+        QDir d(QString::fromLocal8Bit(dir));
+        for (const QString& name : d.entryList(QDir::Files)) {
+            if (name.endsWith(QStringLiteral(".out.png"))) {
+                continue;
+            }
+            const std::string path = d.filePath(name).toStdString();
+            try {
+                const io::Bytes bytes = io::readFile(path);
+                const io::FileType* t = m_registry.detect(bytes, path);
+                QVERIFY2(t, qPrintable(name));
+                auto doc = t->load(bytes);
+                io::writeFileAtomic(path + ".out.png", type("png").save(*doc, {{"bitDepth", 1}}));
+            } catch (const std::exception& e) {
+                qWarning("%s: %s", qPrintable(name), e.what());
+            }
+        }
+    }
+
+    void bmpReadsRle8() {
+        // 4 × 2, RLE8, palette red/green/blue; bottom row: 3× green, 1× blue;
+        // top row: uncompressed red, green, blue (+ padding byte), pixel 4 skipped
+        const io::Bytes rle{3, 1, 1, 2, 0, 0, 0, 3, 0, 1, 2, 0, 0, 1};
+        const std::size_t offset = 14 + 40 + 3 * 4;
+        io::Bytes v(offset, 0);
+        v[0] = 'B';
+        v[1] = 'M';
+        put32(v, 10, std::uint32_t(offset));
+        put32(v, 14, 40);
+        put32(v, 18, 4);
+        put32(v, 22, 2);
+        put16(v, 26, 1);
+        put16(v, 28, 8);
+        put32(v, 30, 1); // BI_RLE8
+        put32(v, 46, 3);
+        v[54 + 2] = 0xFF;          // red (BGR0)
+        v[58 + 1] = 0xFF;          // green
+        v[62 + 0] = 0xFF;          // blue
+        v.insert(v.end(), rle.begin(), rle.end());
+        put32(v, 2, std::uint32_t(v.size()));
+        auto doc = type("bmp").load(v);
+        const auto& s = doc->layer(0).surface;
+        QCOMPARE(s.pixel(0, 1), ColorBgra::fromRgba(0, 255, 0));
+        QCOMPARE(s.pixel(3, 1), ColorBgra::fromRgba(0, 0, 255));
+        QCOMPARE(s.pixel(0, 0), ColorBgra::fromRgba(255, 0, 0));
+        QCOMPARE(s.pixel(2, 0), ColorBgra::fromRgba(0, 0, 255));
+        QCOMPARE(s.pixel(3, 0).a, std::uint8_t(0));
+        QCOMPARE(QString::fromStdString(m_registry.byPath("alt.rle")->info().id), QStringLiteral("bmp"));
+    }
+
     void corruptFilesAreRejected_data() {
         QTest::addColumn<QString>("format");
         QTest::addColumn<int>("cut");
@@ -168,6 +526,15 @@ private slots:
         QTest::newRow("pdn-header") << "pdn" << 30;
         QTest::newRow("pdn-stream") << "pdn" << 1200;
         QTest::newRow("pdn-pixel") << "pdn" << -20;
+        QTest::newRow("gif-header") << "gif" << 10;
+        QTest::newRow("gif-data") << "gif" << 900;
+        QTest::newRow("tga-header") << "tga" << 12;
+        QTest::newRow("tga-data") << "tga" << 300;
+        QTest::newRow("tiff-header") << "tiff" << 6;
+        QTest::newRow("webp-header") << "webp" << 20;
+        QTest::newRow("webp-data") << "webp" << 200;
+        QTest::newRow("dds-header") << "dds" << 60;
+        QTest::newRow("dds-data") << "dds" << 1000;
     }
 
     void corruptFilesAreRejected() {
@@ -282,6 +649,12 @@ private slots:
         QCOMPARE(QString::fromStdString(m_registry.byExtension(".JPG")->info().id), QStringLiteral("jpeg"));
         QCOMPARE(QString::fromStdString(m_registry.byPath("a/b/Image.JFIF")->info().id), QStringLiteral("jpeg"));
         QVERIFY(m_registry.byExtension("xyz") == nullptr);
+        for (const char* id : {"gif", "tiff", "webp", "dds"}) {
+            const io::Bytes b = type(id).save(*makeImage(8, 8, false), {});
+            QCOMPARE(QString::fromStdString(m_registry.detect(b, "no.extension")->info().id), QString::fromLatin1(id));
+        }
+        QCOMPARE(QString::fromStdString(m_registry.byPath("image.TGA")->info().id), QStringLiteral("tga"));
+        QCOMPARE(QString::fromStdString(m_registry.byPath("image.tif")->info().id), QStringLiteral("tiff"));
         const io::Bytes junk(64, 0x42);
         QVERIFY(m_registry.detect(junk, "file.unknown") == nullptr);
     }

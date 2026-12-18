@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <zen/effects/Property.h>
+#include <zen/core/Property.h>
 
 #include <cmath>
 
-namespace zen::effects {
+namespace zen::core {
 
 Property Property::integer(std::string id, std::string label, int min, int max, int def) {
     Property p;
@@ -32,7 +32,7 @@ Property Property::angle(std::string id, std::string label, double def) {
     return p;
 }
 
-Property Property::pan(std::string id, std::string label, core::PointF def) {
+Property Property::pan(std::string id, std::string label, PointF def) {
     Property p = real(std::move(id), std::move(label), -1, 1, 0, 2);
     p.kind = PropertyKind::Pan;
     p.defaultPoint = def;
@@ -52,7 +52,7 @@ Property Property::flag(std::string id, std::string label, bool def) {
     return p;
 }
 
-Property Property::color(std::string id, std::string label, core::ColorBgra def, bool alpha) {
+Property Property::color(std::string id, std::string label, ColorBgra def, bool alpha) {
     Property p = integer(std::move(id), std::move(label), 0, 0, 0);
     p.kind = PropertyKind::Color;
     p.defaultColor = def;
@@ -104,14 +104,14 @@ int PropertyValues::integer(const std::string& id) const { return int(std::lroun
 
 std::uint32_t PropertyValues::seed(const std::string& id) const { return std::uint32_t(std::llround(number(id))); }
 
-core::PointF PropertyValues::point(const std::string& id) const {
+PointF PropertyValues::point(const std::string& id) const {
     const auto it = m_points.find(id);
-    return it == m_points.end() ? core::PointF{0, 0} : it->second;
+    return it == m_points.end() ? PointF{0, 0} : it->second;
 }
 
-core::ColorBgra PropertyValues::color(const std::string& id) const {
+ColorBgra PropertyValues::color(const std::string& id) const {
     const auto it = m_colors.find(id);
-    return it == m_colors.end() ? core::ColorBgra::black() : it->second;
+    return it == m_colors.end() ? ColorBgra::black() : it->second;
 }
 
 const std::vector<double>& PropertyValues::list(const std::string& id) const {
@@ -120,4 +120,37 @@ const std::vector<double>& PropertyValues::list(const std::string& id) const {
     return it == m_lists.end() ? kEmpty : it->second;
 }
 
-} // namespace zen::effects
+PropertyValues PropertyValues::merged(const PropertySchema& schema, const PropertyValues& values) {
+    PropertyValues out = defaults(schema);
+    for (const auto& [k, v] : values.m_numbers) {
+        out.m_numbers[k] = v;
+    }
+    for (const auto& [k, v] : values.m_points) {
+        out.m_points[k] = v;
+    }
+    for (const auto& [k, v] : values.m_colors) {
+        out.m_colors[k] = v;
+    }
+    for (const auto& [k, v] : values.m_lists) {
+        out.m_lists[k] = v;
+    }
+    return out;
+}
+
+bool PropertyValues::isEnabled(const Property& p) const {
+    if (p.enabledBy.empty()) {
+        return true;
+    }
+    if (p.enabledValues.empty()) {
+        return flag(p.enabledBy);
+    }
+    const int v = integer(p.enabledBy);
+    for (int e : p.enabledValues) {
+        if (e == v) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace zen::core

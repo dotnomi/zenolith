@@ -6,6 +6,7 @@
 
 #include <QImage>
 #include <QTimer>
+#include <QIcon>
 #include <QWidget>
 
 #include <functional>
@@ -22,6 +23,9 @@ class CanvasView;
 }
 
 namespace zen::ui {
+
+/// Application icon in several sizes (window, taskbar).
+[[nodiscard]] QIcon appIcon();
 
 class ActionCatalog;
 class Chip;

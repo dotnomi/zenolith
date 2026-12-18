@@ -2,9 +2,9 @@
 #pragma once
 
 #include <zen/core/Document.h>
+#include <zen/core/Property.h>
 
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -19,20 +19,10 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-/// Description of an adjustable value (seed of the property system).
-/// Save options and later effect parameters generate their dialogs from it.
-struct PropertyInfo {
-    std::string id;
-    std::string label;
-    int minimum = 0;
-    int maximum = 100;
-    int defaultValue = 0;
-};
-
-using PropertySchema = std::vector<PropertyInfo>;
-using PropertyValues = std::map<std::string, int>;
-
-[[nodiscard]] int propertyValue(const PropertySchema& schema, const PropertyValues& values, const std::string& id);
+/// Save options use the same property system as effects.
+using core::Property;
+using PropertySchema = core::PropertySchema;
+using PropertyValues = core::PropertyValues;
 
 struct FileTypeInfo {
     std::string id;                      ///< e.g. "png"
@@ -62,6 +52,10 @@ public:
 
     /// Describes the save options dialog; empty = no dialog.
     [[nodiscard]] virtual PropertySchema saveOptions() const { return {}; }
+    /// Options completed with default values.
+    [[nodiscard]] PropertyValues resolvedOptions(const PropertyValues& options) const {
+        return PropertyValues::merged(saveOptions(), options);
+    }
 };
 
 /// Creates a document with one layer from a contiguous BGRA buffer.

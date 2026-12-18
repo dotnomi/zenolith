@@ -10,6 +10,8 @@ add_library(zen_core STATIC
     zen/core/ImageOperations.cpp zen/core/ImageOperations.h
     zen/core/Layer.h
     zen/core/LayerOperations.cpp zen/core/LayerOperations.h
+    zen/core/Property.cpp zen/core/Property.h
+    zen/core/Quantize.cpp zen/core/Quantize.h
     zen/core/Raster.cpp zen/core/Raster.h
     zen/core/Gradient.cpp zen/core/Gradient.h
     zen/core/RotateZoom.cpp zen/core/RotateZoom.h

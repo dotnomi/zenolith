@@ -1,19 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/io/FileType.h>
 
-#include <algorithm>
-
 namespace zen::io {
-
-int propertyValue(const PropertySchema& schema, const PropertyValues& values, const std::string& id) {
-    for (const PropertyInfo& p : schema) {
-        if (p.id == id) {
-            const auto it = values.find(id);
-            return it == values.end() ? p.defaultValue : std::clamp(it->second, p.minimum, p.maximum);
-        }
-    }
-    throw std::invalid_argument("Unknown property: " + id);
-}
 
 void checkImageSize(std::int64_t width, std::int64_t height) {
     if (width <= 0 || height <= 0) {

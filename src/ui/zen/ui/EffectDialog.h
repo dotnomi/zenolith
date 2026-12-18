@@ -36,7 +36,7 @@ private:
     void build();
     void buildCurves();
     void buildLevels();
-    QWidget* createField(const effects::Property& p, QWidget* parent);
+    [[nodiscard]] QImage sourceThumbnail() const;
     void valueChanged();
     void schedulePreview();
     void startRender();
@@ -53,13 +53,12 @@ private:
     std::vector<core::TilePtr> m_before;
     core::ImageBuffer m_source;
     QHash<QString, std::function<void(double)>> m_setters;
-    QHash<QString, QWidget*> m_fields;
+    class PropertyForm* m_form = nullptr;
     QTimer m_previewTimer;
     std::thread m_worker;
     std::atomic<bool> m_cancel{false};
     int m_generation = 0;
     int m_shown = -1;
-    bool m_linking = false;
 };
 
 /// Opens the dialog (if needed) and applies the effect; remembers the values for

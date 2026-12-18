@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/Dialogs.h>
 
+#include <zen/core/Compositor.h>
+#include <zen/ui/PropertyForm.h>
+
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/FieldWidgets.h>
 
@@ -11,6 +14,10 @@
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 
+#include <QCoreApplication>
+#include <QThread>
+#include <QElapsedTimer>
+#include <QPointer>
 #include <QAbstractButton>
 #include <QButtonGroup>
 #include <QScrollArea>
@@ -1099,65 +1106,164 @@ bool RotateZoomDialog::commit() {
 
 // --- SaveOptionsDialog ------------------------------------------------------------------------
 
+namespace {
+
+/// Header of a section such as "Settings" or "Preview".
+QLabel* sectionTitle(const QString& text, QWidget* parent) {
+    auto* l = new QLabel(text, parent);
+    l->setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightSemibold));
+    return l;
+}
+
+} // namespace
+
 SaveOptionsDialog::SaveOptionsDialog(const io::FileType& type, const core::Document& document,
                                      io::PropertyValues initial, QWidget* parent)
     : ModernDialog(QString::fromStdString(type.info().name) + QStringLiteral(" Save Configuration"), parent),
-      m_type(type), m_document(document), m_values(std::move(initial)), m_sizeChip(new QLabel(this)) {
-    setMinimumWidth(440);
-    for (const io::PropertyInfo& info : type.saveOptions()) {
-        if (!m_values.contains(info.id)) {
-            m_values[info.id] = info.defaultValue;
-        }
-        auto* row = new QHBoxLayout;
-        row->setSpacing(12);
-        auto* label = formLabel(QString::fromStdString(info.label), this, 100);
-        auto* slider = new QSlider(Qt::Horizontal, this);
-        auto* field = new QSpinBox(this);
-        slider->setRange(info.minimum, info.maximum);
-        field->setRange(info.minimum, info.maximum);
-        field->setButtonSymbols(QAbstractSpinBox::NoButtons);
-        field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        field->setFixedWidth(56);
-        field->setMinimumHeight(m::controlHeight);
-        field->setObjectName(QString::fromStdString(info.id));
-        field->setAccessibleName(QString::fromStdString(info.label));
-        slider->setAccessibleName(QString::fromStdString(info.label));
-        slider->setValue(m_values[info.id]);
-        field->setValue(m_values[info.id]);
-        row->addWidget(label);
-        row->addWidget(slider, 1);
-        row->addWidget(field);
-        contentLayout()->addLayout(row);
-        const std::string id = info.id;
-        connect(slider, &QSlider::valueChanged, field, &QSpinBox::setValue);
-        connect(field, &QSpinBox::valueChanged, slider, &QSlider::setValue);
-        connect(field, &QSpinBox::valueChanged, this, [this, id](int v) {
-            m_values[id] = v;
-            m_sizeChip->setText(QStringLiteral("File size: …"));
-            m_timer.start();
-        });
-    }
-    contentLayout()->addSpacing(8);
+      m_type(type), m_document(document),
+      m_form(new PropertyForm(type.saveOptions(), std::move(initial), QImage(), this)),
+      m_sizeChip(new QLabel(this)), m_preview(new QLabel) {
+    setObjectName(QStringLiteral("saveOptions"));
+    auto* columns = new QHBoxLayout;
+    columns->setSpacing(20);
+
+    auto* left = new QVBoxLayout;
+    left->setSpacing(10);
+    left->addWidget(sectionTitle(QStringLiteral("Settings"), this));
+    left->addWidget(m_form);
+    auto* defaults = new QPushButton(QStringLiteral("Defaults"), this);
+    defaults->setObjectName(QStringLiteral("defaults"));
+    auto* defaultsRow = new QHBoxLayout;
+    defaultsRow->addWidget(defaults);
+    defaultsRow->addStretch(1);
+    left->addLayout(defaultsRow);
+    left->addStretch(1);
+    auto* leftBox = new QWidget(this);
+    leftBox->setLayout(left);
+    leftBox->setFixedWidth(280);
+    columns->addWidget(leftBox);
+
+    auto* right = new QVBoxLayout;
+    right->setSpacing(10);
+    auto* head = new QHBoxLayout;
+    head->addWidget(sectionTitle(QStringLiteral("Preview"), this));
+    head->addStretch(1);
     m_sizeChip->setObjectName(QStringLiteral("fileSizeChip"));
     m_sizeChip->setFont(Theme::font(tokens::font::sizeSmall, tokens::font::weightMedium));
-    m_sizeChip->setStyleSheet(QStringLiteral("QLabel { background: %1; color: %2; border-radius: 13px; padding: 5px 14px; }")
+    m_sizeChip->setStyleSheet(QStringLiteral("QLabel { background: %1; color: %2; border-radius: 12px; padding: 4px 12px; }")
                                   .arg(themed(&ThemeColors::bgSelected).name(), themed(&ThemeColors::accentFg).name()));
-    contentLayout()->addWidget(m_sizeChip, 0, Qt::AlignLeft);
+    m_sizeChip->setText(QStringLiteral("File size: …"));
+    head->addWidget(m_sizeChip);
+    right->addLayout(head);
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("previewArea"));
+    scroll->setWidget(m_preview);
+    scroll->setAlignment(Qt::AlignCenter);
+    scroll->setMinimumSize(360, 320);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setStyleSheet(QStringLiteral("QScrollArea { border-radius: 8px; border: 1px solid %1; }")
+                              .arg(themed(&ThemeColors::borderSubtle).name()));
+    right->addWidget(scroll, 1);
+    columns->addLayout(right, 1);
+    contentLayout()->addLayout(columns);
     addOkCancel();
+    resize(780, 480);
 
     m_timer.setSingleShot(true);
     m_timer.setInterval(150);
-    connect(&m_timer, &QTimer::timeout, this, &SaveOptionsDialog::updateFileSize);
-    updateFileSize();
+    connect(&m_timer, &QTimer::timeout, this, &SaveOptionsDialog::startEncode);
+    connect(m_form, &PropertyForm::changed, this, &SaveOptionsDialog::schedule);
+    connect(defaults, &QPushButton::clicked, m_form, &PropertyForm::resetToDefaults);
+    schedule();
 }
 
-void SaveOptionsDialog::updateFileSize() {
-    try {
-        const io::Bytes bytes = m_type.save(m_document, m_values);
-        m_sizeChip->setText(QStringLiteral("File size: ") + formatBytes(double(bytes.size())));
-    } catch (const std::exception&) {
-        m_sizeChip->setText(QStringLiteral("File size: unknown"));
+SaveOptionsDialog::~SaveOptionsDialog() {
+    if (m_worker.joinable()) {
+        m_worker.join();
     }
+}
+
+io::PropertyValues SaveOptionsDialog::values() const { return m_form->values(); }
+
+void SaveOptionsDialog::schedule() {
+    ++m_generation;
+    m_sizeChip->setText(QStringLiteral("File size: …"));
+    m_timer.start();
+}
+
+void SaveOptionsDialog::startEncode() {
+    if (m_worker.joinable()) {
+        // A pass is still running: try again afterwards
+        m_worker.join();
+    }
+    const int generation = m_generation;
+    const io::PropertyValues values = m_form->values();
+    QPointer<SaveOptionsDialog> self(this);
+    m_worker = std::thread([this, self, generation, values] {
+        qint64 size = -1;
+        QImage image;
+        QString error;
+        try {
+            const io::Bytes bytes = m_type.save(m_document, values);
+            size = qint64(bytes.size());
+            const auto decoded = m_type.load(bytes);
+            const std::vector<core::ColorBgra> px = core::flatten(*decoded);
+            const core::Size s = decoded->size();
+            image = QImage(s.width, s.height, QImage::Format_ARGB32);
+            for (int y = 0; y < s.height; ++y) {
+                std::memcpy(image.scanLine(y), px.data() + std::size_t(y) * std::size_t(s.width),
+                            std::size_t(s.width) * 4);
+            }
+        } catch (const std::exception& e) {
+            error = QString::fromUtf8(e.what());
+        }
+        QMetaObject::invokeMethod(
+            qApp,
+            [self, generation, size, image, error] {
+                if (self) {
+                    self->showResult(generation, size, image, error);
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void SaveOptionsDialog::showResult(int generation, qint64 size, const QImage& image, const QString& error) {
+    if (generation != m_generation) {
+        return;
+    }
+    m_shown = generation;
+    if (!error.isEmpty() || size < 0) {
+        m_sizeChip->setText(QStringLiteral("File size: error"));
+        m_sizeChip->setToolTip(error);
+        m_preview->clear();
+        return;
+    }
+    m_sizeChip->setToolTip({});
+    m_sizeChip->setText(QStringLiteral("File size: ") + formatBytes(double(size)));
+    // Put a checkerboard under the result so that transparency is visible
+    QPixmap shown(image.size());
+    {
+        QPainter p(&shown);
+        for (int y = 0; y < image.height(); y += 8) {
+            for (int x = 0; x < image.width(); x += 8) {
+                p.fillRect(x, y, 8, 8, ((x + y) / 8) % 2 ? QColor(0xCC, 0xCC, 0xCC) : QColor(0xFF, 0xFF, 0xFF));
+            }
+        }
+        p.drawImage(0, 0, image);
+    }
+    m_preview->setPixmap(shown);
+    m_preview->resize(image.size());
+}
+
+bool SaveOptionsDialog::waitForPreview(int timeoutMs) {
+    QElapsedTimer t;
+    t.start();
+    while (m_shown != m_generation && t.elapsed() < timeoutMs) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(5);
+    }
+    return m_shown == m_generation;
 }
 
 // --- AboutDialog ------------------------------------------------------------------------------

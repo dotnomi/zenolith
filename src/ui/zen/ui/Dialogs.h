@@ -12,6 +12,8 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <thread>
+
 #include <functional>
 
 class QButtonGroup;
@@ -241,24 +243,36 @@ private:
     class ColorComparison* m_comparison;
 };
 
-/// DLG-SAVEOPT: generated from a format's property schema, with file size.
+/// DLG-SAVEOPT as in the original: on the left the settings generated from the property schema with
+/// "Defaults", on the right the preview of the encoded (and re-read) image with
+/// file size. Encoding runs in a background thread.
 class SaveOptionsDialog : public ModernDialog {
     Q_OBJECT
 
 public:
     SaveOptionsDialog(const io::FileType& type, const core::Document& document, io::PropertyValues initial,
                       QWidget* parent);
+    ~SaveOptionsDialog() override;
 
-    [[nodiscard]] io::PropertyValues values() const { return m_values; }
+    [[nodiscard]] io::PropertyValues values() const;
+    [[nodiscard]] class PropertyForm* form() const { return m_form; }
+    /// Waits until the preview for the current state is finished (tests).
+    bool waitForPreview(int timeoutMs = 10000);
 
 private:
-    void updateFileSize();
+    void schedule();
+    void startEncode();
+    void showResult(int generation, qint64 size, const QImage& image, const QString& error);
 
     const io::FileType& m_type;
     const core::Document& m_document;
-    io::PropertyValues m_values;
+    class PropertyForm* m_form;
     QLabel* m_sizeChip;
+    QLabel* m_preview;
     QTimer m_timer;
+    std::thread m_worker;
+    int m_generation = 0;
+    int m_shown = -1;
 };
 
 /// DLG-ABOUT

@@ -197,8 +197,12 @@ QSlider::sub-page:horizontal { background: %accent; border-radius: 2px; }
 QSlider::handle:horizontal { background: #FFFFFF; border: 1px solid %borderControl; width: 14px; height: 14px;
                              margin: -6px 0; border-radius: 8px; }
 QSlider::handle:horizontal:hover { border-color: %accent; }
+QSlider::sub-page:horizontal:disabled { background: %borderControl; }
+QSlider::handle:horizontal:disabled { background: %bgControl; border-color: %borderSubtle; }
+QCheckBox:disabled, QRadioButton:disabled { color: %textDisabled; }
 
 QLabel[role="secondary"] { color: %textSecondary; }
+QLabel[role="secondary"]:disabled { color: %textDisabled; }
 QLabel[role="small"] { color: %textSecondary; font-size: @smallpx; }
 )");
     const std::pair<const char*, std::uint32_t> colorVars[] = {

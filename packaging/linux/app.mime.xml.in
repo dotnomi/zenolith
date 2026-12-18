@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- LNX-01: file type for Paint.NET images (.pdn), which shared-mime-info does not know. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="image/x-pdn">
+    <comment>Paint.NET image</comment>
+    <comment xml:lang="de">Paint.NET-Bild</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="50">
+      <match type="string" offset="0" value="PDN3"/>
+    </magic>
+    <glob pattern="*.pdn"/>
+  </mime-type>
+</mime-info>

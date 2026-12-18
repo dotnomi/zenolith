@@ -36,7 +36,7 @@ include(ZenCompilerOptions)
 # The target is Qt 6.8 LTS. Qt 6.4 is the minimum so that development on Ubuntu 24.04 works
 # without an additional Qt installation. No code may require Qt > 6.4 as long as this limit
 # applies.
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network PrintSupport)
 qt_standard_project_setup()
 
 find_package(PNG REQUIRED)
@@ -62,3 +62,10 @@ include(GNUInstallDirs)
 configure_file(packaging/linux/app.desktop.in "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.desktop" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.desktop"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+# LNX-01/02: .pdn file type, thumbnails in the file manager, application icon
+configure_file(packaging/linux/app.mime.xml.in "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.xml" COPYONLY)
+configure_file(packaging/linux/app.thumbnailer.in "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.thumbnailer" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/mime/packages")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.thumbnailer" DESTINATION "${CMAKE_INSTALL_DATADIR}/thumbnailers")
+install(FILES packaging/linux/icons/app.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+        RENAME "${ZEN_APP_ID}.svg")

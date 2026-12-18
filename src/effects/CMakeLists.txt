@@ -10,8 +10,7 @@ add_library(zen_effects STATIC
     zen/effects/Effect.cpp zen/effects/Effect.h
     zen/effects/EffectKit.cpp zen/effects/EffectKit.h
     zen/effects/PhotoEffects.cpp
-    zen/effects/PixelMath.cpp zen/effects/PixelMath.h
-    zen/effects/Property.cpp zen/effects/Property.h
+    zen/effects/PixelMath.cpp zen/effects/PixelMath.h zen/effects/Property.h
     zen/effects/RenderEffects.cpp
 )
 target_include_directories(zen_effects PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

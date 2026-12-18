@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=@ZEN_EXECUTABLE_NAME@
+Exec=@ZEN_EXECUTABLE_NAME@ --thumbnail %i %o %s
+MimeType=image/x-pdn;image/x-dds;image/x-tga;

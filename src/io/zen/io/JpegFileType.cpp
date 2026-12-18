@@ -6,6 +6,7 @@
 // on the heap).
 #include <zen/core/Compositor.h>
 #include <zen/io/FileTypeRegistry.h>
+#include <zen/io/SaveOptions.h>
 
 #include <algorithm>
 #include <cmath>
@@ -121,8 +122,9 @@ struct MemoryDest {
     ~MemoryDest() { std::free(buffer); }
 };
 
-bool encode(const std::vector<core::ColorBgra>& pixels, int w, int h, int quality, double dpiX, double dpiY,
-            MemoryDest& dest, std::string& error) {
+/// subsampling: 0 = 4:4:4, 1 = 4:2:2, 2 = 4:4:0, 3 = 4:2:0 (order as in the original)
+bool encode(const std::vector<core::ColorBgra>& pixels, int w, int h, int quality, int subsampling, double dpiX,
+            double dpiY, MemoryDest& dest, std::string& error) {
     jpeg_compress_struct cinfo;
     JpegError jerr;
     cinfo.err = jpeg_std_error(&jerr.pub);
@@ -141,6 +143,13 @@ bool encode(const std::vector<core::ColorBgra>& pixels, int w, int h, int qualit
     cinfo.in_color_space = JCS_EXT_BGRA;
     jpeg_set_defaults(&cinfo);
     jpeg_set_quality(&cinfo, quality, TRUE);
+    static constexpr int kH[4] = {1, 2, 1, 2};
+    static constexpr int kV[4] = {1, 1, 2, 2};
+    const int mode = subsampling < 0 || subsampling > 3 ? 1 : subsampling;
+    cinfo.comp_info[0].h_samp_factor = kH[mode];
+    cinfo.comp_info[0].v_samp_factor = kV[mode];
+    cinfo.comp_info[1].h_samp_factor = cinfo.comp_info[1].v_samp_factor = 1;
+    cinfo.comp_info[2].h_samp_factor = cinfo.comp_info[2].v_samp_factor = 1;
     cinfo.write_JFIF_header = TRUE;
     cinfo.density_unit = 1;
     cinfo.X_density = static_cast<UINT16>(std::clamp<long>(std::lround(dpiX), 1, 65535));
@@ -167,8 +176,10 @@ public:
     }
 
     PropertySchema saveOptions() const override {
-        // Check the default against the reference version ⚠︎
-        return {{"quality", "Quality", 1, 100, 95}};
+        // Recorded from the original 5.2: quality 95, chroma subsampling 4:2:2
+        return {Property::integer("quality", "Quality", 1, 100, 95),
+                Property::choice("subsampling", "Chroma subsampling",
+                                 {"4:4:4 (best quality)", "4:2:2", "4:4:0", "4:2:0 (best compression)"}, 1)};
     }
 
     std::unique_ptr<core::Document> load(ByteSpan data) const override {
@@ -182,19 +193,14 @@ public:
     }
 
     Bytes save(const core::Document& document, const PropertyValues& options) const override {
+        const PropertyValues v = resolvedOptions(options);
         std::vector<core::ColorBgra> pixels = core::flatten(document);
         // JPEG has no transparency: composite onto white.
-        for (auto& c : pixels) {
-            if (c.a != 255) {
-                core::ColorBgra opaque = core::ColorBgra::white();
-                core::blendNormal(&opaque, &c, 1, 255);
-                c = opaque;
-            }
-        }
-        const int quality = propertyValue(saveOptions(), options, "quality");
+        saveopt::flattenOnWhite(pixels);
+        const int quality = std::clamp(v.integer("quality"), 1, 100);
         auto dest = std::make_unique<MemoryDest>();
         std::string error;
-        if (!encode(pixels, document.size().width, document.size().height, quality, document.dpiX(), document.dpiY(),
+        if (!encode(pixels, document.size().width, document.size().height, quality, v.choice("subsampling"), document.dpiX(), document.dpiY(),
                     *dest, error)) {
             throw FormatError("JPEG could not be created (" + error + ").");
         }

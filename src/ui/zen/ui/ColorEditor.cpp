@@ -4,6 +4,7 @@
 #include <zen/ui/Theme.h>
 #include <zen/ui/Tokens.h>
 #include <zen/ui/Widgets.h>
+#include <zen/ui/Translate.h>
 
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -80,7 +81,7 @@ ColorWheel::ColorWheel(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     setMinimumSize(96, 96);
     setCursor(Qt::CrossCursor);
-    setAccessibleName(QStringLiteral("Color wheel"));
+    setAccessibleName(tx("Color wheel"));
 }
 
 void ColorWheel::setColor(const HsvaColor& color) {
@@ -300,7 +301,7 @@ ColorEditor::ColorEditor(QWidget* parent)
     wheelLayout->setSpacing(8);
     wheelLayout->addWidget(m_wheel, 1);
     wheelLayout->addWidget(m_valueBar);
-    m_valueBar->setAccessibleName(QStringLiteral("Brightness"));
+    m_valueBar->setAccessibleName(tx("Brightness"));
     connect(m_wheel, &ColorWheel::picked, this, [this](double h, double s) {
         HsvaColor c = m_color;
         c.h = h;
@@ -327,8 +328,8 @@ ColorEditor::ColorEditor(QWidget* parent)
         return label;
     };
 
-    caption(QStringLiteral("Hex"));
-    m_hex->setAccessibleName(QStringLiteral("Hexadecimal value"));
+    caption(tx("Hex"));
+    m_hex->setAccessibleName(tx("Hexadecimal value"));
     m_hex->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("#?[0-9A-Fa-f]{0,8}")), m_hex));
     m_hex->setFixedWidth(96);
     m_hex->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -361,27 +362,27 @@ ColorEditor::ColorEditor(QWidget* parent)
                           {A, "A", "Opacity", 255}};
     for (const Spec& spec : specs) {
         if (spec.channel == R) {
-            caption(QStringLiteral("RGB"));
+            caption(tx("RGB"));
             ++row;
         } else if (spec.channel == H) {
-            caption(QStringLiteral("HSV"));
+            caption(tx("HSV"));
             ++row;
         } else if (spec.channel == A) {
-            caption(QStringLiteral("Transparency"));
+            caption(tx("Transparency"));
             ++row;
         }
         auto* label = new QLabel(QString::fromLatin1(spec.label), m_sliderPart);
         label->setProperty("role", QStringLiteral("secondary"));
         label->setFixedWidth(12);
         auto* slider = new GradientSlider(Qt::Horizontal, spec.max, m_sliderPart);
-        slider->setAccessibleName(QString::fromUtf8(spec.name));
+        slider->setAccessibleName(tx(spec.name, "color"));
         slider->setCheckered(spec.channel == A);
         auto* spin = new QSpinBox(m_sliderPart);
         spin->setRange(0, spec.max);
         spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
         spin->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         spin->setFixedWidth(56);
-        spin->setAccessibleName(QString::fromUtf8(spec.name));
+        spin->setAccessibleName(tx(spec.name, "color"));
         grid->addWidget(label, row, 0);
         grid->addWidget(slider, row, 1);
         grid->addWidget(spin, row, 2, Qt::AlignRight);
@@ -505,7 +506,7 @@ constexpr int kColumns = 16;
 
 PaletteGrid::PaletteGrid(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
-    setAccessibleName(QStringLiteral("Palette"));
+    setAccessibleName(tx("Palette"));
 }
 
 void PaletteGrid::setColors(const QVector<QColor>& colors) {

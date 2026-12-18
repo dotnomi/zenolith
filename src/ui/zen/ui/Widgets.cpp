@@ -3,6 +3,7 @@
 
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Translate.h>
 
 #include <QAction>
 #include <QHBoxLayout>
@@ -334,7 +335,7 @@ OptionSpin::OptionSpin(const QString& label, int minimum, int maximum, const QSt
     auto* more = new IconButton(QStringLiteral("chevronDown"), IconButton::Variant::Ghost, this);
     more->setButtonSize(24);
     more->setIconSize(14);
-    more->setToolTip(QStringLiteral("Presets"));
+    more->setToolTip(tx("Presets"));
     more->setFocusPolicy(Qt::NoFocus);
     layout->addWidget(more);
     connect(m_spin, &QSpinBox::valueChanged, this, &OptionSpin::valueChanged);

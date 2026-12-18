@@ -198,6 +198,7 @@ void CanvasView::setColors(const CanvasColors& colors) {
 
 void CanvasView::setOptions(const CanvasOptions& options) {
     m_options = options;
+    m_cache.setColorManagement(options.colorManagement, QColorSpace(QColorSpace::SRgb)); // screen ⚠︎ assumed to be sRGB
     rebuildBrushes();
     updateScrollBars();
     viewport()->update();

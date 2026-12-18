@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Nightly: after every push/merge to main, once CI is green. Replaces the "nightly" pre-release
+# on GitHub with the new packages (version e.g. 0.3.0-nightly.20261218.42).
+name: Nightly
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    # Only green runs from pushes to main of this repository (no pull requests from forks).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.meta.outputs.ref }}
+      suffix: ${{ steps.meta.outputs.suffix }}
+    steps:
+      - id: meta
+        run: |
+          echo "ref=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+          echo "suffix=-nightly.$(date -u +%Y%m%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  packages:
+    needs: prepare
+    uses: ./.github/workflows/packages.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+      version-suffix: ${{ needs.prepare.outputs.suffix }}
+
+  publish:
+    name: Replace "nightly" pre-release
+    needs: [prepare, packages]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ needs.prepare.outputs.ref }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly dist/* \
+            --target "$REF" \
+            --prerelease \
+            --title "Nightly ($(date -u +%Y-%m-%d), ${REF::7})" \
+            --notes "Automatic build of the current state of main (${REF}).
+          Not for production use: may contain bugs and damage files.
+
+          - **AppImage:** download, make executable, run – no installation needed.
+          - **.deb:** for Ubuntu 24.04 and systems based on it (Zorin OS 18, Linux Mint 22 …):
+            \`sudo apt install ./Zenolith-*.deb\`"

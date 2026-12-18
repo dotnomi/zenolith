@@ -12,6 +12,7 @@
 #include <webp/decode.h>
 #include <webp/demux.h>
 #include <webp/encode.h>
+#include <webp/mux.h>
 
 namespace zen::io {
 
@@ -20,6 +21,65 @@ namespace {
 struct Writer {
     Bytes data;
 };
+
+/// ICCP, EXIF and XMP chunks of the container.
+core::ImageMetadata readMetadata(ByteSpan data) {
+    core::ImageMetadata meta;
+    const WebPData webp{data.data(), data.size()};
+    WebPDemuxer* demux = WebPDemux(&webp);
+    if (demux == nullptr) {
+        return meta;
+    }
+    auto chunk = [&](const char* id, auto&& assign) {
+        WebPChunkIterator it;
+        if (WebPDemuxGetChunk(demux, id, 1, &it)) {
+            assign(it.chunk.bytes, it.chunk.bytes + it.chunk.size);
+            WebPDemuxReleaseChunkIterator(&it);
+        }
+    };
+    chunk("ICCP", [&](const std::uint8_t* b, const std::uint8_t* e) { meta.iccProfile.assign(b, e); });
+    chunk("EXIF", [&](const std::uint8_t* b, const std::uint8_t* e) {
+        // Some programs also write the JPEG prefix "Exif\0\0"
+        if (e - b > 6 && std::memcmp(b, "Exif\0\0", 6) == 0) {
+            b += 6;
+        }
+        meta.exif.assign(b, e);
+    });
+    chunk("XMP ", [&](const std::uint8_t* b, const std::uint8_t* e) { meta.xmp.assign(b, e); });
+    WebPDemuxDelete(demux);
+    return meta;
+}
+
+/// Embeds metadata into a finished WebP stream (extended format, VP8X).
+Bytes withMetadata(Bytes encoded, const core::ImageMetadata& meta) {
+    if (meta.empty()) {
+        return encoded;
+    }
+    const WebPData image{encoded.data(), encoded.size()};
+    WebPMux* mux = WebPMuxCreate(&image, 0);
+    if (mux == nullptr) {
+        return encoded;
+    }
+    auto set = [&](const char* id, const std::uint8_t* d, std::size_t n) {
+        if (n > 0) {
+            const WebPData chunk{d, n};
+            WebPMuxSetChunk(mux, id, &chunk, 1);
+        }
+    };
+    set("ICCP", meta.iccProfile.data(), meta.iccProfile.size());
+    set("EXIF", meta.exif.data(), meta.exif.size());
+    set("XMP ", reinterpret_cast<const std::uint8_t*>(meta.xmp.data()), meta.xmp.size());
+    WebPData assembled{};
+    Bytes out;
+    if (WebPMuxAssemble(mux, &assembled) == WEBP_MUX_OK) {
+        out.assign(assembled.bytes, assembled.bytes + assembled.size);
+        WebPDataClear(&assembled);
+    } else {
+        out = std::move(encoded);
+    }
+    WebPMuxDelete(mux);
+    return out;
+}
 
 int writeBytes(const std::uint8_t* data, std::size_t size, const WebPPicture* picture) {
     auto* w = static_cast<Writer*>(picture->custom_ptr);
@@ -71,7 +131,7 @@ public:
                                    pixels.size() * 4, size.width * 4) == nullptr) {
                 throw FormatError("The WebP file is damaged.");
             }
-            return documentFromPixels(size, pixels.data(), 96, 96);
+            return documentFromPixels(size, std::move(pixels), 96, 96, readMetadata(data));
         }
         WebPAnimDecoderOptions opts;
         WebPAnimDecoderOptionsInit(&opts);
@@ -91,7 +151,7 @@ public:
             pixels.resize(std::size_t(canvas.width) * std::size_t(canvas.height));
             std::memcpy(pixels.data(), frame, pixels.size() * 4);
             WebPAnimDecoderDelete(dec);
-            return documentFromPixels(canvas, pixels.data(), 96, 96);
+            return documentFromPixels(canvas, std::move(pixels), 96, 96, readMetadata(data));
         }
         WebPAnimDecoderDelete(dec);
         throw FormatError("The WebP animation is damaged.");
@@ -136,7 +196,7 @@ public:
         if (!ok) {
             throw FormatError(std::string("WebP could not be created (") + encodeError(error) + ").");
         }
-        return std::move(writer.data);
+        return withMetadata(std::move(writer.data), document.metadata());
     }
 };
 

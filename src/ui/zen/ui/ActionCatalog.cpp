@@ -3,6 +3,7 @@
 
 #include <zen/effects/Effect.h>
 #include <zen/ui/LineIcon.h>
+#include <zen/ui/Translate.h>
 
 #include <QAction>
 #include <QFileInfo>
@@ -122,11 +123,9 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         };
         // Adjustments and effects from the original's catalog (zen_effects)
         for (const effects::CatalogEntry& e : effects::effectCatalog()) {
-            QString text = QString::fromStdString(e.name);
-            if (e.hasDialog) {
-                text += QStringLiteral(" …");
-            }
-            specs.push_back({QString::fromStdString(e.inventoryId), text, QString::fromStdString(e.shortcut), {}});
+            // Translated when the action is created
+            specs.push_back({QString::fromStdString(e.inventoryId), QString::fromStdString(e.name),
+                             QString::fromStdString(e.shortcut), {}, false, e.hasDialog});
         }
         return specs;
     }();
@@ -172,7 +171,8 @@ const std::vector<MenuSpec>& ActionCatalog::menuSpecs() {
 
 ActionCatalog::ActionCatalog(QWidget* window) : QObject(window), m_window(window) {
     for (const ActionSpec& spec : actionSpecs()) {
-        auto* a = new QAction(spec.text, this);
+        const QByteArray id = spec.id.toUtf8(); // context: one action may need its own wording
+        auto* a = new QAction(spec.opensDialog ? tx("%1…").arg(tx(spec.text, id.constData())) : tx(spec.text, id.constData()), this);
         a->setObjectName(spec.id);
         if (!spec.shortcut.isEmpty()) {
             a->setShortcut(QKeySequence(spec.shortcut));
@@ -220,7 +220,7 @@ void ActionCatalog::addItems(QMenu* menu, const std::vector<MenuItemSpec>& items
             menu->addSeparator();
             break;
         case MenuItemSpec::Kind::Submenu: {
-            QMenu* sub = menu->addMenu(item.title);
+            QMenu* sub = menu->addMenu(tx(item.title));
             addItems(sub, item.items);
             if (item.title == QStringLiteral("Open Recent")) {
                 connect(sub, &QMenu::aboutToShow, sub, [this, sub] {
@@ -239,7 +239,7 @@ void ActionCatalog::addItems(QMenu* menu, const std::vector<MenuItemSpec>& items
                         });
                     }
                     if (files.isEmpty()) {
-                        sub->addAction(QStringLiteral("(Empty)"))->setEnabled(false);
+                        sub->addAction(tx("(Empty)"))->setEnabled(false);
                     }
                     sub->addSeparator();
                     sub->addAction(action(QStringLiteral("FILE-03-CLEAR")));
@@ -258,7 +258,7 @@ void ActionCatalog::setRecentFiles(std::function<QStringList()> list, std::funct
 
 void ActionCatalog::populateMenuBar(QMenuBar* bar) const {
     for (const MenuSpec& spec : menuSpecs()) {
-        addItems(bar->addMenu(spec.title), spec.items);
+        addItems(bar->addMenu(tx(spec.title)), spec.items);
     }
 }
 

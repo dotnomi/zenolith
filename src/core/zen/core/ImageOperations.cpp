@@ -4,6 +4,7 @@
 #include <zen/core/Compositor.h>
 #include <zen/core/LayerOperations.h>
 #include <zen/core/SelectionOperations.h>
+#include <zen/core/Translate.h>
 
 #include <algorithm>
 #include <functional>
@@ -219,13 +220,21 @@ bool autoCrop(Document& document) {
 // --- Layers -----------------------------------------------------------------------------------
 
 std::string nextLayerName(const Document& document) {
+    // Translatable pattern "Layer %1" (German "Ebene %1")
+    const std::string pattern = tr("Layer %1");
+    const std::size_t at = pattern.find("%1");
+    const std::string prefix = at == std::string::npos ? pattern + " " : pattern.substr(0, at);
+    const std::string suffix = at == std::string::npos ? std::string() : pattern.substr(at + 2);
     std::set<int> used;
     for (const Layer& layer : document.layers()) {
-        if (layer.name.rfind("Layer ", 0) == 0) {
+        const std::string& name = layer.name;
+        if (name.size() > prefix.size() + suffix.size() && name.rfind(prefix, 0) == 0 &&
+            name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            const std::string digits = name.substr(prefix.size(), name.size() - prefix.size() - suffix.size());
             try {
                 std::size_t pos = 0;
-                const int n = std::stoi(layer.name.substr(6), &pos);
-                if (pos == layer.name.size() - 6) {
+                const int n = std::stoi(digits, &pos);
+                if (pos == digits.size()) {
                     used.insert(n);
                 }
             } catch (...) {
@@ -236,7 +245,7 @@ std::string nextLayerName(const Document& document) {
     while (used.contains(n)) {
         ++n;
     }
-    return "Layer " + std::to_string(n);
+    return prefix + std::to_string(n) + suffix;
 }
 
 bool addNewLayer(Document& document) {
@@ -265,7 +274,11 @@ bool duplicateLayer(Document& document) {
     std::vector<Layer> layers = document.layers();
     const int index = document.activeLayerIndex();
     Layer copy = layers[std::size_t(index)]; // tiles are shared (copy-on-write)
-    copy.name += " copy"; // ⚠︎ check the naming scheme against the original
+    std::string name = tr("%1 copy"); // ⚠︎ check the naming scheme against the original
+    if (const auto at = name.find("%1"); at != std::string::npos) {
+        name.replace(at, 2, copy.name);
+    }
+    copy.name = name;
     layers.insert(layers.begin() + index + 1, std::move(copy));
     pushLayers(document, "Duplicate Layer", "copy", std::move(layers), index + 1);
     return true;

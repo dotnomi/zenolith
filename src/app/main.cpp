@@ -4,11 +4,14 @@
 #include <zen/io/Thumbnail.h>
 #include <zen/render/CanvasView.h>
 #include <zen/ui/BuildInfo.h>
+#include <zen/ui/DesktopIntegration.h>
 #include <zen/ui/Integration.h>
+#include <zen/ui/Language.h>
 #include <zen/ui/MainWindow.h>
 #include <zen/ui/Settings.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Translate.h>
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -19,6 +22,8 @@
 #include <cstring>
 #include <exception>
 #include <string>
+
+using zen::ui::tx;
 
 namespace {
 
@@ -58,32 +63,44 @@ int main(int argc, char* argv[]) {
     if (argc >= 2 && std::strcmp(argv[1], "--thumbnail") == 0) {
         return runThumbnailer(argc, argv);
     }
+    // Answerable without a display (package checks, CI): before the GUI starts.
+    if (argc == 2 && (std::strcmp(argv[1], "--version") == 0 || std::strcmp(argv[1], "-v") == 0)) {
+        std::printf("%s %s\n", zen::ui::build::kProjectName, zen::ui::build::kVersion);
+        return 0;
+    }
     QApplication app(argc, argv);
-    QApplication::setApplicationName(QString::fromUtf8(zen::ui::build::kProjectName));
+    // Folders and settings use the technical name (~/.config/zenolith/…); build::kProjectName is
+    // what is displayed everywhere.
+    QApplication::setApplicationName(QString::fromUtf8(zen::ui::build::kTechnicalName));
     QApplication::setApplicationVersion(QString::fromUtf8(zen::ui::build::kVersion));
     QApplication::setDesktopFileName(QString::fromUtf8(zen::ui::build::kAppId));
     QApplication::setWindowIcon(zen::ui::appIcon());
+    // Set the language before any text; ZEN_LANGUAGE overrides the setting (tests, screenshots)
+    const QString language = qEnvironmentVariableIsSet("ZEN_LANGUAGE") ? qEnvironmentVariable("ZEN_LANGUAGE")
+                                                                       : zen::ui::AppSettings::load().language;
+    zen::ui::installLanguage(language);
+    zen::ui::refreshDesktopIntegration(); // portable file moved/replaced → update the registration
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("Free image editing for Linux."));
+    parser.setApplicationDescription(tx("Free image editing for Linux."));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Images to open."),
-                                 QStringLiteral("[files…]"));
+    parser.addPositionalArgument(QStringLiteral("files"), tx("Images to open."),
+                                 tx("[files…]"));
     const QCommandLineOption themeOption(QStringLiteral("theme"),
-                                         QStringLiteral("Appearance: light, dark or system (default: from the settings)."),
+                                         tx("Appearance: light, dark or system (default: from the settings)."),
                                          QStringLiteral("theme"), QStringLiteral("system"));
     const QCommandLineOption systemTitleBarOption(
-        QStringLiteral("system-titlebar"), QStringLiteral("Use the system title bar instead of the built-in one."));
+        QStringLiteral("system-titlebar"), tx("Use the system title bar instead of the built-in one."));
     const QCommandLineOption screenshotOption(QStringLiteral("screenshot"),
-                                              QStringLiteral("Save a screenshot of the window and quit."),
+                                              tx("Save a screenshot of the window and quit."),
                                               QStringLiteral("file"));
-    const QCommandLineOption sizeOption(QStringLiteral("size"), QStringLiteral("Window size, e.g. 1440x900."),
-                                        QStringLiteral("WxH"));
-    const QCommandLineOption zoomOption(QStringLiteral("zoom"), QStringLiteral("Initial zoom in percent."),
+    const QCommandLineOption sizeOption(QStringLiteral("size"), tx("Window size, e.g. 1440x900."),
+                                        tx("WxH"));
+    const QCommandLineOption zoomOption(QStringLiteral("zoom"), tx("Initial zoom in percent."),
                                         QStringLiteral("percent"));
     const QCommandLineOption newInstanceOption(
-        QStringLiteral("new-instance"), QStringLiteral("Always start a new program window."));
+        QStringLiteral("new-instance"), tx("Always start a new program window."));
     parser.addOptions({themeOption, systemTitleBarOption, screenshotOption, sizeOption, zoomOption, newInstanceOption});
     parser.process(app);
 

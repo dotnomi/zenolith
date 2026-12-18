@@ -25,7 +25,7 @@ struct AppSettings {
     bool autoScroll = true;
     bool autoSelectNextLayer = false;
     ColorScheme colorScheme = ColorScheme::Standard;
-    QString language = QStringLiteral("de");
+    QString language; ///< empty = system language (resolved on load)
 
     // Canvas
     bool canvasShadow = true;
@@ -39,6 +39,9 @@ struct AppSettings {
 
     // Pen & tablet
     bool tabletPressure = true;
+
+    // Color management
+    bool colorManagement = true;
 
     [[nodiscard]] static AppSettings load();
     void save() const;

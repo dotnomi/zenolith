@@ -5,12 +5,17 @@
 #include <zen/io/FileAccess.h>
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/render/CanvasView.h>
+#include <zen/render/TileCache.h>
 #include <zen/tools/ToolRegistry.h>
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/EffectDialog.h>
 #include <zen/ui/Integration.h>
+#include <zen/ui/BuildInfo.h>
+#include <zen/ui/DesktopIntegration.h>
+#include <zen/ui/Language.h>
+#include <zen/ui/Translate.h>
 #include <zen/ui/SettingsDialog.h>
 #include <zen/ui/PropertyForm.h>
 #include <zen/ui/LineIcon.h>
@@ -26,8 +31,14 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QRegularExpression>
+#include <QImageReader>
 #include <QSlider>
+#include <QStandardPaths>
+#include <QProcess>
+#include <QTimer>
 #include <QDir>
+#include <QFile>
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -1301,6 +1312,10 @@ private slots:
             // Canvas
             dialog->findChild<QCheckBox*>(QStringLiteral("canvasShadow"))->setChecked(false);
             QVERIFY(!w.canvas()->options().shadow);
+            dialog->findChild<QCheckBox*>(QStringLiteral("colorManagement"))->setChecked(false);
+            QVERIFY(!w.canvas()->options().colorManagement);
+            dialog->findChild<QCheckBox*>(QStringLiteral("colorManagement"))->setChecked(true);
+            QVERIFY(w.canvas()->options().colorManagement);
             // Tools: take from the toolbar
             dialog->setPage(2);
             dialog->findChild<QPushButton*>(QStringLiteral("takeFromToolbar"))->click();
@@ -1389,6 +1404,202 @@ private slots:
         w.canvas()->viewport()->repaint();
         qInfo("Flip image: %lld ms, RSS %s", t.restart(), rss().constData());
         w.closeDocument();
+    }
+
+    void germanTranslation() {
+        QVERIFY(installLanguage(QStringLiteral("de")) > 800);
+        {
+            MainWindow w({true});
+            w.resize(1400, 900);
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            w.newDocument({200, 100});
+            QCOMPARE(w.document()->layer(0).name, std::string("Hintergrund"));
+            w.actions().action(QStringLiteral("LAY-01"))->trigger();
+            QCOMPARE(w.document()->layer(1).name, std::string("Ebene 2"));
+            QCOMPARE(w.actions().action(QStringLiteral("EDIT-04"))->text(), QStringLiteral("&Kopieren"));
+            // Context-dependent wording like the original's German UI
+            QCOMPARE(tx("Overlay", "blend mode"), QStringLiteral("Überlagern"));
+            QCOMPARE(tx("Overlay"), QStringLiteral("Überlagerung"));
+            // No visible text left in English (typical words of the source texts)
+            static const QRegularExpression english(
+                QStringLiteral("\\b(the|and|or|with|Layer|Image|Selection|File|Colou?r|Tool|Brush|Size|Width|Height)\\b"));
+            QStringList leftovers;
+            auto check = [&](const QString& text, const QString& where) {
+                QString t = text;
+                t.remove(u'&');
+                if (t.startsWith(QStringLiteral("Noto "))) {
+                    return; // font names stay as they are
+                }
+                if (english.match(t).hasMatch()) {
+                    leftovers << where + QStringLiteral(": ") + t;
+                }
+            };
+            for (QAction* a : w.findChildren<QAction*>()) {
+                check(a->text(), QStringLiteral("Action"));
+                check(a->toolTip(), QStringLiteral("Tooltip"));
+            }
+            auto scan = [&](QWidget* root) {
+                for (QWidget* widget : root->findChildren<QWidget*>()) {
+                    if (auto* l = qobject_cast<QLabel*>(widget)) {
+                        check(l->text(), QStringLiteral("Label"));
+                    } else if (auto* b = qobject_cast<QAbstractButton*>(widget)) {
+                        check(b->text(), QStringLiteral("Button"));
+                    } else if (auto* c = qobject_cast<QComboBox*>(widget)) {
+                        for (int i = 0; i < c->count(); ++i) {
+                            check(c->itemText(i), QStringLiteral("List"));
+                        }
+                    }
+                    check(widget->toolTip(), QStringLiteral("Tooltip"));
+                    check(widget->accessibleName(), QStringLiteral("Name"));
+                }
+            };
+            scan(&w);
+            for (const QString& tool : {QStringLiteral("text"), QStringLiteral("shapes"), QStringLiteral("gradient"),
+                                        QStringLiteral("magic-wand"), QStringLiteral("line-curve")}) {
+                w.setTool(tool);
+                scan(&w);
+            }
+            QTimer::singleShot(0, [&] {
+                for (QWidget* top : QApplication::topLevelWidgets()) {
+                    if (auto* dialog = qobject_cast<SettingsDialog*>(top)) {
+                        for (int page = 0; page < dialog->pageCount(); ++page) {
+                            dialog->setPage(page);
+                            scan(dialog);
+                        }
+                        if (!qEnvironmentVariableIsEmpty("ZEN_SCREENSHOT_DIR")) {
+                            dialog->setPage(0);
+                            dialog->grab().save(qEnvironmentVariable("ZEN_SCREENSHOT_DIR") +
+                                                QStringLiteral("/dialog-settings-de.png"));
+                        }
+                        dialog->reject();
+                    }
+                }
+            });
+            w.showSettings();
+            if (!qEnvironmentVariableIsEmpty("ZEN_SCREENSHOT_DIR")) {
+                w.grab().save(qEnvironmentVariable("ZEN_SCREENSHOT_DIR") + QStringLiteral("/mainwindow-de.png"));
+            }
+            leftovers.removeDuplicates();
+            QVERIFY2(leftovers.isEmpty(), qPrintable(leftovers.join(u'\n')));
+            w.closeDocument();
+        }
+        installLanguage(QStringLiteral("en"));
+        QCOMPARE(tx("Layer %1"), QStringLiteral("Layer %1"));
+        if (!qEnvironmentVariableIsEmpty("ZEN_SCREENSHOT_DIR")) { // English counterpart
+            MainWindow w({true});
+            w.resize(1400, 900);
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            w.newDocument({200, 100});
+            w.actions().action(QStringLiteral("LAY-01"))->trigger();
+            QApplication::processEvents();
+            w.grab().save(qEnvironmentVariable("ZEN_SCREENSHOT_DIR") + QStringLiteral("/mainwindow-en.png"));
+            w.closeDocument();
+        }
+    }
+
+    void appIconMatchesSvg_data() {
+        QTest::addColumn<QString>("svgFile");
+        QTest::addColumn<int>("size");
+        QTest::newRow("large") << QStringLiteral(":/desktop/app.svg") << 128;
+        QTest::newRow("medium") << QStringLiteral(":/desktop/app-medium.svg") << 48;
+        QTest::newRow("small") << QStringLiteral(":/desktop/app-small.svg") << 16;
+    }
+
+    void appIconMatchesSvg() {
+        // The app logo (QPainter) and packaging/linux/icons/app*.svg must look the same.
+        QFETCH(QString, svgFile);
+        QFETCH(int, size);
+        QImageReader reader(svgFile);
+        if (!reader.canRead()) {
+            QSKIP("Qt SVG plugin missing");
+        }
+        reader.setScaledSize(QSize(size, size));
+        const QImage svg = reader.read().convertToFormat(QImage::Format_ARGB32);
+        const QImage drawn = appIcon().pixmap(size, size).toImage().convertToFormat(QImage::Format_ARGB32);
+        QCOMPARE(drawn.size(), svg.size());
+        double sum = 0;
+        int worst = 0;
+        for (int y = 0; y < svg.height(); ++y) {
+            for (int x = 0; x < svg.width(); ++x) {
+                const QRgb a = svg.pixel(x, y);
+                const QRgb b = drawn.pixel(x, y);
+                const int d = std::max({std::abs(qRed(a) - qRed(b)), std::abs(qGreen(a) - qGreen(b)),
+                                        std::abs(qBlue(a) - qBlue(b)), std::abs(qAlpha(a) - qAlpha(b))});
+                sum += d;
+                worst = std::max(worst, d);
+            }
+        }
+        const double mean = sum / (svg.width() * svg.height());
+        QVERIFY2(mean < 3.0, qPrintable(QStringLiteral("mean difference %1, max %2").arg(mean).arg(worst)));
+    }
+
+    void desktopIntegrationOfPortableBuild() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const QString exe = home.path() + QStringLiteral("/My Folder/Zenolith-1.0-x86_64.AppImage");
+        QCOMPARE(integrateDesktop(exe, home.path()), QString());
+        const QString id = QString::fromUtf8(build::kAppId);
+        const QString desktopPath = home.path() + QStringLiteral("/applications/%1.desktop").arg(id);
+        QFile desktop(desktopPath);
+        QVERIFY(desktop.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(desktop.readAll());
+        QVERIFY2(text.contains(QStringLiteral("Exec=\"%1\" %F").arg(exe)), qPrintable(text));
+        QVERIFY(text.contains(QStringLiteral("TryExec=") + exe));
+        QVERIFY(text.contains(QStringLiteral("MimeType=image/x-pdn;")));
+        QVERIFY(text.contains(QStringLiteral("X-Zenolith-Portable=true")));
+        for (const QString& file : {QStringLiteral("/mime/packages/%1.xml"), QStringLiteral("/thumbnailers/%1.thumbnailer"),
+                                    QStringLiteral("/icons/hicolor/scalable/apps/%1.svg")}) {
+            QVERIFY2(QFile::exists(home.path() + file.arg(id)), qPrintable(file));
+        }
+        QFile thumb(home.path() + QStringLiteral("/thumbnailers/%1.thumbnailer").arg(id));
+        QVERIFY(thumb.open(QIODevice::ReadOnly));
+        QVERIFY(thumb.readAll().contains(QStringLiteral("Exec=\"%1\" --thumbnail").arg(exe).toUtf8()));
+        const QString validator = QStandardPaths::findExecutable(QStringLiteral("desktop-file-validate"));
+        if (!validator.isEmpty()) {
+            QProcess check;
+            check.start(validator, {desktopPath});
+            QVERIFY(check.waitForFinished());
+            QVERIFY2(check.exitCode() == 0, check.readAllStandardOutput().constData());
+        }
+        QCOMPARE(removeDesktopIntegration(home.path()), QString());
+        QVERIFY(!QFile::exists(desktopPath));
+        QVERIFY(!QFile::exists(home.path() + QStringLiteral("/mime/packages/%1.xml").arg(id)));
+    }
+
+    void colorManagedDisplay() {
+        QFile f(QStringLiteral("/usr/share/color/icc/colord/AdobeRGB1998.icc"));
+        if (!f.open(QIODevice::ReadOnly)) {
+            QSKIP("AdobeRGB1998.icc not installed");
+        }
+        const QByteArray icc = f.readAll();
+        auto doc = core::Document::createBlank({8, 8}, core::ColorBgra::fromRgba(200, 40, 40));
+        core::ImageMetadata meta;
+        meta.iccProfile.assign(icc.begin(), icc.end());
+        doc->setMetadata(meta);
+        render::TileCache cache;
+        cache.setDocument(doc.get());
+        QVERIFY(cache.colorManaged());
+        const QColor shown = cache.tile(0, 0, 0).pixelColor(0, 0);
+        // Reference lcms2 (relative colorimetric): Adobe RGB (200, 40, 40) → sRGB (233, 35, 35)
+        QVERIFY2(std::abs(shown.red() - 233) <= 2 && std::abs(shown.green() - 35) <= 2 && std::abs(shown.blue() - 35) <= 2,
+                 qPrintable(shown.name()));
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), core::ColorBgra::fromRgba(200, 40, 40)); // data unchanged
+        cache.setColorManagement(false, QColorSpace(QColorSpace::SRgb));
+        QVERIFY(!cache.colorManaged());
+        QCOMPARE(cache.tile(0, 0, 0).pixelColor(0, 0), QColor(200, 40, 40));
+        // No conversion without a profile
+        auto plain = core::Document::createBlank({8, 8});
+        cache.setColorManagement(true, QColorSpace(QColorSpace::SRgb));
+        cache.setDocument(plain.get());
+        QVERIFY(!cache.colorManaged());
+        // Broken profile: reported, not converted
+        meta.iccProfile.resize(200);
+        plain->setMetadata(meta);
+        cache.setDocument(plain.get());
+        QVERIFY(!cache.colorManaged());
+        QVERIFY(cache.profileUnsupported());
     }
 
     void themeResolution() {

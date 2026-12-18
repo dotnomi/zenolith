@@ -62,6 +62,18 @@ public:
 [[nodiscard]] std::unique_ptr<core::Document> documentFromPixels(core::Size size, const core::ColorBgra* pixels,
                                                                  double dpiX, double dpiY);
 
+/// Rotates/mirrors a pixel buffer by EXIF orientation (2–8) into the normal orientation.
+void applyExifOrientation(std::vector<core::ColorBgra>& pixels, core::Size& size, int orientation);
+
+/// Like documentFromPixels, but takes over metadata and orients the image by EXIF
+/// (the orientation is then set to 1, as when opening in the original ⚠︎).
+[[nodiscard]] std::unique_ptr<core::Document> documentFromPixels(core::Size size, std::vector<core::ColorBgra> pixels,
+                                                                 double dpiX, double dpiY, core::ImageMetadata metadata);
+
+/// Inflate zlib data (RFC 1950); throws FormatError if damaged or larger than `limit`.
+[[nodiscard]] Bytes inflateZlib(ByteSpan data, std::size_t limit = 64u << 20);
+[[nodiscard]] Bytes deflateZlib(ByteSpan data);
+
 /// Checks image dimensions from file headers before memory is allocated.
 void checkImageSize(std::int64_t width, std::int64_t height);
 

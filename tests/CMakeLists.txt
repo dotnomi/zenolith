@@ -27,3 +27,15 @@ if(ZEN_BUILD_TOOLS)
                                "${PROJECT_SOURCE_DIR}/tests/data/golden-b.png")
     set_tests_properties(zen_golden_detects_difference PROPERTIES WILL_FAIL TRUE)
 endif()
+
+# Translations complete? (texts collected like tools/scripts/update_translations.py)
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME translations_complete
+             COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/update_translations.py" --check de)
+    # Logo (SVG + C++ geometry) matches the generator – only where the generator script exists locally
+    if(EXISTS "${PROJECT_SOURCE_DIR}/tools/scripts/gen_logo.py")
+        add_test(NAME logo_generated
+                 COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/gen_logo.py" --check)
+    endif()
+endif()

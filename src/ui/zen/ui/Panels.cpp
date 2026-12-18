@@ -8,6 +8,7 @@
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
+#include <zen/ui/Translate.h>
 
 #include <QAction>
 #include <QButtonGroup>
@@ -63,7 +64,7 @@ FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
         m_close = new IconButton(QStringLiteral("close"), IconButton::Variant::Ghost, this);
         m_close->setButtonSize(24);
         m_close->setIconSize(14);
-        m_close->setToolTip(QStringLiteral("Close"));
+        m_close->setToolTip(tx("Close"));
         connect(m_close, &QAbstractButton::clicked, this, &FloatingPanel::closeRequested);
     }
 
@@ -112,7 +113,7 @@ void FloatingPanel::setDetached(bool detached) {
         setAttribute(Qt::WA_TranslucentBackground);
         setAttribute(Qt::WA_ShowWithoutActivating);
         setParent(m_dock->window(), Qt::Tool | Qt::FramelessWindowHint);
-        setWindowTitle(m_title.isEmpty() ? QStringLiteral("Tools") : m_title);
+        setWindowTitle(m_title.isEmpty() ? tx("Tools") : m_title);
         setWindowOpacity(1.0);
         move(global);
     } else {
@@ -306,11 +307,11 @@ ToolsPanel::ToolsPanel(const tools::ToolRegistry& registry, QWidget* parent)
         b->setCheckable(true);
         b->setEnabled(implemented);
         b->setObjectName(id);
-        b->setAccessibleName(QString::fromStdString(info.name));
+        b->setAccessibleName(tx(info.name, "tool"));
         b->setToolTip(QStringLiteral("%1 · %2%3")
-                          .arg(QString::fromStdString(info.name))
+                          .arg(tx(info.name, "tool"))
                           .arg(QChar::fromLatin1(info.shortcutKey))
-                          .arg(implemented ? QString() : QStringLiteral(" (in progress)")));
+                          .arg(implemented ? QString() : tx(" (in progress)")));
         m_group->addButton(b);
         grid->addWidget(b, i / 2, i % 2);
         connect(b, &QAbstractButton::clicked, this, [this, id] { emit toolRequested(id); });
@@ -371,7 +372,7 @@ protected:
                 p.drawRoundedRect(r, m::buttonRadius, m::buttonRadius);
             }
             const QString icon = QString::fromStdString(row == 0 ? h.baseIconName() : h.item(row - 1).iconName());
-            const QString name = QString::fromStdString(row == 0 ? h.baseName() : h.item(row - 1).name());
+            const QString name = tx(row == 0 ? h.baseName() : h.item(row - 1).name(), "history");
             const QColor color = current ? themed(&ThemeColors::accentFg)
                                  : redo  ? themed(&ThemeColors::textDisabled)
                                          : themed(&ThemeColors::textPrimary);
@@ -416,7 +417,7 @@ private:
 };
 
 HistoryPanel::HistoryPanel(ActionCatalog& actions, QWidget* parent)
-    : FloatingPanel(QStringLiteral("History"), parent), m_list(new HistoryList(this)),
+    : FloatingPanel(tx("History"), parent), m_list(new HistoryList(this)),
       m_first(new IconButton(QStringLiteral("first"))), m_last(new IconButton(QStringLiteral("last"))) {
     bodyLayout()->addWidget(m_list);
     auto* buttons = new QHBoxLayout;
@@ -426,8 +427,8 @@ HistoryPanel::HistoryPanel(ActionCatalog& actions, QWidget* parent)
     auto* redo = new IconButton(QStringLiteral("redo"));
     undo->setAction(actions.action(QStringLiteral("EDIT-01")));
     redo->setAction(actions.action(QStringLiteral("EDIT-02")));
-    m_first->setToolTip(QStringLiteral("Go to Start"));
-    m_last->setToolTip(QStringLiteral("Go to End"));
+    m_first->setToolTip(tx("Go to Start"));
+    m_last->setToolTip(tx("Go to End"));
     for (IconButton* b : {m_first, undo, redo, m_last}) {
         b->setButtonSize(30);
         b->setIconSize(16);
@@ -588,7 +589,7 @@ protected:
             p.setPen(themed(&ThemeColors::textSecondary));
             const int percent = int(std::lround(layer.opacity * 100.0 / 255.0));
             p.drawText(QRectF(66, r.top() + 25, width() - 110, 16), Qt::AlignVCenter | Qt::AlignLeft,
-                       QStringLiteral("%1 · %2 %").arg(QString::fromLatin1(core::blendModeName(layer.blendMode)))
+                       QStringLiteral("%1 · %2 %").arg(tx(core::blendModeName(layer.blendMode), "blend mode"))
                            .arg(percent));
             paintIcon(p, QStringLiteral("eye"), QRectF(width() - 32, r.top() + 15, 16, 16),
                       themed(layer.visible ? &ThemeColors::textSecondary : &ThemeColors::textDisabled));
@@ -625,7 +626,7 @@ private:
 };
 
 LayersPanel::LayersPanel(ActionCatalog& actions, QWidget* parent)
-    : FloatingPanel(QStringLiteral("Layers"), parent), m_list(new LayerList(this)), m_scroll(new QScrollArea(this)) {
+    : FloatingPanel(tx("Layers"), parent), m_list(new LayerList(this)), m_scroll(new QScrollArea(this)) {
     // Up to six layers without scrolling; beyond that the list scrolls.
     m_scroll->setWidget(m_list);
     m_scroll->setWidgetResizable(true);
@@ -731,7 +732,7 @@ protected:
         paintSwatch(p, QRectF(9, 63, 11, 11), Qt::white, 3);
         p.setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium));
         p.setPen(themed(&ThemeColors::accent));
-        const QString more = expanded ? QStringLiteral("Less") : QStringLiteral("More");
+        const QString more = expanded ? tx("Less") : tx("More");
         p.drawText(kMore.adjusted(2, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, more);
         const int textWidth = QFontMetrics(p.font()).horizontalAdvance(more);
         paintIcon(p, expanded ? QStringLiteral("chevronUp") : QStringLiteral("chevronDown"),
@@ -745,15 +746,15 @@ protected:
         setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
         QString tip;
         if (kSwap.contains(pos)) {
-            tip = QStringLiteral("Swap colors · X");
+            tip = tx("Swap colors · X");
         } else if (kReset.contains(pos)) {
-            tip = QStringLiteral("Black and white");
+            tip = tx("Black and white");
         } else if (kPrimary.contains(pos)) {
-            tip = QStringLiteral("Primary Color");
+            tip = tx("Primary Color");
         } else if (kSecondary.contains(pos)) {
-            tip = QStringLiteral("Secondary Color");
+            tip = tx("Secondary Color");
         } else if (kMore.contains(pos)) {
-            tip = expanded ? QStringLiteral("Show less") : QStringLiteral("Show color wheel and sliders");
+            tip = expanded ? tx("Show less") : tx("Show color wheel and sliders");
         }
         setToolTip(tip);
     }
@@ -778,7 +779,7 @@ private:
 };
 
 ColorsPanel::ColorsPanel(QWidget* parent)
-    : FloatingPanel(QStringLiteral("Colors"), parent), m_swatches(new SwatchPair(this)),
+    : FloatingPanel(tx("Colors"), parent), m_swatches(new SwatchPair(this)),
       m_palette(new PaletteGrid(this)), m_editor(new ColorEditor(this)), m_grid(new QGridLayout) {
     bodyLayout()->setContentsMargins(10, 0, 10, 8);
     bodyLayout()->addLayout(m_grid);
@@ -888,7 +889,7 @@ void ColorsPanel::setColors(const QColor& primary, const QColor& secondary) {
 void ColorsPanel::swapColors() { setColors(m_swatches->secondary, m_swatches->primary); }
 
 void ColorsPanel::editColor(bool primary) {
-    ColorDialog dialog(primary ? QStringLiteral("Primary Color") : QStringLiteral("Secondary Color"),
+    ColorDialog dialog(primary ? tx("Primary Color") : tx("Secondary Color"),
                        primary ? m_swatches->primary : m_swatches->secondary, m_palette->colors(), window());
     if (dialog.exec() != QDialog::Accepted) {
         return;

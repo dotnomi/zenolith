@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/core/Document.h>
+#include <zen/core/Translate.h>
 
 #include <algorithm>
 #include <stdexcept>
@@ -34,7 +35,7 @@ Document::Document(Size size) : m_size(size) {
 
 std::unique_ptr<Document> Document::createBlank(Size size, ColorBgra background) {
     auto doc = std::make_unique<Document>(size);
-    Layer layer{.name = "Background", .surface = TiledSurface(size)};
+    Layer layer{.name = tr("Background"), .surface = TiledSurface(size)};
     layer.surface.fill(background);
     doc->addLayer(std::move(layer));
     doc->history().setBase("New Image", "new");

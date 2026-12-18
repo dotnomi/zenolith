@@ -3,6 +3,7 @@
 // center). Until finished it can be moved and scaled via the eight handles; options take
 // effect immediately. History entries as in the original 5.2: "<Shape> Shape" when drawing,
 // "Edit <Shape>" on every change. Rotation is still missing ⚠︎.
+#include <zen/core/Translate.h>
 #include <zen/core/Shapes.h>
 #include <zen/core/Stroke.h>
 #include <zen/core/TileDiffHistoryItem.h>
@@ -278,9 +279,12 @@ private:
 
     void pushStep(ToolContext& ctx, const char* pattern) {
         core::Document* doc = ctx.document();
-        // history entry: pattern with the shape name in place of %1
-        std::string name = pattern;
-        name.replace(name.find("%1"), 2, core::shapeName(m_style.kind));
+        // Translatable pattern with the translated shape name (history entry)
+        std::string name = core::tr(pattern);
+        const std::size_t at = name.find("%1");
+        if (at != std::string::npos) {
+            name.replace(at, 2, core::tr(std::string(core::shapeName(m_style.kind)).c_str()));
+        }
         if (auto item = core::TileDiffHistoryItem::create(name, info().iconName, m_layer, m_stepBefore,
                                                           doc->layer(m_layer).surface)) {
             doc->history().push(std::move(item));

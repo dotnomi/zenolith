@@ -1,17 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.28)
 
-# Single place for the name and the app ID. Both are placeholders until the name is decided
-# (P0-NAME). Everything else is derived from here.
+# Single place for the names and the app ID.
+# Everything else is derived from here.
+#   ZEN_PROJECT_NAME     display name (window, menus, software center)
+#   ZEN_EXECUTABLE_NAME  technical name: program, packages, config and data folders
 set(ZEN_PROJECT_NAME "Zenolith")
+set(ZEN_EXECUTABLE_NAME "zenolith")
 set(ZEN_APP_ID "io.github.dotnomi.zenolith")
+set(ZEN_HOMEPAGE "https://github.com/DotNomi/zenolith")
+set(ZEN_DEVELOPER_ID "io.github.dotnomi")
 
 project(Zenolith
     VERSION 0.2.0
     DESCRIPTION "Native, open-source image editor for Linux"
     LANGUAGES C CXX)
-
-string(TOLOWER "${ZEN_PROJECT_NAME}" ZEN_EXECUTABLE_NAME)
 
 # Pre-release until the phase is complete: 0.2.0-dev = on the way to 0.2.
 set(ZEN_VERSION_SUFFIX "-dev" CACHE STRING "Suffix appended to the version number, e.g. -dev, or empty for releases")
@@ -48,16 +51,8 @@ if(ZEN_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
 endif()
 
-add_subdirectory(src)
-
-if(ZEN_BUILD_TOOLS)
-    add_subdirectory(tests/zen-golden)
-endif()
-
-if(ZEN_BUILD_TESTS)
-    add_subdirectory(tests)
-endif()
-
+# Desktop integration (package installation; also used as a resource for "Register with system"
+# in the portable builds, see zen/ui/DesktopIntegration.h)
 include(GNUInstallDirs)
 configure_file(packaging/linux/app.desktop.in "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.desktop" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.desktop"
@@ -67,5 +62,33 @@ configure_file(packaging/linux/app.mime.xml.in "${CMAKE_CURRENT_BINARY_DIR}/${ZE
 configure_file(packaging/linux/app.thumbnailer.in "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.thumbnailer" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/mime/packages")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.thumbnailer" DESTINATION "${CMAKE_INSTALL_DATADIR}/thumbnailers")
+# Release date (honors SOURCE_DATE_EPOCH for reproducible packages)
+string(TIMESTAMP ZEN_RELEASE_DATE "%Y-%m-%d" UTC)
+if(ZEN_VERSION_SUFFIX STREQUAL "")
+    set(ZEN_RELEASE_TYPE "stable")
+else()
+    set(ZEN_RELEASE_TYPE "development")
+endif()
+configure_file(packaging/linux/app.metainfo.xml.in "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.metainfo.xml" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${ZEN_APP_ID}.metainfo.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
 install(FILES packaging/linux/icons/app.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
         RENAME "${ZEN_APP_ID}.svg")
+# Smaller versions of the logo: medium 32–48 px, small 16–24 px
+foreach(size 32 48)
+    install(FILES packaging/linux/icons/app-medium.svg
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps" RENAME "${ZEN_APP_ID}.svg")
+endforeach()
+foreach(size 16 22 24)
+    install(FILES packaging/linux/icons/app-small.svg
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps" RENAME "${ZEN_APP_ID}.svg")
+endforeach()
+
+add_subdirectory(src)
+
+if(ZEN_BUILD_TOOLS)
+    add_subdirectory(tests/zen-golden)
+endif()
+
+if(ZEN_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()

@@ -1,0 +1,5267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="de" sourcelanguage="en">
+<context>
+    <name>zen</name>
+    <message>
+        <location filename="../src/app/main.cpp" line="100"/>
+        <source>Initial zoom in percent.</source>
+        <translation>Anfangszoom in Prozent.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="103"/>
+        <source>Always start a new program window.</source>
+        <translation>Immer ein neues Programmfenster starten.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="35"/>
+        <source>Saving failed</source>
+        <translation>Speichern fehlgeschlagen</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="35"/>
+        <source>Screenshot saved</source>
+        <translation>Bildschirmfoto gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="45"/>
+        <source>Usage: %s --thumbnail &lt;input&gt; &lt;output.png&gt; &lt;size&gt;
+</source>
+        <translation>Aufruf: %s --thumbnail &lt;eingabe&gt; &lt;ausgabe.png&gt; &lt;größe&gt;
+</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="85"/>
+        <source>Free image editing for Linux.</source>
+        <translation>Freie Bildbearbeitung für Linux.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="88"/>
+        <source>Images to open.</source>
+        <translation>Zu öffnende Bilder.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="89"/>
+        <source>[files…]</source>
+        <translation>[Dateien…]</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="91"/>
+        <source>Appearance: light, dark or system (default: from the settings).</source>
+        <translation>Erscheinungsbild: light, dark oder system (Standard: aus den Einstellungen).</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="94"/>
+        <source>Use the system title bar instead of the built-in one.</source>
+        <translation>Titelleiste des Systems statt der eigenen verwenden.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="96"/>
+        <source>Save a screenshot of the window and quit.</source>
+        <translation>Bildschirmfoto des Fensters speichern und beenden.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="98"/>
+        <source>Window size, e.g. 1440x900.</source>
+        <translation>Fenstergröße, z. B. 1440x900.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="99"/>
+        <source>WxH</source>
+        <translation>BxH</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Clipboard.cpp" line="141"/>
+        <source>Paste Selection</source>
+        <translation>Auswahl einfügen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Clipboard.cpp" line="40"/>
+        <source>Cut</source>
+        <translation>Ausschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ColorBgra.h" line="31"/>
+        <source>Zenolith requires little-endian (memory layout BGRA = ARGB32)</source>
+        <translation>Zenolith setzt Little-Endian voraus (Speicherlayout BGRA = ARGB32)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="103"/>
+        <source>Layer size does not match the image size</source>
+        <translation>Ebenengröße passt nicht zur Bildgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="12"/>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="13"/>
+        <source>Multiply</source>
+        <translation>Multiplizieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="14"/>
+        <source>Additive</source>
+        <translation>Additiv</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="15"/>
+        <source>Color Burn</source>
+        <translation>Farbig nachbelichten</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="16"/>
+        <source>Color Dodge</source>
+        <translation>Farbig abwedeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="17"/>
+        <source>Reflect</source>
+        <translation>Spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="17"/>
+        <source>Reflect</source>
+        <comment>blend mode</comment>
+        <translation>Reflektieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="18"/>
+        <source>Glow</source>
+        <translation>Leuchten</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="19"/>
+        <source>Overlay</source>
+        <translation>Überlagerung</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="19"/>
+        <source>Overlay</source>
+        <comment>blend mode</comment>
+        <translation>Überlagern</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="20"/>
+        <source>Difference</source>
+        <translation>Unterschied</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="20"/>
+        <source>Difference</source>
+        <comment>blend mode</comment>
+        <translation>Differenz</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="21"/>
+        <source>Negation</source>
+        <translation>Negierung</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="22"/>
+        <source>Lighten</source>
+        <translation>Aufhellen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="23"/>
+        <source>Darken</source>
+        <translation>Verdunkeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="23"/>
+        <source>Darken</source>
+        <comment>blend mode</comment>
+        <translation>Abdunkeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="24"/>
+        <source>Screen</source>
+        <translation>Negativ multiplizieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="25"/>
+        <source>Xor</source>
+        <translation>Xor</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="32"/>
+        <source>Invalid image size</source>
+        <translation>Ungültige Bildgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="38"/>
+        <source>Background</source>
+        <translation>Hintergrund</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="41"/>
+        <source>New Image</source>
+        <translation>Neues Bild</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="53"/>
+        <source>Layer size does not match the document</source>
+        <translation>Ebenengröße passt nicht zum Dokument</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="65"/>
+        <source>The last layer cannot be removed</source>
+        <translation>Die letzte Ebene kann nicht entfernt werden</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="76"/>
+        <source>A document needs at least one layer</source>
+        <translation>Ein Dokument braucht mindestens eine Ebene</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Document.cpp" line="99"/>
+        <source>Invalid image size or no layers</source>
+        <translation>Ungültige Bildgröße oder keine Ebenen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="100"/>
+        <source>Flip Horizontal</source>
+        <translation>Horizontal spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="100"/>
+        <source>Flip Horizontal</source>
+        <comment>history</comment>
+        <translation>Horizontal kippen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="100"/>
+        <source>Flip Vertical</source>
+        <translation>Vertikal spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="100"/>
+        <source>Flip Vertical</source>
+        <comment>history</comment>
+        <translation>Vertikal kippen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="117"/>
+        <source>Rotate 90° Clockwise</source>
+        <translation>Um 90° im Uhrzeigersinn drehen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="117"/>
+        <source>Rotate 90° Clockwise</source>
+        <comment>history</comment>
+        <translation>90° im Uhrzeigersinn Drehen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="118"/>
+        <source>Rotate 180°</source>
+        <translation>Um 180° drehen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="118"/>
+        <source>Rotate 180°</source>
+        <comment>LAY-13</comment>
+        <translation>Um 180° rotieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="118"/>
+        <source>Rotate 180°</source>
+        <comment>history</comment>
+        <translation>Um 180° rotieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="119"/>
+        <source>Rotate 90° Counter-clockwise</source>
+        <translation>Um 90° entgegen dem Uhrzeigersinn drehen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="119"/>
+        <source>Rotate 90° Counter-clockwise</source>
+        <comment>history</comment>
+        <translation>90° gegen den Uhrzeigersinn Drehen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="140"/>
+        <source>Resize</source>
+        <translation>Größe ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="147"/>
+        <source>Top Left</source>
+        <translation>Links oben</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="148"/>
+        <source>Top</source>
+        <translation>Oben</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="149"/>
+        <source>Top Right</source>
+        <translation>Rechts oben</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="150"/>
+        <source>Left</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="151"/>
+        <source>Middle</source>
+        <translation>Mitte</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="152"/>
+        <source>Right</source>
+        <translation>Rechts</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="153"/>
+        <source>Bottom Left</source>
+        <translation>Links unten</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="154"/>
+        <source>Bottom</source>
+        <translation>Unten</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="155"/>
+        <source>Bottom Right</source>
+        <translation>Rechts unten</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="179"/>
+        <source>Canvas Size</source>
+        <translation>Leinwandgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="216"/>
+        <source>Auto Crop</source>
+        <translation>Automatisch zuschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="224"/>
+        <source>Layer %1</source>
+        <translation>Ebene %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="258"/>
+        <source>Add New Layer</source>
+        <translation>Neue Ebene hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="269"/>
+        <source>Delete Layer</source>
+        <translation>Ebene löschen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="277"/>
+        <source>%1 copy</source>
+        <translation>%1 Kopie</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="283"/>
+        <source>Duplicate Layer</source>
+        <translation>Ebene verdoppeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="304"/>
+        <source>Merge Layer Down</source>
+        <translation>Ebene zusammenführen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="316"/>
+        <source>Move Layer Down</source>
+        <translation>Ebene nach unten verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="316"/>
+        <source>Move Layer Up</source>
+        <translation>Ebene aufwärts verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="328"/>
+        <source>Flip Layer Horizontal</source>
+        <translation>Ebene horizontal spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="328"/>
+        <source>Flip Layer Vertical</source>
+        <translation>Ebene vertikal spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="381"/>
+        <source>Layer Name</source>
+        <translation>Ebene Name</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="382"/>
+        <source>Layer Opacity</source>
+        <translation>Ebene Abdeckung</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="383"/>
+        <source>Layer Blend Mode</source>
+        <translation>Ebene Blendmethode</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.cpp" line="384"/>
+        <source>Layer Visibility</source>
+        <translation>Ebene Sichtbarkeit</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.h" line="70"/>
+        <source>Layer Properties</source>
+        <translation>Ebenen-Eigenschaften</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/ImageOperations.h" line="70"/>
+        <source>Layer Properties</source>
+        <comment>history</comment>
+        <translation>Ebeneneigenschaften</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/LayerOperations.cpp" line="46"/>
+        <source>Flatten</source>
+        <translation>Reduzieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/LayerOperations.cpp" line="46"/>
+        <source>Flatten</source>
+        <comment>history</comment>
+        <translation>Zusammenfassen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Property.h" line="61"/>
+        <source>Reseed</source>
+        <translation>Randomisieren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="13"/>
+        <source>Bicubic</source>
+        <translation>Bikubisch</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="14"/>
+        <source>Bicubic (Smooth)</source>
+        <translation>Bikubisch (glatt)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="15"/>
+        <source>Bilinear</source>
+        <translation>Bilinear</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="16"/>
+        <source>Bilinear (Low Quality)</source>
+        <translation>Bilinear (Niedrige Qualität)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="17"/>
+        <source>Adaptive (Sharp)</source>
+        <translation>Adaptiv (scharf)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="18"/>
+        <source>Lanczos</source>
+        <translation>Lanczos</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="19"/>
+        <source>Fant</source>
+        <translation>Fant</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Resample.cpp" line="20"/>
+        <source>Nearest Neighbor</source>
+        <translation>Nächster Nachbar</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/RotateZoom.cpp" line="178"/>
+        <source>Rotate / Zoom</source>
+        <translation>Rotationszoom</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/SelectionOperations.cpp" line="107"/>
+        <source>Fill Selection</source>
+        <translation>Auswahl füllen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/SelectionOperations.cpp" line="142"/>
+        <source>Crop to Selection</source>
+        <translation>Auf Markierung zuschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/SelectionOperations.cpp" line="48"/>
+        <source>Select All</source>
+        <translation>Alles auswählen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/SelectionOperations.cpp" line="55"/>
+        <source>Deselect All</source>
+        <translation>Auswahl aufheben</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/SelectionOperations.cpp" line="62"/>
+        <source>Invert Selection</source>
+        <translation>Auswahl umkehren</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/SelectionOperations.h" line="86"/>
+        <source>Erase Selection</source>
+        <translation>Auswahl löschen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="170"/>
+        <source>Basic Shapes</source>
+        <translation>Grundlegende Formen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="171"/>
+        <source>Polygons and Stars</source>
+        <translation>Polygone und Sterne</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="172"/>
+        <source>Arrows</source>
+        <translation>Pfeile</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="173"/>
+        <source>Callouts</source>
+        <translation>Sprechblasen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="174"/>
+        <source>Symbols</source>
+        <translation>Symbole</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Diamond</source>
+        <translation>Raute</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Ellipse</source>
+        <translation>Ellipse</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Parallelogram</source>
+        <translation>Parallelogramm</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Rounded Rectangle</source>
+        <translation>Abgerundetes Rechteck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Trapezoid</source>
+        <translation>Trapez</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="182"/>
+        <source>Triangle</source>
+        <translation>Dreieck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="183"/>
+        <source>3 Point Star</source>
+        <translation>Stern mit drei Spitzen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="183"/>
+        <source>Heptagon</source>
+        <translation>Heptagon</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="183"/>
+        <source>Hexagon</source>
+        <translation>Sechseck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="183"/>
+        <source>Octagon</source>
+        <translation>Achteck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="183"/>
+        <source>Pentagon</source>
+        <translation>Fünfeck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="183"/>
+        <source>Right Triangle</source>
+        <translation>Rechtwinkliges Dreieck</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="184"/>
+        <source>4 Point Star</source>
+        <translation>Stern mit vier Spitzen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="184"/>
+        <source>5 Point Star</source>
+        <translation>Stern mit fünf Spitzen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="184"/>
+        <source>6 Point Star</source>
+        <translation>Stern mit sechs Spitzen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="184"/>
+        <source>Arrow</source>
+        <translation>Pfeil</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="184"/>
+        <source>Notched Arrow</source>
+        <translation>Gekerbter Pfeil</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="185"/>
+        <source>Chevron Arrow</source>
+        <translation>Chevron Pfeil</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="185"/>
+        <source>Direction Arrow</source>
+        <translation>Richtungspfeil</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="185"/>
+        <source>Rectangle Callout</source>
+        <translation>Rechteckige Sprechblase</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="185"/>
+        <source>Rounded Rectangle Callout</source>
+        <translation>Abgerundete rechteckige Sprechblase</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="186"/>
+        <source>Check Mark</source>
+        <translation>Häkchen</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="186"/>
+        <source>Cloud Callout</source>
+        <translation>Wolkenförmige Sprechblase</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="186"/>
+        <source>Ellipse Callout</source>
+        <translation>Elliptische Sprechblase</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="186"/>
+        <source>Gear</source>
+        <translation>Zahnrad</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="186"/>
+        <source>Lightning</source>
+        <translation>Blitz</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/Shapes.cpp" line="187"/>
+        <source>Heart</source>
+        <translation>Herz</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/TileDiffHistoryItem.cpp" line="19"/>
+        <source>Snapshot does not match the surface</source>
+        <translation>Snapshot passt nicht zur Fläche</translation>
+    </message>
+    <message>
+        <location filename="../src/core/zen/core/TiledSurface.cpp" line="23"/>
+        <source>Invalid surface size</source>
+        <translation>Ungültige Flächengröße</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="12"/>
+        <source>Adjustments</source>
+        <translation>Korrekturen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="293"/>
+        <source>Curves</source>
+        <translation>Kurven</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="296"/>
+        <source>Luminosity</source>
+        <translation>Leuchtkraft</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="296"/>
+        <source>Transfer Map</source>
+        <translation>Transferzuordnung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="334"/>
+        <source>Highlights / Shadows</source>
+        <translation>Lichter / Schatten</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="337"/>
+        <source>Highlights</source>
+        <translation>Lichter</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="338"/>
+        <source>Shadows</source>
+        <translation>Schatten</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="339"/>
+        <source>Clarity</source>
+        <translation>Klarheit</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="340"/>
+        <source>Radius</source>
+        <translation>Radius</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="402"/>
+        <source>Invert Alpha</source>
+        <translation>Alpha umkehren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="406"/>
+        <source>Auto-Level</source>
+        <translation>Auto-Tonwertkorrektur</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="408"/>
+        <source>Exposure</source>
+        <translation>Belichtung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="412"/>
+        <source>Invert Colors</source>
+        <translation>Farben umkehren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="417"/>
+        <source>Hue / Saturation</source>
+        <translation>Farbton / Sättigung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="418"/>
+        <source>Hue</source>
+        <translation>Farbton</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="419"/>
+        <source>Saturation</source>
+        <translation>Sättigung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="420"/>
+        <source>Brightness</source>
+        <translation>Helligkeit</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="423"/>
+        <source>Brightness / Contrast</source>
+        <translation>Helligkeit / Kontrast</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="425"/>
+        <source>Contrast</source>
+        <translation>Kontrast</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="430"/>
+        <source>Black and White</source>
+        <translation>Schwarzweiß</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="435"/>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="436"/>
+        <source>Intensity</source>
+        <translation>Intensität</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="439"/>
+        <source>Temperature / Tint</source>
+        <translation>Temperatur / Tönung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="440"/>
+        <source>Temperature</source>
+        <translation>Temperatur</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="441"/>
+        <source>Tint</source>
+        <translation>Tönung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="444"/>
+        <source>Posterize</source>
+        <translation>Tontrennung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="445"/>
+        <source>Red</source>
+        <translation>Rot</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="446"/>
+        <source>Green</source>
+        <translation>Grün</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="448"/>
+        <source>Blue</source>
+        <translation>Blau</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="450"/>
+        <source>Alpha</source>
+        <translation>Alpha</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="452"/>
+        <source>Linked</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="454"/>
+        <source>Levels</source>
+        <translation>Tonwertkorrektur</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Adjustments.cpp" line="454"/>
+        <source>Levels</source>
+        <comment>property</comment>
+        <translation>Stufen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="302"/>
+        <source>Artistic</source>
+        <translation>Künstlerisch</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="304"/>
+        <source>Pencil Sketch</source>
+        <translation>Bleistiftskizze</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="305"/>
+        <source>Pencil tip size</source>
+        <translation>Bleistiftdicke</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="305"/>
+        <source>Range</source>
+        <translation>Bereich</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="308"/>
+        <source>Stained Glass</source>
+        <translation>Buntglas</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="309"/>
+        <source>Cell size</source>
+        <translation>Zellengröße</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="310"/>
+        <source>Average</source>
+        <translation>Durchschnitt</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="310"/>
+        <source>Cell color</source>
+        <translation>Zellenfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="310"/>
+        <source>Center</source>
+        <translation>Mittelpunkt</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="311"/>
+        <source>Bevel depth</source>
+        <translation>Fasentiefe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="311"/>
+        <source>Edge width %</source>
+        <translation>Randbreite %</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="312"/>
+        <source>Lead color</source>
+        <translation>Bleifarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="312"/>
+        <source>Light angle</source>
+        <translation>Lichtwinkel</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="316"/>
+        <source>Linocut</source>
+        <translation>Linolschnitt</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="317"/>
+        <source>Concentric</source>
+        <translation>Konzentrisch</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="317"/>
+        <source>Line mode</source>
+        <translation>Linienmodus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="317"/>
+        <source>Parallel</source>
+        <translation>Parallel</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="318"/>
+        <source>Angle</source>
+        <translation>Winkel</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="319"/>
+        <source>Line spacing</source>
+        <translation>Linienabstand</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="321"/>
+        <source>Gamma</source>
+        <translation>Gamma</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="322"/>
+        <source>Roughness</source>
+        <translation>Grobheit</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="324"/>
+        <source>Color</source>
+        <translation>Farbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="324"/>
+        <source>Colors</source>
+        <translation>Farben</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="325"/>
+        <source>Paper</source>
+        <translation>Papier</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="328"/>
+        <source>Mosaic</source>
+        <translation>Mosaik</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="329"/>
+        <source>Circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="329"/>
+        <source>Square</source>
+        <translation>Quadrat</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="329"/>
+        <source>Tile shape</source>
+        <translation>Kachelform</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="330"/>
+        <source>Tile size</source>
+        <translation>Kachelgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="332"/>
+        <source>Grout width</source>
+        <translation>Fugenbreite</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="333"/>
+        <source>Grout color</source>
+        <translation>Fugenfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="339"/>
+        <source>Oil Painting</source>
+        <translation>Ölgemälde</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="340"/>
+        <source>Brush size</source>
+        <translation>Pinselgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="341"/>
+        <source>Coarseness</source>
+        <translation>Granularität</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="342"/>
+        <source>Kernel shape</source>
+        <translation>Kernelform</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="345"/>
+        <source>Pointillism</source>
+        <translation>Pointillismus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="346"/>
+        <source>Cell fill %</source>
+        <translation>Zellfüllung %</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="347"/>
+        <source>Tone reproduction</source>
+        <translation>Tonwertwiedergabe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="348"/>
+        <source>Placement scatter</source>
+        <translation>Platzierungsstreuung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="349"/>
+        <source>Color scatter</source>
+        <translation>Farbstreuung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="350"/>
+        <source>Background color</source>
+        <translation>Hintergrundfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="353"/>
+        <source>Ink Sketch</source>
+        <translation>Skizze nachzeichnen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="354"/>
+        <source>Ink outline</source>
+        <translation>Kontur nachzeichnen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/ArtisticEffects.cpp" line="355"/>
+        <source>Coloring</source>
+        <translation>Färbung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="11"/>
+        <source>Blurs</source>
+        <translation>Unschärfe und Weichzeichner</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="136"/>
+        <source>Motion Blur</source>
+        <translation>Bewegungsunschärfe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="139"/>
+        <source>Distance</source>
+        <translation>Distanz</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="140"/>
+        <source>Centered</source>
+        <translation>Zentriert</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="141"/>
+        <source>Edge behavior</source>
+        <translation>Kantenverhalten</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="180"/>
+        <source>Radial Blur</source>
+        <translation>Radialer Weichzeichner</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="204"/>
+        <source>Zoom Blur</source>
+        <translation>Zoom-Unschärfe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="206"/>
+        <source>Focus</source>
+        <translation>Fokus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="271"/>
+        <source>Median</source>
+        <translation>Medianunschärfe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="273"/>
+        <source>Percentile</source>
+        <translation>Perzentil</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="285"/>
+        <source>Surface Blur</source>
+        <translation>Oberflächenunschärfe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="288"/>
+        <source>Threshold</source>
+        <translation>Schwellenwert</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="319"/>
+        <source>Bokeh</source>
+        <translation>Bokeh</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="388"/>
+        <source>Fragment</source>
+        <translation>Verwackelung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="390"/>
+        <source>Fragments</source>
+        <translation>Anzahl der Fragmente</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="391"/>
+        <source>Rotation</source>
+        <translation>Drehung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="417"/>
+        <source>Unfocus</source>
+        <translation>Skizzenunschärfe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="420"/>
+        <source>Smoothness</source>
+        <translation>Glättung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="78"/>
+        <source>Gaussian Blur</source>
+        <translation>Gaußscher Weichzeichner</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="82"/>
+        <source>Gamma boost</source>
+        <translation>Gamma-Boost</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="82"/>
+        <source>Quality</source>
+        <translation>Qualität</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/BlurEffects.cpp" line="92"/>
+        <source>Box Blur</source>
+        <translation>Quadratische Unschärfe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="13"/>
+        <source>Distort</source>
+        <translation>Verzerren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="340"/>
+        <source>Dents</source>
+        <translation>Dellen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="341"/>
+        <source>Refraction</source>
+        <translation>Brechung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="341"/>
+        <source>Scale</source>
+        <translation>Skalierung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="342"/>
+        <source>Detail</source>
+        <translation>Detail</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="342"/>
+        <source>Turbulence</source>
+        <translation>Turbulenz</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="345"/>
+        <source>Pixelate</source>
+        <translation>In Pixel auflösen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="346"/>
+        <source>Anchor</source>
+        <translation>Anker</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="347"/>
+        <source>Downsample</source>
+        <translation>Herunterskalieren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="347"/>
+        <source>Multisample bilinear</source>
+        <translation>Multisample-Bilinear</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="348"/>
+        <source>Zoom In</source>
+        <translation>Vergrößern</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="350"/>
+        <source>Tile Reflection</source>
+        <translation>Kachelspiegelung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="352"/>
+        <source>Curvature</source>
+        <translation>Biegung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="352"/>
+        <source>Offset</source>
+        <translation>Versatz</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="354"/>
+        <source>Crystallize</source>
+        <translation>Kristallisieren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="356"/>
+        <source>Spherize</source>
+        <translation>Kugeleffekt</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="357"/>
+        <source>Amount</source>
+        <translation>Betrag</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="360"/>
+        <source>Frosted Glass</source>
+        <translation>Milchglas</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="361"/>
+        <source>Maximum scatter radius</source>
+        <translation>Maximaler Punktradius</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="362"/>
+        <source>Diffusion</source>
+        <translation>Diffusion</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="362"/>
+        <source>Minimum scatter radius</source>
+        <translation>Minimaler Punktradius</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="365"/>
+        <source>Morphology</source>
+        <translation>Morphologie</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="366"/>
+        <source>Height</source>
+        <translation>Höhe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="366"/>
+        <source>Width</source>
+        <translation>Breite</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="368"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="368"/>
+        <source>Dilate</source>
+        <translation>Erweitern</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="368"/>
+        <source>Erode</source>
+        <translation>Erodieren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="368"/>
+        <source>Mode</source>
+        <translation>Modus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="368"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="370"/>
+        <source>Polar Inversion</source>
+        <translation>Polarinvertierung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="373"/>
+        <source>Twist</source>
+        <translation>Spirale</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="374"/>
+        <source>Size</source>
+        <translation>Größe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="374"/>
+        <source>Strength / Direction</source>
+        <translation>Stärke / Richtung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="377"/>
+        <source>Waves</source>
+        <translation>Wellen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="378"/>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="378"/>
+        <source>Lobes</source>
+        <translation>Keulen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="378"/>
+        <source>Pattern</source>
+        <translation>Muster</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="378"/>
+        <source>Radial</source>
+        <translation>Radial</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="379"/>
+        <source>Sawtooth</source>
+        <translation>Sägezahn</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="379"/>
+        <source>Sine</source>
+        <translation>Sinus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="379"/>
+        <source>Waveform</source>
+        <translation>Wellenform</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="380"/>
+        <source>Amplitude</source>
+        <translation>Amplitude</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="380"/>
+        <source>Wavelength</source>
+        <translation>Wellenlänge</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="381"/>
+        <source>Damping</source>
+        <translation>Dämpfung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="382"/>
+        <source>Phase</source>
+        <translation>Phase</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/DistortEffects.cpp" line="385"/>
+        <source>Bulge</source>
+        <translation>Wölbung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="52"/>
+        <source>Ordered Dithering</source>
+        <translation>Geordnetes Dithering</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="53"/>
+        <source>Quantize / Dither</source>
+        <translation>Quantisierung / Dithering</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="54"/>
+        <source>Photo</source>
+        <translation>Foto</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="54"/>
+        <source>Straighten</source>
+        <translation>Begradigen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="56"/>
+        <source>Soften Portrait</source>
+        <translation>Porträt weicher machen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="57"/>
+        <source>Red Eye Removal</source>
+        <translation>Rote Augen entfernen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="58"/>
+        <source>Sharpen</source>
+        <translation>Scharfzeichnen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="59"/>
+        <source>Vignette</source>
+        <translation>Vignette</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="67"/>
+        <source>Drop Shadow</source>
+        <translation>Schlagschatten</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="67"/>
+        <source>Object</source>
+        <translation>Objekt</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="68"/>
+        <source>Add Noise</source>
+        <translation>Bildrauschen hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="68"/>
+        <source>Noise</source>
+        <translation>Rauschen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="69"/>
+        <source>Reduce Noise</source>
+        <translation>Rauschen reduzieren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="70"/>
+        <source>Julia Fractal</source>
+        <translation>Julia-Fraktal</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="70"/>
+        <source>Render</source>
+        <translation>Rendern</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="71"/>
+        <source>Mandelbrot Fractal</source>
+        <translation>Mandelbrot-Fraktal</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="73"/>
+        <source>Clouds</source>
+        <translation>Wolken</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="74"/>
+        <source>Emboss</source>
+        <translation>Einprägen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="74"/>
+        <source>Stylize</source>
+        <translation>Stilisieren</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="75"/>
+        <source>Engrave</source>
+        <translation>Gravur</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="76"/>
+        <source>Halftone</source>
+        <translation>Halbtonraster</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="77"/>
+        <source>Edge Detect</source>
+        <translation>Kantenerkennung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/Effect.cpp" line="78"/>
+        <source>Outline</source>
+        <translation>Umriss</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="13"/>
+        <source>Clamp</source>
+        <translation>Abschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="13"/>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="13"/>
+        <source>Primary Color</source>
+        <translation>Primärfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="13"/>
+        <source>Secondary Color</source>
+        <translation>Sekundärfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="13"/>
+        <source>Transparent</source>
+        <translation>Transparent</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="13"/>
+        <source>Wrap</source>
+        <translation>Umbrechen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="33"/>
+        <source>Over (Normal)</source>
+        <translation>Über (Normal)</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/EffectKit.cpp" line="33"/>
+        <source>Overwrite</source>
+        <translation>Überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="360"/>
+        <source>Interpolation</source>
+        <translation>Interpolation</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="370"/>
+        <source>Softness</source>
+        <translation>Weichheit</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="371"/>
+        <source>Lighting</source>
+        <translation>Beleuchtung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="372"/>
+        <source>Warmth</source>
+        <translation>Wärme</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="376"/>
+        <source>Tolerance</source>
+        <translation>Toleranz</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="377"/>
+        <source>Strength</source>
+        <translation>Stärke</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="378"/>
+        <source>Hint: For best results, first use a selection tool to select each eye.</source>
+        <translation>Tipp: Für beste Ergebnisse zuerst jedes Auge mit einem Auswahlwerkzeug auswählen.</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="394"/>
+        <source>Coverage</source>
+        <translation>Abdeckung</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="404"/>
+        <source>Shadow radius</source>
+        <translation>Schattenradius</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="408"/>
+        <source>Shadow only</source>
+        <translation>Zeichne nur Schatten</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="409"/>
+        <source>The shadow is created from the layer's pixels; intended for objects on a transparent background.</source>
+        <translation>Der Schatten entsteht aus den Pixeln der Ebene; für Objekte auf transparentem Grund gedacht.</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="420"/>
+        <source>Dots</source>
+        <translation>Punkte</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="420"/>
+        <source>Lines</source>
+        <translation>Linien</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="420"/>
+        <source>Squares</source>
+        <translation>Quadrate</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="421"/>
+        <source>Monochrome</source>
+        <translation>Monochrom</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="423"/>
+        <source>Black generation</source>
+        <translation>Schwarzaufbau</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="428"/>
+        <source>Smudge</source>
+        <translation>Verwischen</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="429"/>
+        <source>Algorithm</source>
+        <translation>Algorithmus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="429"/>
+        <source>Prewitt</source>
+        <translation>Prewitt</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="429"/>
+        <source>Scharr</source>
+        <translation>Scharr</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="429"/>
+        <source>Sobel</source>
+        <translation>Sobel</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="430"/>
+        <source>Overlay edges</source>
+        <translation>Kanten überlagern</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/PhotoEffects.cpp" line="434"/>
+        <source>Line width</source>
+        <translation>Linienstärke</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="297"/>
+        <source>Blend mode</source>
+        <translation>Mischmodus</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="300"/>
+        <source>Factor</source>
+        <translation>Faktor</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="311"/>
+        <source>Octaves</source>
+        <translation>Oktaven</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="311"/>
+        <source>Period</source>
+        <translation>Periode</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="313"/>
+        <source>Perlin</source>
+        <translation>Perlin</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="320"/>
+        <source>Color 1</source>
+        <translation>Farbe 1</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="321"/>
+        <source>Color 2</source>
+        <translation>Farbe 2</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="325"/>
+        <source>Bayer 16x16</source>
+        <translation>Bayer 16x16</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="325"/>
+        <source>Bayer 2x2</source>
+        <translation>Bayer 2x2</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="325"/>
+        <source>Bayer 4x4</source>
+        <translation>Bayer 4x4</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="325"/>
+        <source>Bayer 8x8</source>
+        <translation>Bayer 8x8</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="325"/>
+        <source>Matrix</source>
+        <translation>Matrix</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="325"/>
+        <source>Random</source>
+        <translation>Zufall</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="331"/>
+        <source>Median Cut</source>
+        <translation>Median Cut</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="331"/>
+        <source>Octree</source>
+        <translation>Octree</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="332"/>
+        <source>Dithering level</source>
+        <translation>Dithering-Level</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="333"/>
+        <source>Transparency threshold</source>
+        <translation>Transparenz-Schwellenwert</translation>
+    </message>
+    <message>
+        <location filename="../src/effects/zen/effects/RenderEffects.cpp" line="334"/>
+        <source>Reduces the colors as when saving as GIF or 8-bit PNG.</source>
+        <translation>Verringert die Farben wie beim Speichern als GIF oder 8-Bit-PNG.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="161"/>
+        <source>The file is not a BMP file.</source>
+        <translation>Die Datei ist keine BMP-Datei.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="201"/>
+        <source>This BMP variant is not supported.</source>
+        <translation>Diese BMP-Variante wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="209"/>
+        <source>Compressed BMP files (RLE, JPEG, PNG) are not supported yet.</source>
+        <translation>Komprimierte BMP-Dateien (RLE, JPEG, PNG) werden noch nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="212"/>
+        <source>This BMP bit depth is not supported.</source>
+        <translation>Diese BMP-Farbtiefe wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="215"/>
+        <source>The BMP file is damaged (bit masks with wrong bit depth).</source>
+        <translation>Die BMP-Datei ist beschädigt (Bitmasken bei falscher Farbtiefe).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="256"/>
+        <source>Not enough memory for this image.</source>
+        <translation>Nicht genug Arbeitsspeicher für dieses Bild.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="340"/>
+        <source>The image is too large for the BMP format.</source>
+        <translation>Das Bild ist zu groß für das BMP-Format.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/BmpFileType.cpp" line="48"/>
+        <source>The BMP file is incomplete.</source>
+        <translation>Die BMP-Datei ist unvollständig.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="103"/>
+        <source>BC1 (Linear, DXT1)</source>
+        <translation>BC1 (Linear, DXT1)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="105"/>
+        <source>BC2 (Linear, DXT3)</source>
+        <translation>BC2 (Linear, DXT3)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="107"/>
+        <source>BC3 (Linear, DXT5)</source>
+        <translation>BC3 (Linear, DXT5)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="109"/>
+        <source>BC3 (Linear, RXGB)</source>
+        <translation>BC3 (Linear, RXGB)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="110"/>
+        <source>BC4 (Linear, Unsigned)</source>
+        <translation>BC4 (Linear, ohne Vorzeichen)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="111"/>
+        <source>BC4 (Linear, Unsigned, ATI1)</source>
+        <translation>BC4 (Linear, ohne Vorzeichen, ATI1)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="112"/>
+        <source>BC5 (Linear, Unsigned)</source>
+        <translation>BC5 (Linear, ohne Vorzeichen)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="113"/>
+        <source>BC5 (Linear, Unsigned, ATI2)</source>
+        <translation>BC5 (Linear, ohne Vorzeichen, ATI2)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="114"/>
+        <source>BC5 (Linear, Signed)</source>
+        <translation>BC5 (Linear, mit Vorzeichen)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="115"/>
+        <source>BC6H (Linear, Unsigned, DX 11+)</source>
+        <translation>BC6H (Linear, ohne Vorzeichen, DX 11+)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="116"/>
+        <source>BC7 (Linear, DX 11+)</source>
+        <translation>BC7 (Linear, DX 11+)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="118"/>
+        <source>B8G8R8A8 (Linear, A8R8G8B8)</source>
+        <translation>B8G8R8A8 (Linear, A8R8G8B8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="120"/>
+        <source>B8G8R8X8 (Linear, X8R8G8B8)</source>
+        <translation>B8G8R8X8 (Linear, X8R8G8B8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="122"/>
+        <source>R8G8B8A8 (Linear, A8B8G8R8)</source>
+        <translation>R8G8B8A8 (Linear, A8B8G8R8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="124"/>
+        <source>R8G8B8X8 (Linear, X8B8G8R8)</source>
+        <translation>R8G8B8X8 (Linear, X8B8G8R8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="125"/>
+        <source>B5G5R5A1 (Linear, A1R5G5B5)</source>
+        <translation>B5G5R5A1 (Linear, A1R5G5B5)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="126"/>
+        <source>B4G4R4A4 (Linear, A4R4G4B4)</source>
+        <translation>B4G4R4A4 (Linear, A4R4G4B4)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="127"/>
+        <source>B5G6R5 (Linear, R5G6B5)</source>
+        <translation>B5G6R5 (Linear, R5G6B5)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="128"/>
+        <source>B8G8R8 (Linear, R8G8B8)</source>
+        <translation>B8G8R8 (Linear, R8G8B8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="129"/>
+        <source>R8 (Linear, Unsigned, L8)</source>
+        <translation>R8 (Linear, ohne Vorzeichen, L8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="130"/>
+        <source>R8G8 (Linear, Unsigned, A8L8)</source>
+        <translation>R8G8 (Linear, ohne Vorzeichen, A8L8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="131"/>
+        <source>R8G8 (Linear, Signed, V8U8)</source>
+        <translation>R8G8 (Linear, mit Vorzeichen, V8U8)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="132"/>
+        <source>R32 (Linear, Float)</source>
+        <translation>R32 (Linear, Gleitkomma)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="156"/>
+        <source>The DDS file is incomplete.</source>
+        <translation>Die DDS-Datei ist unvollständig.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="190"/>
+        <source>BC6H-compressed DDS files are not supported yet.</source>
+        <translation>BC6H-komprimierte DDS-Dateien werden noch nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="345"/>
+        <source>) is not supported.</source>
+        <translation>) wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="345"/>
+        <source>This DDS format (DXGI </source>
+        <translation>Dieses DDS-Format (DXGI </translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="407"/>
+        <source>BC6H is not supported yet. Please choose another format.</source>
+        <translation>BC6H wird noch nicht unterstützt. Bitte ein anderes Format wählen.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="519"/>
+        <source>For a cube map the image must be a cross with an aspect ratio of 4:3 or 3:4.</source>
+        <translation>Für eine Cube Map muss das Bild ein Kreuz im Seitenverhältnis 4:3 oder 3:4 sein.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="553"/>
+        <source>DirectDraw Surface (DDS)</source>
+        <translation>DirectDraw-Oberfläche (DDS)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="581"/>
+        <source>Error diffusion dithering</source>
+        <translation>Dithering der Fehlerdiffusion</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="582"/>
+        <source>BC6H / BC7 compression speed</source>
+        <translation>Kompressionsgeschwindigkeit BC6H / BC7</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="582"/>
+        <source>Fast</source>
+        <translation>Schnell</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="582"/>
+        <source>Medium</source>
+        <translation>Mittel</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="582"/>
+        <source>Slow</source>
+        <translation>Langsam</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="584"/>
+        <source>Error metric</source>
+        <translation>Fehlermetrik</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="584"/>
+        <source>Perceptual</source>
+        <translation>Perzeptiv</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="584"/>
+        <source>Uniform</source>
+        <translation>Einheitlich</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="585"/>
+        <source>Cube map from crossed image</source>
+        <translation>Cube Map aus kreuzförmigem Bild</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="586"/>
+        <source>Generate mip maps</source>
+        <translation>Mip Maps generieren</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="588"/>
+        <source>Use gamma correction</source>
+        <translation>Gammakorrektur verwenden</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="588"/>
+        <source>Use gamma correction</source>
+        <comment>property</comment>
+        <translation>Verwenden Sie die Gammakorrektur</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="594"/>
+        <source>The DDS file is damaged (header).</source>
+        <translation>Die DDS-Datei ist beschädigt (Kopf).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="629"/>
+        <source>This DDS format is not supported.</source>
+        <translation>Dieses DDS-Format wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/DdsFileType.cpp" line="647"/>
+        <source>This DDS bit depth is not supported.</source>
+        <translation>Diese DDS-Farbtiefe wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="27"/>
+        <source>The file cannot be read: </source>
+        <translation>Die Datei kann nicht gelesen werden: </translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="30"/>
+        <source>The file is too large.</source>
+        <translation>Die Datei ist zu groß.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="34"/>
+        <source>The file cannot be opened.</source>
+        <translation>Die Datei kann nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="39"/>
+        <source>The file could not be read completely.</source>
+        <translation>Die Datei konnte nicht vollständig gelesen werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="49"/>
+        <source>Cannot create a file in the target folder: </source>
+        <translation>Im Zielordner kann keine Datei angelegt werden: </translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="65"/>
+        <source>Writing failed</source>
+        <translation>Schreiben fehlgeschlagen</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="79"/>
+        <source>Data could not be written to disk</source>
+        <translation>Daten konnten nicht auf den Datenträger geschrieben werden</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="84"/>
+        <source>Closing failed: </source>
+        <translation>Schließen fehlgeschlagen: </translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileAccess.cpp" line="89"/>
+        <source>The file could not be replaced: </source>
+        <translation>Die Datei konnte nicht ersetzt werden: </translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileType.cpp" line="115"/>
+        <source>Metadata could not be compressed.</source>
+        <translation>Metadaten konnten nicht komprimiert werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileType.cpp" line="14"/>
+        <source>The file contains an image without area.</source>
+        <translation>Die Datei enthält ein Bild ohne Fläche.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileType.cpp" line="17"/>
+        <source>The image is larger than 65,535 × 65,535 pixels.</source>
+        <translation>Das Bild ist größer als 65 535 × 65 535 Pixel.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileType.cpp" line="86"/>
+        <source>zlib not available.</source>
+        <translation>zlib nicht verfügbar.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/FileType.cpp" line="99"/>
+        <source>Compressed metadata is damaged.</source>
+        <translation>Komprimierte Metadaten sind beschädigt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/GifFileType.cpp" line="141"/>
+        <source>The GIF file is damaged (LZW).</source>
+        <translation>Die GIF-Datei ist beschädigt (LZW).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/GifFileType.cpp" line="24"/>
+        <source>The GIF file is incomplete.</source>
+        <translation>Die GIF-Datei ist unvollständig.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/GifFileType.cpp" line="271"/>
+        <source>The GIF file contains no image.</source>
+        <translation>Die GIF-Datei enthält kein Bild.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/GifFileType.cpp" line="286"/>
+        <source>The GIF file is damaged (unknown block).</source>
+        <translation>Die GIF-Datei ist beschädigt (unbekannter Block).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/GifFileType.cpp" line="346"/>
+        <source>The image is too large for the GIF format.</source>
+        <translation>Das Bild ist zu groß für das GIF-Format.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/GifFileType.cpp" line="83"/>
+        <source>The GIF file is damaged (invalid LZW code size).</source>
+        <translation>Die GIF-Datei ist beschädigt (ungültige LZW-Codegröße).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="217"/>
+        <source>Chroma subsampling</source>
+        <translation>Chroma-Subsampling</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="218"/>
+        <source>4:2:0 (best compression)</source>
+        <translation>4:2:0 (beste Komprimierung)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="218"/>
+        <source>4:4:4 (best quality)</source>
+        <translation>4:4:4 (beste Qualität)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="22"/>
+        <source>libjpeg-turbo with JCS_EXTENSIONS is required</source>
+        <translation>libjpeg-turbo mit JCS_EXTENSIONS wird benötigt</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="225"/>
+        <source>The JPEG file is damaged or not supported (</source>
+        <translation>Die JPEG-Datei ist beschädigt oder wird nicht unterstützt (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="253"/>
+        <source>JPEG could not be created (</source>
+        <translation>JPEG konnte nicht erzeugt werden (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="76"/>
+        <source>invalid image dimensions</source>
+        <translation>ungültige Bildmaße</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JpegFileType.cpp" line="91"/>
+        <source>not enough memory</source>
+        <translation>nicht genug Arbeitsspeicher</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="123"/>
+        <source>unexpected end of file</source>
+        <translation>unerwartetes Dateiende</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="130"/>
+        <source>invalid string length</source>
+        <translation>ungültige Stringlänge</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="146"/>
+        <source>negative count</source>
+        <translation>negative Anzahl</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="209"/>
+        <source>unknown primitive type</source>
+        <translation>unbekannter primitiver Typ</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="221"/>
+        <source>unknown member type</source>
+        <translation>unbekannter Membertyp</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="250"/>
+        <source>too many members</source>
+        <translation>zu viele Member</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="260"/>
+        <source>too many objects</source>
+        <translation>zu viele Objekte</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="279"/>
+        <source>too many null values</source>
+        <translation>zu viele Nullwerte</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="321"/>
+        <source>nested too deeply</source>
+        <translation>zu tief verschachtelt</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="338"/>
+        <source>unknown class reference</source>
+        <translation>unbekannte Klassenreferenz</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="359"/>
+        <source>classes without type information are not supported</source>
+        <translation>Klassen ohne Typinformation werden nicht unterstützt</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="37"/>
+        <source>The file is damaged (</source>
+        <translation>Die Datei ist beschädigt (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="417"/>
+        <source>array too long</source>
+        <translation>Array zu lang</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="430"/>
+        <source>invalid array rank</source>
+        <translation>ungültiger Array-Rang</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="436"/>
+        <source>array too large</source>
+        <translation>Array zu groß</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="470"/>
+        <source>unknown record type</source>
+        <translation>unbekannter Record-Typ</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="78"/>
+        <source>NRBF header missing</source>
+        <translation>NRBF-Kopf fehlt</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Nrbf.cpp" line="85"/>
+        <source>unknown NRBF version</source>
+        <translation>unbekannte NRBF-Version</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PaletteFile.cpp" line="59"/>
+        <source>The file contains no palette colors.</source>
+        <translation>Die Datei enthält keine Palettenfarben.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PaletteFile.cpp" line="66"/>
+        <source>; Palette – one color per line in AARRGGBB format (hexadecimal)
+; Lines starting with ; are comments.
+</source>
+        <translation>; Palette – eine Farbe je Zeile im Format AARRGGBB (hexadezimal)
+; Zeilen, die mit ; beginnen, sind Kommentare.
+</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="222"/>
+        <source>Paint.NET Image</source>
+        <translation>Paint.NET-Bild</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="231"/>
+        <source>Not a Paint.NET file.</source>
+        <translation>Keine Paint.NET-Datei.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="239"/>
+        <source>Files from very old Paint.NET versions are not supported.</source>
+        <translation>Dateien sehr alter Paint.NET-Versionen werden nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="242"/>
+        <source>Unknown variant of the Paint.NET format.</source>
+        <translation>Unbekannte Variante des Paint.NET-Formats.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="248"/>
+        <source>The file does not contain a Paint.NET document.</source>
+        <translation>Die Datei enthält kein Paint.NET-Dokument.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="269"/>
+        <source>Invalid size of the pixel data.</source>
+        <translation>Ungültige Größe der Pixeldaten.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="279"/>
+        <source>The file contains no layers.</source>
+        <translation>Die Datei enthält keine Ebenen.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="285"/>
+        <source>A layer is missing.</source>
+        <translation>Eine Ebene fehlt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="291"/>
+        <source>A layer is incomplete.</source>
+        <translation>Eine Ebene ist unvollständig.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="299"/>
+        <source>Layer size and pixel data do not match.</source>
+        <translation>Ebenengröße und Pixeldaten passen nicht zusammen.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="330"/>
+        <source>The file header is too large.</source>
+        <translation>Der Dateikopf ist zu groß.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="352"/>
+        <source>The pixel data is missing.</source>
+        <translation>Die Pixeldaten fehlen.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="358"/>
+        <source>Invalid block size.</source>
+        <translation>Ungültige Blockgröße.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="378"/>
+        <source>Unknown pixel data format.</source>
+        <translation>Unbekanntes Format der Pixeldaten.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="47"/>
+        <source>The file is incomplete.</source>
+        <translation>Die Datei ist unvollständig.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="63"/>
+        <source>Decompression not possible.</source>
+        <translation>Entpacken nicht möglich.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="73"/>
+        <source>The pixel data is damaged.</source>
+        <translation>Die Pixeldaten sind beschädigt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="80"/>
+        <source>Compression not possible.</source>
+        <translation>Packen nicht möglich.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PdnFileType.cpp" line="91"/>
+        <source>Compression failed.</source>
+        <translation>Packen fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PngFileType.cpp" line="124"/>
+        <source>Not enough memory</source>
+        <translation>Nicht genug Arbeitsspeicher</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PngFileType.cpp" line="145"/>
+        <source>libpng not available</source>
+        <translation>libpng nicht verfügbar</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PngFileType.cpp" line="218"/>
+        <source>The PNG file is damaged (</source>
+        <translation>Die PNG-Datei ist beschädigt (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PngFileType.cpp" line="240"/>
+        <source>Interlaced</source>
+        <translation>Zeilensprung</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/PngFileType.cpp" line="299"/>
+        <source>PNG could not be created (</source>
+        <translation>PNG konnte nicht erzeugt werden (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/SaveOptions.cpp" line="12"/>
+        <source>Auto-detect</source>
+        <translation>Automatisch erkennen</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/SaveOptions.cpp" line="16"/>
+        <source>Bit depth</source>
+        <translation>Bit-Tiefe</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/SaveOptions.cpp" line="39"/>
+        <source>Quantization algorithm</source>
+        <translation>Quantisierungsalgorithmus</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/SaveOptions.cpp" line="43"/>
+        <source>Pixels with an alpha value below the threshold become fully transparent.</source>
+        <translation>Pixel mit einem Alpha-Wert kleiner als der Schwellenwert werden volltransparent.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/SaveOptions.cpp" line="57"/>
+        <source>Convert to sRGB</source>
+        <translation>In sRGB umwandeln</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TgaFileType.cpp" line="102"/>
+        <source>This TGA bit depth is not supported.</source>
+        <translation>Diese TGA-Farbtiefe wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TgaFileType.cpp" line="117"/>
+        <source>The TGA file is damaged (color map missing).</source>
+        <translation>Die TGA-Datei ist beschädigt (Farbtabelle fehlt).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TgaFileType.cpp" line="176"/>
+        <source>The image is too large for the TGA format.</source>
+        <translation>Das Bild ist zu groß für das TGA-Format.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TgaFileType.cpp" line="23"/>
+        <source>The TGA file is incomplete.</source>
+        <translation>Die TGA-Datei ist unvollständig.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TgaFileType.cpp" line="76"/>
+        <source>Compress (RLE)</source>
+        <translation>Komprimieren (RLE)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TgaFileType.cpp" line="96"/>
+        <source>This TGA type is not supported.</source>
+        <translation>Dieser TGA-Typ wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/Thumbnail.cpp" line="17"/>
+        <source>The file format is not supported.</source>
+        <translation>Das Dateiformat wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TiffFileType.cpp" line="134"/>
+        <source>The TIFF file is damaged (</source>
+        <translation>Die TIFF-Datei ist beschädigt (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TiffFileType.cpp" line="206"/>
+        <source>This TIFF variant is not supported (</source>
+        <translation>Diese TIFF-Variante wird nicht unterstützt (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/TiffFileType.cpp" line="254"/>
+        <source>TIFF could not be created (</source>
+        <translation>TIFF konnte nicht erzeugt werden (</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="100"/>
+        <source>the image is larger than 16,383 × 16,383 pixels</source>
+        <translation>das Bild ist größer als 16 383 × 16 383 Pixel</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="102"/>
+        <source>unknown error</source>
+        <translation>unbekannter Fehler</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
+        <source>Default</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
+        <source>Drawing</source>
+        <translation>Zeichnung</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
+        <source>Icon</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
+        <source>Image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
+        <source>Preset</source>
+        <translation>Voreinstellung</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="117"/>
+        <source>Effort</source>
+        <translation>Aufwand</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="118"/>
+        <source>Lossless</source>
+        <translation>Verlustfrei</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="124"/>
+        <source>The WebP file is damaged.</source>
+        <translation>Die WebP-Datei ist beschädigt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="143"/>
+        <source>The WebP animation is damaged.</source>
+        <translation>Die WebP-Animation ist beschädigt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="170"/>
+        <source>WebP could not be created (libwebp version mismatch).</source>
+        <translation>WebP konnte nicht erzeugt werden (Version der libwebp passt nicht).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="181"/>
+        <source>WebP could not be created.</source>
+        <translation>WebP konnte nicht erzeugt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="191"/>
+        <source>WebP could not be created (not enough memory).</source>
+        <translation>WebP konnte nicht erzeugt werden (nicht genug Arbeitsspeicher).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/WebpFileType.cpp" line="197"/>
+        <source>WebP could not be created (</source>
+        <translation>WebP konnte nicht erzeugt werden (</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/GradientTool.cpp" line="108"/>
+        <source>Gradient</source>
+        <translation>Farbverlauf</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/GradientTool.cpp" line="217"/>
+        <source>Finish Gradient</source>
+        <translation>Farbverlauf fertigstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/GradientTool.cpp" line="49"/>
+        <source>Edit Gradient</source>
+        <translation>Farbverlauf bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/LineCurveTool.cpp" line="112"/>
+        <source>Edit Line / Curve</source>
+        <translation>Linie / Kurve bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/LineCurveTool.cpp" line="112"/>
+        <source>Line / Curve Shape</source>
+        <translation>Linie / Kurve Form</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/LineCurveTool.cpp" line="127"/>
+        <source>Change Line Type</source>
+        <translation>Linientyp ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/LineCurveTool.cpp" line="238"/>
+        <source>Finish Line / Curve</source>
+        <translation>Linie / Kurve abschließen</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ShapesTool.cpp" line="130"/>
+        <source>%1 Shape</source>
+        <translation>%1 Form</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ShapesTool.cpp" line="130"/>
+        <source>Edit %1</source>
+        <translation>%1 anpassen</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="12"/>
+        <source>Rectangle Select</source>
+        <translation>Rechteckauswahl</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="13"/>
+        <source>Click and drag to draw a rectangular selection.</source>
+        <translation>Klicken und ziehen, um eine rechteckige Auswahl zu erstellen.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="14"/>
+        <source>Move Selected Pixels</source>
+        <translation>Ausgewählte Pixel verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="15"/>
+        <source>Drag to move, right-drag to rotate, drag the handles to scale. Press Enter to finish.</source>
+        <translation>Ziehen verschiebt, Rechts-Ziehen dreht, die Anfasser skalieren. Eingabe stellt fertig.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="17"/>
+        <source>Drag to draw a freeform selection.</source>
+        <translation>Ziehen, um eine freie Auswahl zu zeichnen.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="17"/>
+        <source>Lasso Select</source>
+        <translation>Lassoauswahl</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="18"/>
+        <source>Move Selection</source>
+        <translation>Auswahl verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="19"/>
+        <source>Drag to move the selection outline, right-drag to rotate, drag the handles to scale.</source>
+        <translation>Ziehen verschiebt die Auswahlkontur, Rechts-Ziehen dreht, die Anfasser skalieren.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="20"/>
+        <source>Ellipse Select</source>
+        <translation>Ellipsenauswahl</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="21"/>
+        <source>Click and drag to draw an elliptical selection.</source>
+        <translation>Klicken und ziehen, um eine elliptische Auswahl zu erstellen.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="22"/>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="23"/>
+        <source>Left click to zoom in, right click to zoom out, drag a rectangle to zoom to that area.</source>
+        <translation>Linksklick vergrößert, Rechtsklick verkleinert, Rechteck aufziehen zoomt auf den Bereich.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="24"/>
+        <source>Click to select an area of similar color.</source>
+        <translation>Klicken wählt ähnlich gefärbte Bereiche aus.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="24"/>
+        <source>Magic Wand</source>
+        <translation>Zauberstab</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="25"/>
+        <source>Pan</source>
+        <translation>Verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="25"/>
+        <source>Pan</source>
+        <comment>tool</comment>
+        <translation>Verschieben (Hand)</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="26"/>
+        <source>Drag to pan the view. Also available by holding the space bar.</source>
+        <translation>Ziehen verschiebt die Ansicht. Auch mit gedrückter Leertaste verfügbar.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="27"/>
+        <source>Click to fill an area with the primary color.</source>
+        <translation>Klicken füllt einen Bereich mit der Primärfarbe.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="27"/>
+        <source>Paint Bucket</source>
+        <translation>Farbeimer</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="29"/>
+        <source>Drag to draw a gradient, Shift snaps the angle. Right-click a point to swap the colors.</source>
+        <translation>Ziehen erzeugt einen Verlauf, Umschalt rastet den Winkel ein. Rechtsklick auf einen Punkt tauscht die Farben.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="32"/>
+        <source>Paintbrush</source>
+        <translation>Pinsel</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="33"/>
+        <source>Left click to draw with the primary color, right click to draw with the secondary color.</source>
+        <translation>Linksklick malt mit der Primärfarbe, Rechtsklick mit der Sekundärfarbe.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="34"/>
+        <source>Drag to make pixels transparent.</source>
+        <translation>Ziehen macht Pixel transparent.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="34"/>
+        <source>Eraser</source>
+        <translation>Radierer</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="35"/>
+        <source>Draws single pixels without antialiasing.</source>
+        <translation>Malt einzelne Pixel ohne Kantenglättung.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="35"/>
+        <source>Pencil</source>
+        <translation>Bleistift</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="36"/>
+        <source>Color Picker</source>
+        <translation>Farbpipette</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="37"/>
+        <source>Left click to set the primary color, right click to set the secondary color.</source>
+        <translation>Linksklick übernimmt die Primärfarbe, Rechtsklick die Sekundärfarbe.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="38"/>
+        <source>Clone Stamp</source>
+        <translation>Kopierstempel</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="39"/>
+        <source>Ctrl+click to set the source, then paint.</source>
+        <translation>Strg+Klick setzt die Quelle, danach malen.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="40"/>
+        <source>Recolor</source>
+        <translation>Umfärben</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="41"/>
+        <source>Left click to replace the sampled color with the primary color, right click with the secondary color.</source>
+        <translation>Linksklick ersetzt die Probenfarbe durch die Primärfarbe, Rechtsklick durch die Sekundärfarbe.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="45"/>
+        <source>Click and type to add text. Drag the handle to move the text.</source>
+        <translation>Klicken und Text eingeben. Den Ziehpunkt ziehen, um den Text zu verschieben.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="48"/>
+        <source>Line/Curve</source>
+        <translation>Linie/Kurve</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="49"/>
+        <source>Drag to draw a line; drag its points to bend it into a curve. Press Enter to finish.</source>
+        <translation>Ziehen zeichnet eine Linie; die Punkte formen sie zur Kurve. Eingabe schließt ab.</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="52"/>
+        <source>Shapes</source>
+        <translation>Formen</translation>
+    </message>
+    <message>
+        <location filename="../src/tools/zen/tools/ToolRegistry.cpp" line="53"/>
+        <source>Drag to draw the shape. Shift: equal sides, Alt: from the center. Press Enter to finish.</source>
+        <translation>Ziehen zeichnet die Form. Umschalt: gleiche Seiten, Alt: vom Mittelpunkt aus. Eingabe stellt fertig.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="101"/>
+        <source>&amp;Flatten</source>
+        <translation>&amp;Zusammenfassen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="103"/>
+        <source>&amp;Add New Layer</source>
+        <translation>Neue Ebene &amp;hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="104"/>
+        <source>&amp;Delete Layer</source>
+        <translation>Ebene &amp;löschen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="105"/>
+        <source>D&amp;uplicate Layer</source>
+        <translation>Ebene &amp;verdoppeln</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="106"/>
+        <source>&amp;Merge Layer Down</source>
+        <translation>Ebene nach unten &amp;zusammenführen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="107"/>
+        <source>&amp;Import from File…</source>
+        <translation>Aus Datei &amp;importieren …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="110"/>
+        <source>Rotate / Zoom…</source>
+        <translation>Drehen / Zoomen …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="111"/>
+        <source>Layer &amp;Properties…</source>
+        <translation>Ebenen-&amp;Eigenschaften …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="112"/>
+        <source>Move Layer &amp;Up</source>
+        <translation>Ebene nach &amp;oben verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="113"/>
+        <source>Move Layer Dow&amp;n</source>
+        <translation>Ebene nach &amp;unten verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="114"/>
+        <source>Repeat</source>
+        <translation>Wiederholen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="116"/>
+        <source>Tools</source>
+        <translation>Werkzeuge</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="117"/>
+        <source>History</source>
+        <translation>Verlauf</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="118"/>
+        <source>Layers</source>
+        <translation>Ebenen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="120"/>
+        <source>Settings…</source>
+        <translation>Einstellungen …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="121"/>
+        <source>Help</source>
+        <translation>Hilfe</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="122"/>
+        <source>About Zenolith…</source>
+        <translation>Über Zenolith …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="137"/>
+        <source>&amp;File</source>
+        <translation>&amp;Datei</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="138"/>
+        <source>Open Recent</source>
+        <translation>Zuletzt geöffnete Dateien</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="139"/>
+        <source>Acquire</source>
+        <translation>Erfassen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="141"/>
+        <source>&amp;Edit</source>
+        <translation>&amp;Bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="149"/>
+        <source>Palette</source>
+        <translation>Palette</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="150"/>
+        <source>&amp;View</source>
+        <translation>&amp;Ansicht</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="152"/>
+        <source>Units</source>
+        <translation>Maßeinheit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="154"/>
+        <source>&amp;Image</source>
+        <translation>B&amp;ild</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="157"/>
+        <source>&amp;Layers</source>
+        <translation>&amp;Ebenen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="160"/>
+        <source>&amp;Adjustments</source>
+        <translation>&amp;Korrekturen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="161"/>
+        <source>Effe&amp;cts</source>
+        <translation>Effe&amp;kte</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="175"/>
+        <source>%1…</source>
+        <translation>%1 …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="242"/>
+        <source>(Empty)</source>
+        <translation>(leer)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="42"/>
+        <source>&amp;New…</source>
+        <translation>&amp;Neu …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="43"/>
+        <source>&amp;Open…</source>
+        <translation>Ö&amp;ffnen …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="44"/>
+        <source>Clear List</source>
+        <translation>Liste leeren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="45"/>
+        <source>From Scanner or Camera…</source>
+        <translation>Von Scanner oder Kamera …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="46"/>
+        <source>&amp;Save</source>
+        <translation>&amp;Speichern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="47"/>
+        <source>Save &amp;As…</source>
+        <translation>Speichern &amp;unter …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="48"/>
+        <source>Save All</source>
+        <translation>Alles speichern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="49"/>
+        <source>&amp;Print…</source>
+        <translation>&amp;Drucken …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="50"/>
+        <source>&amp;Close</source>
+        <translation>Schl&amp;ießen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="51"/>
+        <source>Close All</source>
+        <translation>Alle schließen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="52"/>
+        <source>E&amp;xit</source>
+        <translation>&amp;Beenden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="54"/>
+        <source>&amp;Undo</source>
+        <translation>&amp;Rückgängig</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="55"/>
+        <source>&amp;Redo</source>
+        <translation>&amp;Wiederholen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="56"/>
+        <source>Cu&amp;t</source>
+        <translation>&amp;Ausschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="57"/>
+        <source>&amp;Copy</source>
+        <translation>&amp;Kopieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="58"/>
+        <source>Copy Merged</source>
+        <translation>Reduziert kopieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="59"/>
+        <source>Copy Selection</source>
+        <translation>Auswahl kopieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="60"/>
+        <source>&amp;Paste</source>
+        <translation>&amp;Einfügen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="61"/>
+        <source>Paste into New Layer</source>
+        <translation>In neue Ebene einfügen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="62"/>
+        <source>Paste into New Image</source>
+        <translation>In neues Bild einfügen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="63"/>
+        <source>Replace</source>
+        <translation>Ersetzen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="64"/>
+        <source>Union</source>
+        <translation>Vereinigen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="65"/>
+        <source>Exclude</source>
+        <translation>Ausschließen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="66"/>
+        <source>Intersect</source>
+        <translation>Schnittmenge</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="67"/>
+        <source>Invert (XOR)</source>
+        <translation>Umkehren (XOR)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="68"/>
+        <source>Select &amp;All</source>
+        <translation>Alles a&amp;uswählen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="69"/>
+        <source>&amp;Deselect All</source>
+        <translation>Auswahl auf&amp;heben</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="70"/>
+        <source>&amp;Erase Selection</source>
+        <translation>Auswahl &amp;löschen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="71"/>
+        <source>&amp;Fill Selection</source>
+        <translation>Auswahl &amp;füllen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="71"/>
+        <source>Backspace</source>
+        <translation>Backspace</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="72"/>
+        <source>&amp;Invert Selection</source>
+        <translation>Auswahl umk&amp;ehren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="73"/>
+        <source>Offset Selection…</source>
+        <translation>Auswahl versetzen …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="74"/>
+        <source>Open…</source>
+        <translation>Öffnen …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="75"/>
+        <source>Save As…</source>
+        <translation>Speichern unter …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="76"/>
+        <source>Reset to Default</source>
+        <translation>Auf Standard zurücksetzen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="77"/>
+        <source>Open Palettes Folder</source>
+        <translation>Palettenordner öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="79"/>
+        <source>Zoom &amp;In</source>
+        <translation>&amp;Vergrößern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="80"/>
+        <source>Zoom &amp;Out</source>
+        <translation>Ver&amp;kleinern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="81"/>
+        <source>Zoom to &amp;Window</source>
+        <translation>&amp;Ganzes Bild</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="82"/>
+        <source>Zoom to Selection</source>
+        <translation>Auf Auswahl zoomen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="83"/>
+        <source>&amp;Actual Size</source>
+        <translation>&amp;Originalgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="84"/>
+        <source>&amp;Pixel Grid</source>
+        <translation>&amp;Pixel-Raster</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="85"/>
+        <source>&amp;Rulers</source>
+        <translation>&amp;Lineale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="86"/>
+        <source>Pixels</source>
+        <translation>Pixel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="87"/>
+        <source>Inches</source>
+        <translation>Zoll</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="88"/>
+        <source>Centimeters</source>
+        <translation>Zentimeter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="89"/>
+        <source>Full Screen</source>
+        <translation>Vollbild</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="90"/>
+        <source>Windows Outside the Main Window</source>
+        <translation>Fenster außerhalb des Hauptfensters</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="92"/>
+        <source>Crop to Se&amp;lection</source>
+        <translation>Auf Markierung &amp;zuschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="94"/>
+        <source>&amp;Resize…</source>
+        <translation>&amp;Größe ändern …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="95"/>
+        <source>Canvas Si&amp;ze…</source>
+        <translation>&amp;Leinwandgröße …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="96"/>
+        <source>Flip &amp;Horizontal</source>
+        <translation>&amp;Horizontal spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="97"/>
+        <source>Flip &amp;Vertical</source>
+        <translation>&amp;Vertikal spiegeln</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="331"/>
+        <source>Hex</source>
+        <translation>Hex</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="332"/>
+        <source>Hexadecimal value</source>
+        <translation>Hexadezimalwert</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="362"/>
+        <source>Opacity</source>
+        <translation>Deckfähigkeit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="362"/>
+        <source>Opacity</source>
+        <comment>color</comment>
+        <translation>Deckkraft</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="365"/>
+        <source>RGB</source>
+        <translation>RGB</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="368"/>
+        <source>HSV</source>
+        <translation>HSV</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="371"/>
+        <source>Transparency</source>
+        <translation>Transparenz</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="84"/>
+        <source>Color wheel</source>
+        <translation>Farbrad</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CurveEditors.cpp" line="37"/>
+        <source>Click: add point · Drag: move · Right-click: remove</source>
+        <translation>Klicken: Punkt setzen · Ziehen: verschieben · Rechtsklick: entfernen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/DesktopIntegration.cpp" line="132"/>
+        <source>No data directory</source>
+        <translation>Kein Datenverzeichnis</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1011"/>
+        <source>Pan / Rotate</source>
+        <translation>Kippen / Rotieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1016"/>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1024"/>
+        <source>Tiling</source>
+        <translation>Kachelmodus</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1121"/>
+        <source> Save Configuration</source>
+        <translation> speichern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1131"/>
+        <source>Settings</source>
+        <translation>Einstellungen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1133"/>
+        <source>Defaults</source>
+        <translation>Standardwerte</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1148"/>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1154"/>
+        <source>File size: …</source>
+        <translation>Dateigröße: …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="116"/>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1236"/>
+        <source>File size: error</source>
+        <translation>Dateigröße: Fehler</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1242"/>
+        <source>File size: </source>
+        <translation>Dateigröße: </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1298"/>
+        <source>About </source>
+        <translation>Über </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1307"/>
+        <source>Version %1 · Qt %2</source>
+        <translation>Version %1 · Qt %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1318"/>
+        <source>License</source>
+        <translation>Lizenz</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1320"/>
+        <source>Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Without any warranty.</source>
+        <translation>Freie Software unter der GNU General Public License, Version 3 oder neuer (GPL-3.0-or-later). Ohne jede Gewährleistung.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1326"/>
+        <source>Third parties</source>
+        <translation>Drittanbieter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1327"/>
+        <source>Qt (LGPL-3.0) · libpng (libpng-2.0) · libjpeg-turbo (IJG/BSD-3-Clause) · zlib (Zlib) · Inter (OFL-1.1)</source>
+        <translation>Qt (LGPL-3.0) · libpng (libpng-2.0) · libjpeg-turbo (IJG/BSD-3-Clause) · zlib (Zlib) · Inter (OFL-1.1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1335"/>
+        <source>Independent project, not affiliated with dotPDN LLC. Paint.NET is a trademark of dotPDN LLC.</source>
+        <translation>Unabhängiges Projekt, nicht verbunden mit dotPDN LLC. Paint.NET ist eine Marke von dotPDN LLC.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1353"/>
+        <source>Top: new color · bottom: previous color (click to restore)</source>
+        <translation>Oben: neue Farbe · unten: bisherige Farbe (Klick setzt zurück)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="139"/>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1393"/>
+        <source>New / Old</source>
+        <translation>Neu / Alt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="142"/>
+        <source> KB</source>
+        <translation> KB</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="145"/>
+        <source> MB</source>
+        <translation> MB</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="147"/>
+        <source> GB</source>
+        <translation> GB</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="226"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="227"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="279"/>
+        <source>Save changes?</source>
+        <translation>Änderungen speichern?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="280"/>
+        <source>“%1” has unsaved changes. Do you want to save them before closing?</source>
+        <translation>„%1“ enthält ungespeicherte Änderungen. Sollen sie vor dem Schließen gespeichert werden?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="282"/>
+        <source>Don't Save</source>
+        <translation>Nicht speichern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="282"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="338"/>
+        <source>Unsaved Changes</source>
+        <translation>Nicht gespeicherte Änderungen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="341"/>
+        <source>These images have unsaved changes. Click a thumbnail to show it in the main window.</source>
+        <translation>Diese Bilder enthalten ungespeicherte Änderungen. Ein Klick auf ein Vorschaubild zeigt es im Hauptfenster.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="382"/>
+        <source>Flatten image?</source>
+        <translation>Bild reduzieren?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="383"/>
+        <source>This file format does not support layers. Saving flattens all layers into one. You can undo this in the History window.</source>
+        <translation>Dieses Dateiformat unterstützt keine Ebenen. Zum Speichern werden alle Ebenen auf eine reduziert. Das lässt sich im Verlauf rückgängig machen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="394"/>
+        <source>New</source>
+        <translation>Neu</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="407"/>
+        <source>Width in pixels</source>
+        <translation>Breite in Pixeln</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="408"/>
+        <source>Height in pixels</source>
+        <translation>Höhe in Pixeln</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="411"/>
+        <source>Pixel size</source>
+        <translation>Pixelgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="424"/>
+        <source>Print size</source>
+        <translation>Druckgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="431"/>
+        <source>Resolution</source>
+        <translation>Auflösung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="432"/>
+        <source>Pixels/cm</source>
+        <translation>Pixel/cm</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="432"/>
+        <source>Pixels/inch</source>
+        <translation>Pixel/Zoll</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="433"/>
+        <source>Resolution unit</source>
+        <translation>Einheit der Auflösung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="439"/>
+        <source>Print size unit</source>
+        <translation>Einheit der Druckgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="440"/>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="442"/>
+        <source>Print width</source>
+        <translation>Druckbreite</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="443"/>
+        <source>Print height</source>
+        <translation>Druckhöhe</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="580"/>
+        <source> cm</source>
+        <translation> cm</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="580"/>
+        <source> in</source>
+        <translation> Zoll</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="590"/>
+        <source>%1 × %2 px · %3</source>
+        <translation>%1 × %2 px · %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="602"/>
+        <source>By percentage</source>
+        <translation>Prozentual</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="603"/>
+        <source>By absolute size</source>
+        <translation>Absolut</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="636"/>
+        <source>Options</source>
+        <translation>Optionen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="758"/>
+        <source>Fill</source>
+        <translation>Fülleffekt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="759"/>
+        <source>Primary color</source>
+        <translation>Grundfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="760"/>
+        <source>Black</source>
+        <translation>Schwarz</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="760"/>
+        <source>White</source>
+        <translation>Weiß</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="79"/>
+        <source>Maintain aspect ratio</source>
+        <translation>Seitenverhältnis beibehalten</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="821"/>
+        <source>Visible</source>
+        <translation>Sichtbar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="829"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="895"/>
+        <source>Drag to tilt the layer</source>
+        <translation>Ziehen, um die Ebene zu kippen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="982"/>
+        <source>Rotate</source>
+        <translation>Rotieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="983"/>
+        <source>Tilt direction</source>
+        <translation>Kipprichtung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="984"/>
+        <source>Tilt</source>
+        <translation>Kippen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="985"/>
+        <source>Pan horizontal</source>
+        <translation>Verschieben waagerecht</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="986"/>
+        <source>Pan vertical</source>
+        <translation>Verschieben senkrecht</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="115"/>
+        <source>Transfer map:</source>
+        <translation>Transferzuordnung:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="149"/>
+        <source>Tip: Click to add a control point, drag to move it, right-click to remove it.</source>
+        <translation>Tipp: Klicken setzt einen Kontrollpunkt, Ziehen verschiebt ihn, Rechtsklick entfernt ihn.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="196"/>
+        <source>Reset</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="251"/>
+        <source>Input</source>
+        <translation>Eingabe</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="252"/>
+        <source>Output</source>
+        <translation>Ausgabe</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="256"/>
+        <source>B</source>
+        <translation>B</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="256"/>
+        <source>G</source>
+        <translation>G</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="256"/>
+        <source>R</source>
+        <translation>R</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/EffectDialog.cpp" line="343"/>
+        <source>Auto</source>
+        <translation>Automatisch</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/FieldWidgets.h" line="111"/>
+        <source>Drag to move</source>
+        <translation>Ziehen, um zu verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="114"/>
+        <source>Print</source>
+        <translation>Drucken</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="119"/>
+        <source>The printer could not be reached.</source>
+        <translation>Der Drucker konnte nicht angesprochen werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="167"/>
+        <source>From Scanner or Camera</source>
+        <translation>Von Scanner oder Kamera</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="171"/>
+        <source>Acquire an image via SANE</source>
+        <translation>Bild über SANE einlesen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="173"/>
+        <source>Device:</source>
+        <translation>Gerät:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="174"/>
+        <source>Resolution:</source>
+        <translation>Auflösung:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="175"/>
+        <source>Color mode:</source>
+        <translation>Farbmodus:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="181"/>
+        <source>%1 dpi</source>
+        <translation>%1 dpi</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="185"/>
+        <source>Grayscale</source>
+        <translation>Graustufen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="188"/>
+        <source>Scan</source>
+        <translation>Scannen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="214"/>
+        <source>Searching for devices…</source>
+        <translation>Suche nach Geräten …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="227"/>
+        <source>No scanner was found.</source>
+        <translation>Es wurde kein Scanner gefunden.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="228"/>
+        <source>The device search failed.</source>
+        <translation>Die Gerätesuche ist fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="238"/>
+        <source>Scanning…</source>
+        <translation>Scanne …</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="246"/>
+        <source>The scan was cancelled.</source>
+        <translation>Der Scanvorgang wurde abgebrochen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="251"/>
+        <source>Scanning failed. %1</source>
+        <translation>Scannen fehlgeschlagen. %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Integration.cpp" line="280"/>
+        <source>Scanning requires SANE (program “scanimage”, package “sane-utils”).</source>
+        <translation>Zum Scannen wird SANE benötigt (Programm „scanimage“, Paket „sane-utils“).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/LineIcon.cpp" line="417"/>
+        <source>Invalid path: </source>
+        <translation>Ungültiger Pfad: </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1043"/>
+        <source>Untitled</source>
+        <translation>Unbenannt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1084"/>
+        <source>Open Palette</source>
+        <translation>Palette öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1085"/>
+        <source>Palettes (*.txt);;All Files (*)</source>
+        <translation>Paletten (*.txt);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1096"/>
+        <source>The palette could not be opened</source>
+        <translation>Palette konnte nicht geöffnet werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1102"/>
+        <source>Save Palette As</source>
+        <translation>Palette speichern unter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1104"/>
+        <source>Palettes (*.txt)</source>
+        <translation>Paletten (*.txt)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1118"/>
+        <source>The palette could not be saved</source>
+        <translation>Palette konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1160"/>
+        <source>Repeat %1</source>
+        <translation>Wiederholen: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1181"/>
+        <source>Import from File</source>
+        <translation>Aus Datei importieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1206"/>
+        <source>The image is larger than the canvas. What would you like to do?</source>
+        <translation>Das Bild ist größer als die Leinwand. Wie möchten Sie vorgehen?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1208"/>
+        <source>Keep canvas</source>
+        <translation>Leinwand beibehalten</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1220"/>
+        <source>The file could not be imported</source>
+        <translation>Datei konnte nicht importiert werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1272"/>
+        <source>Open or Import</source>
+        <translation>Öffnen oder importieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1274"/>
+        <source>Do you want to open the image, or add it as a new layer to the current image?</source>
+        <translation>Möchten Sie das Bild öffnen oder als neue Ebene zum aktuellen Bild hinzufügen?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1275"/>
+        <source>Do you want to open the images, or add them as new layers to the current image?</source>
+        <translation>Möchten Sie die Bilder öffnen oder als neue Ebenen zum aktuellen Bild hinzufügen?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1276"/>
+        <source>Add as Layers</source>
+        <translation>Als Ebenen hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1426"/>
+        <source>All Images (%1)</source>
+        <translation>Alle Bilder (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1427"/>
+        <source>All Files (*)</source>
+        <translation>Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1467"/>
+        <source>The file could not be opened</source>
+        <translation>Datei konnte nicht geöffnet werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1534"/>
+        <source>Untitled.</source>
+        <translation>Unbenannt.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1536"/>
+        <source>Save As</source>
+        <translation>Speichern unter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1578"/>
+        <source>The file could not be saved</source>
+        <translation>Datei konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="404"/>
+        <source>(unnamed)</source>
+        <translation>(ohne Namen)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="932"/>
+        <source>Paste</source>
+        <translation>Einfügen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="936"/>
+        <source>The clipboard does not contain an image.</source>
+        <translation>Die Zwischenablage enthält kein Bild.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="948"/>
+        <source>The image being pasted is larger than the canvas. What would you like to do?</source>
+        <translation>Das einzufügende Bild ist größer als die Leinwand. Wie möchten Sie vorgehen?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="949"/>
+        <source>Expand canvas</source>
+        <translation>Leinwand vergrößern</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="950"/>
+        <source>Keep canvas size</source>
+        <translation>Leinwandgröße beibehalten</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="314"/>
+        <source> (in progress)</source>
+        <translation> (in Arbeit)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="430"/>
+        <source>Go to Start</source>
+        <translation>Zum Anfang</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="431"/>
+        <source>Go to End</source>
+        <translation>Zum Ende</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="735"/>
+        <source>Less</source>
+        <translation>Weniger</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="735"/>
+        <source>More</source>
+        <translation>Mehr</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="749"/>
+        <source>Swap colors · X</source>
+        <translation>Farben tauschen · X</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="751"/>
+        <source>Black and white</source>
+        <translation>Schwarz und Weiß</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="757"/>
+        <source>Show color wheel and sliders</source>
+        <translation>Farbrad und Regler anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Panels.cpp" line="757"/>
+        <source>Show less</source>
+        <translation>Weniger anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/PropertyForm.cpp" line="360"/>
+        <source> X</source>
+        <translation> X</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/PropertyForm.cpp" line="361"/>
+        <source> Y</source>
+        <translation> Y</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="117"/>
+        <source>Canvas</source>
+        <translation>Leinwand</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="117"/>
+        <source>User Interface</source>
+        <translation>Benutzeroberfläche</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="118"/>
+        <source>Color Management</source>
+        <translation>Farbmanagement</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="118"/>
+        <source>Graphics</source>
+        <translation>Grafik</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="118"/>
+        <source>Pen &amp; Tablet</source>
+        <translation>Stift &amp; Tablett</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="119"/>
+        <source>Diagnostics</source>
+        <translation>Diagnose</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="165"/>
+        <source>Animations</source>
+        <translation>Animationen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="166"/>
+        <source>Translucent windows</source>
+        <translation>Transparente Fenster</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="167"/>
+        <source>Scroll beyond the edge of the image (overscroll)</source>
+        <translation>Scrollen über den Rand des Bildes (Overscroll)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="169"/>
+        <source>Automatically scroll when drawing at the edge of the window</source>
+        <translation>Automatisches Scrollen beim Zeichnen am Rand des Fensters</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="171"/>
+        <source>Automatically select the next visible layer after hiding a layer</source>
+        <translation>Wählen Sie die nächste sichtbare Ebene nach dem Ausblenden einer Ebene automatisch aus</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="175"/>
+        <source>Color scheme:</source>
+        <translation>Farbschema:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="178"/>
+        <source>Light</source>
+        <translation>Hell</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="179"/>
+        <source>Dark</source>
+        <translation>Dunkel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="181"/>
+        <source>“Default” follows the system appearance and accent color.</source>
+        <translation>„Standard“ folgt dem Erscheinungsbild und der Akzentfarbe des Systems.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="192"/>
+        <source>Language:</source>
+        <translation>Sprache:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="205"/>
+        <source>Changing the user interface language requires restarting %1.</source>
+        <translation>Die Änderung der Sprache der Benutzeroberfläche erfordert einen Neustart von %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="220"/>
+        <source>System Integration</source>
+        <translation>Systemintegration</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="221"/>
+        <source>This portable edition can register itself with the system: an entry in the applications menu, “Open With” for image files, opening .pdn files with %1 by default, and thumbnails in the file manager. Only your user profile is changed.</source>
+        <translation>Diese portable Ausgabe kann sich im System anmelden: Eintrag im Anwendungsmenü, „Öffnen mit“ für Bilddateien, .pdn-Dateien standardmäßig mit %1 öffnen und Vorschaubilder im Dateimanager. Es wird nur das Benutzerprofil geändert.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="231"/>
+        <source>Register with System</source>
+        <translation>Im System anmelden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="231"/>
+        <source>Unregister</source>
+        <translation>Abmelden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="232"/>
+        <source>✔ Registered</source>
+        <translation>✔ Angemeldet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="239"/>
+        <source>The file could not be written: </source>
+        <translation>Die Datei konnte nicht geschrieben werden: </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="248"/>
+        <source>ℹ If the file is moved or replaced by a new version, the registration follows it to the new location after the next start.</source>
+        <translation>ℹ Wird die Datei verschoben oder durch eine neue Version ersetzt, gilt die Anmeldung nach dem nächsten Start automatisch für den neuen Ort.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="257"/>
+        <source>Draw a shadow around the canvas</source>
+        <translation>Zeichne einen Schatten um die Leinwand</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="267"/>
+        <source>Use a custom color for the canvas border</source>
+        <translation>Eigene Farbe für den Leinwandrand verwenden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="274"/>
+        <source>Choose the canvas border color</source>
+        <translation>Farbe des Leinwandrands wählen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="281"/>
+        <source>Canvas border color</source>
+        <translation>Farbe des Leinwandrands</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="296"/>
+        <source>Transparency checkerboard brightness</source>
+        <translation>Transparenz Schachbrett Helligkeit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="330"/>
+        <source>You can choose which tool is active when %1 starts, and which default settings the toolbar items should have.</source>
+        <translation>Sie können auswählen, welches Werkzeug beim Starten von %1 aktiv ist, und welche Standardeinstellungen die Elemente der Symbolleiste haben sollten.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="334"/>
+        <source>Load from Toolbar</source>
+        <translation>Aus der Symbolleiste übernehmen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="361"/>
+        <source>Default tool:</source>
+        <translation>Standardtool:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="381"/>
+        <source>Brushes and fills</source>
+        <translation>Pinseln und füllen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="382"/>
+        <source>Shape and style</source>
+        <translation>Form und Stil</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="383"/>
+        <source>Selection</source>
+        <translation>Auswahl</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="384"/>
+        <source>Move pixels</source>
+        <translation>Pixel verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="387"/>
+        <source>Magic wand, paint bucket, and recolor</source>
+        <translation>Zauberstab, Farbeimer, und neu färben</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="388"/>
+        <source>Color picker</source>
+        <translation>Farbauswahl</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="389"/>
+        <source>Sampling</source>
+        <translation>Abtastung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="411"/>
+        <source>Use pen pressure</source>
+        <translation>Stiftdruck verwenden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="419"/>
+        <source>This enables pressure sensitivity for pens and drawing tablets (Paintbrush, Eraser, Clone Stamp and Recolor: brush width follows pressure). Disabling it may fix compatibility problems.</source>
+        <translation>Dies ermöglicht Druckempfindlichkeit für Stifte und Zeichentabletts (Pinsel, Radierer, Kopierstempel und Umfärben: Pinselbreite nach Druck). Durch Deaktivieren können Kompatibilitätsprobleme behoben werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="428"/>
+        <source>✔ Detected pens or drawing tablets: %1</source>
+        <translation>✔ Erkannte Stifte oder Zeichentabletts: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="429"/>
+        <source>⚠ No pens or drawing tablets were detected. (A pen is often only reported on first contact.)</source>
+        <translation>⚠ Es wurden keine Stifte oder Zeichentabletts erkannt. (Ein Stift wird oft erst bei der ersten Berührung gemeldet.)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="441"/>
+        <source>Use hardware acceleration for the user interface and canvas</source>
+        <translation>Verwenden Sie die Hardwarebeschleunigung für die Benutzeroberfläche und den Canvas</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="446"/>
+        <source>Not available yet: %1 currently renders the canvas, tools, adjustments and effects on the CPU.</source>
+        <translation>Noch nicht verfügbar: %1 zeichnet Leinwand, Werkzeuge, Korrekturen und Effekte derzeit auf dem Prozessor.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="450"/>
+        <source>Rendering device</source>
+        <translation>Rendering-Gerät</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="451"/>
+        <source>CPU with %1 threads (graphics system: %2)</source>
+        <translation>Prozessor mit %1 Threads (Grafiksystem: %2)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="465"/>
+        <source>Use image color profiles for display</source>
+        <translation>Farbprofile von Bildern bei der Anzeige berücksichtigen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="473"/>
+        <source>Images with an embedded color profile (e.g. Adobe RGB or Display P3) are converted to sRGB for display. The image data stays unchanged, and the profile is embedded again when saving.</source>
+        <translation>Bilder mit eingebettetem Farbprofil (z. B. Adobe RGB oder Display P3) werden für die Anzeige in sRGB umgerechnet. Die Bilddaten bleiben unverändert, und das Profil wird beim Speichern wieder eingebettet.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="478"/>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="480"/>
+        <source>ℹ The active image has no embedded color profile (sRGB).</source>
+        <translation>ℹ Das aktive Bild hat kein eingebettetes Farbprofil (sRGB).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="481"/>
+        <source>ℹ Color profile of the active image: %1</source>
+        <translation>ℹ Farbprofil des aktiven Bildes: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="483"/>
+        <source>ℹ %1 assumes sRGB for the screen. Colors may not be accurate if the display is not also configured for sRGB mode.</source>
+        <translation>ℹ %1 nimmt für den Bildschirm sRGB an. Die Farben sind möglicherweise nicht genau, wenn das Display nicht auch für den sRGB-Modus konfiguriert ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="487"/>
+        <source>ℹ HDR and wide color gamut displays are not supported.</source>
+        <translation>ℹ HDR und erweiterter Farbraum der Anzeige werden nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="503"/>
+        <source>Application</source>
+        <translation>Application</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="505"/>
+        <source>Qt version</source>
+        <translation>Qt version</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="506"/>
+        <source>Install type</source>
+        <translation>Install type</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="506"/>
+        <source>Installed</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="506"/>
+        <source>Portable</source>
+        <translation>Portable</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="507"/>
+        <source>Application directory</source>
+        <translation>Application directory</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="508"/>
+        <source>Current directory</source>
+        <translation>Current directory</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="510"/>
+        <source>Current date and time</source>
+        <translation>Current date and time</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="511"/>
+        <source>Operating system</source>
+        <translation>Operating system</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="512"/>
+        <source>Kernel</source>
+        <translation>Kernel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="513"/>
+        <source>CPU architecture</source>
+        <translation>CPU architecture</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="514"/>
+        <source>CPU threads</source>
+        <translation>CPU threads</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="516"/>
+        <source>Language</source>
+        <translation>Language</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="517"/>
+        <source>Platform</source>
+        <translation>Platform</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="518"/>
+        <source>%1x (%2 DPI)</source>
+        <translation>%1x (%2 DPI)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="518"/>
+        <source>UI Scaling</source>
+        <translation>UI Scaling</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="519"/>
+        <source>Color scheme</source>
+        <translation>Color scheme</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="524"/>
+        <source>Translucent Windows</source>
+        <translation>Translucent Windows</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="525"/>
+        <source>Pen pressure</source>
+        <translation>Stiftdruck</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="526"/>
+        <source>Color management</source>
+        <translation>Color management</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="530"/>
+        <source>Item</source>
+        <translation>Item</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="530"/>
+        <source>Value</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="539"/>
+        <source>Copy to Clipboard</source>
+        <translation>In die Zwischenablage kopieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="542"/>
+        <source>Open Log Folder</source>
+        <translation>Protokollordner öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="97"/>
+        <source>No</source>
+        <translation>Nein</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="97"/>
+        <source>Yes</source>
+        <translation>Ja</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="1125"/>
+        <source>Zoom level</source>
+        <translation>Zoomstufe</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="185"/>
+        <source>Minimize</source>
+        <translation>Minimieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="186"/>
+        <source>Maximize</source>
+        <translation>Maximieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="212"/>
+        <source>Restore</source>
+        <translation>Wiederherstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="308"/>
+        <source>Choose tool</source>
+        <translation>Werkzeug wählen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="337"/>
+        <source>Tool: </source>
+        <translation>Werkzeug: </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="442"/>
+        <source>Selection mode</source>
+        <translation>Auswahlmodus</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="443"/>
+        <source>Union (Ctrl)</source>
+        <translation>Vereinigen (Strg)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="444"/>
+        <source>Exclude (right click)</source>
+        <translation>Ausschließen (Rechtsklick)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="444"/>
+        <source>Intersect (Alt)</source>
+        <translation>Schnittmenge (Alt)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="445"/>
+        <source>Invert (Ctrl + right click)</source>
+        <translation>Umkehren (Strg + Rechtsklick)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="465"/>
+        <source>Hardness</source>
+        <translation>Härte</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="477"/>
+        <source>Antialiasing</source>
+        <translation>Glätten</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="477"/>
+        <source>Antialiasing off</source>
+        <translation>Ohne Glättung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="487"/>
+        <source>XOR</source>
+        <translation>XOR</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="497"/>
+        <source>Contiguous</source>
+        <translation>Zusammenhängend</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="497"/>
+        <source>Flood mode</source>
+        <translation>Flutmodus</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="497"/>
+        <source>Global</source>
+        <translation>Global</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="503"/>
+        <source>Layer</source>
+        <translation>Ebene</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="513"/>
+        <source>1 pixel</source>
+        <translation>1 Pixel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="515"/>
+        <source>Sampling size</source>
+        <translation>Abtastgröße</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="534"/>
+        <source>Linear (Reflected)</source>
+        <translation>Linear (gespiegelt)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="535"/>
+        <source>Conical</source>
+        <translation>Konisch</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="536"/>
+        <source>Spiral (Clockwise)</source>
+        <translation>Spirale (im Uhrzeigersinn)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="536"/>
+        <source>Spiral (Counter-Clockwise)</source>
+        <translation>Spirale (gegen den Uhrzeigersinn)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="558"/>
+        <source>Premultiplied</source>
+        <translation>Vormultipliziert</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="558"/>
+        <source>Straight</source>
+        <translation>Gerade</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="558"/>
+        <source>Straight</source>
+        <comment>alpha</comment>
+        <translation>Direkt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="563"/>
+        <source>Once</source>
+        <translation>Einmalig</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="563"/>
+        <source>Sampling</source>
+        <comment>color picker</comment>
+        <translation>Probennahme</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="570"/>
+        <source>Font</source>
+        <translation>Schriftart</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="586"/>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="595"/>
+        <source>Metric</source>
+        <translation>Metrik</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="596"/>
+        <source>Fixed (96 DPI)</source>
+        <translation>Fest (96 DPI)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="596"/>
+        <source>Points (image DPI)</source>
+        <translation>Punkte (Bild DPI)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="602"/>
+        <source>Bold</source>
+        <translation>Fett</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="602"/>
+        <source>Italic</source>
+        <translation>Kursiv</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="602"/>
+        <source>Strikeout</source>
+        <translation>Durchgestrichen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="602"/>
+        <source>Underline</source>
+        <translation>Unterstrichen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="625"/>
+        <source>Sharp (Classic)</source>
+        <translation>Scharf (Klassisch)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="625"/>
+        <source>Sharp (Modern)</source>
+        <translation>Scharf (Modern)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="625"/>
+        <source>Smooth</source>
+        <translation>Glatt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="631"/>
+        <source>Left align</source>
+        <translation>Linksbündig</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="631"/>
+        <source>Right align</source>
+        <translation>Rechtsbündig</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="652"/>
+        <source>Bézier</source>
+        <translation>Bézierpfad</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="652"/>
+        <source>Spline (Polyline)</source>
+        <translation>Spline-Pfad (Polygonzug)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="673"/>
+        <source>Flat</source>
+        <translation>Flach</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="674"/>
+        <source>Filled arrow</source>
+        <translation>Ausgefüllter Pfeil</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="674"/>
+        <source>Rounded</source>
+        <translation>Abgerundet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="676"/>
+        <source>Start</source>
+        <translation>Anfang</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="678"/>
+        <source>Dash</source>
+        <translation>Strich</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="679"/>
+        <source>Dashed</source>
+        <translation>Striche</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="679"/>
+        <source>Dotted</source>
+        <translation>Punktiert</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="679"/>
+        <source>Solid</source>
+        <translation>Durchgezogen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="680"/>
+        <source>Dash, dot</source>
+        <translation>Strich, Punkt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="680"/>
+        <source>Dash, dot, dot</source>
+        <translation>Strich, Punkt, Punkt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="682"/>
+        <source>End</source>
+        <translation>Ende</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="687"/>
+        <source>Style</source>
+        <translation>Stil</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="694"/>
+        <source>Draw filled shape</source>
+        <translation>Gefüllte Form zeichnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="694"/>
+        <source>Draw shape outline</source>
+        <translation>Umriss zeichnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="695"/>
+        <source>Draw filled shape with outline</source>
+        <translation>Gefüllte Form mit Umriss zeichnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="703"/>
+        <source>Shape</source>
+        <translation>Form</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="752"/>
+        <source>Transparency mode</source>
+        <translation>Transparenzverlauf</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="757"/>
+        <source>No repeat</source>
+        <translation>Keine Wiederholung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="757"/>
+        <source>Sawtooth repeat</source>
+        <translation>Zyklische Wiederholung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="758"/>
+        <source>Triangle repeat</source>
+        <translation>Reflektierende Wiederholung</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="765"/>
+        <source>Finish</source>
+        <translation>Fertigstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="766"/>
+        <source>Finish (Enter)</source>
+        <translation>Fertigstellen (Eingabe)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="934"/>
+        <source>Previous images</source>
+        <translation>Vorherige Bilder</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Shell.cpp" line="935"/>
+        <source>More images</source>
+        <translation>Weitere Bilder</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Widgets.cpp" line="338"/>
+        <source>Presets</source>
+        <translation>Voreinstellungen</translation>
+    </message>
+    <message>
+        <source>"%1" already exists. Do you want to replace it?</source>
+        <translation type="vanished">„%1“ ist bereits vorhanden. Möchten Sie die Datei ersetzen?</translation>
+    </message>
+    <message>
+        <source>%1 did not shut down properly. These images had unsaved changes and can be recovered:</source>
+        <translation type="vanished">%1 wurde nicht ordnungsgemäß beendet. Diese Bilder hatten ungespeicherte Änderungen und können wiederhergestellt werden:</translation>
+    </message>
+    <message>
+        <source>%1 did not shut down properly. This image had unsaved changes and can be recovered:</source>
+        <translation type="vanished">%1 wurde nicht ordnungsgemäß beendet. Dieses Bild hatte ungespeicherte Änderungen und kann wiederhergestellt werden:</translation>
+    </message>
+    <message>
+        <source>%1 × %1 Pixels</source>
+        <translation type="vanished">%1 × %1 Pixel</translation>
+    </message>
+    <message>
+        <source>(None)</source>
+        <translation type="vanished">(Keine)</translation>
+    </message>
+    <message>
+        <source>10 Percent</source>
+        <translation type="vanished">10 Prozent</translation>
+    </message>
+    <message>
+        <source>20 Percent</source>
+        <translation type="vanished">20 Prozent</translation>
+    </message>
+    <message>
+        <source>25 Percent</source>
+        <translation type="vanished">25 Prozent</translation>
+    </message>
+    <message>
+        <source>30 Percent</source>
+        <translation type="vanished">30 Prozent</translation>
+    </message>
+    <message>
+        <source>40 Percent</source>
+        <translation type="vanished">40 Prozent</translation>
+    </message>
+    <message>
+        <source>5 Percent</source>
+        <translation type="vanished">05 Prozent</translation>
+    </message>
+    <message>
+        <source>50 Percent</source>
+        <translation type="vanished">50 Prozent</translation>
+    </message>
+    <message>
+        <source>60 Percent</source>
+        <translation type="vanished">60 Prozent</translation>
+    </message>
+    <message>
+        <source>70 Percent</source>
+        <translation type="vanished">70 Prozent</translation>
+    </message>
+    <message>
+        <source>75 Percent</source>
+        <translation type="vanished">75 Prozent</translation>
+    </message>
+    <message>
+        <source>80 Percent</source>
+        <translation type="vanished">80 Prozent</translation>
+    </message>
+    <message>
+        <source>90 Percent</source>
+        <translation type="vanished">90 Prozent</translation>
+    </message>
+    <message>
+        <source>Add color to palette: then click a palette swatch</source>
+        <translation type="vanished">Farbe zur Palette hinzufügen: Klicken Sie danach auf ein Palettenfeld</translation>
+    </message>
+    <message>
+        <source>After Click</source>
+        <translation type="vanished">Nach dem Klick</translation>
+    </message>
+    <message>
+        <source>Any Size</source>
+        <translation type="vanished">Alle Größen</translation>
+    </message>
+    <message>
+        <source>Assign</source>
+        <translation type="vanished">Zuweisen</translation>
+    </message>
+    <message>
+        <source>Assign Color Profile</source>
+        <translation type="vanished">Farbprofil zuweisen</translation>
+    </message>
+    <message>
+        <source>Backward Diagonal</source>
+        <translation type="vanished">Ansteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Change Blend Mode</source>
+        <translation type="vanished">Mischmodus ändern</translation>
+    </message>
+    <message>
+        <source>Change Color</source>
+        <translation type="vanished">Farbe ändern</translation>
+    </message>
+    <message>
+        <source>Change Fill</source>
+        <translation type="vanished">Füllung ändern</translation>
+    </message>
+    <message>
+        <source>Change Flood Mode</source>
+        <translation type="vanished">Füll-Modus wechseln</translation>
+    </message>
+    <message>
+        <source>Change Sampling</source>
+        <translation type="vanished">Abtastung ändern</translation>
+    </message>
+    <message>
+        <source>Change Tolerance</source>
+        <translation type="vanished">Toleranz ändern</translation>
+    </message>
+    <message>
+        <source>Color Profile</source>
+        <translation type="vanished">Farbprofil</translation>
+    </message>
+    <message>
+        <source>Color Profile…</source>
+        <translation type="vanished">Farbprofil …</translation>
+    </message>
+    <message>
+        <source>Color profile could not be saved</source>
+        <translation type="vanished">Farbprofil konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <source>Color profile not supported</source>
+        <translation type="vanished">Farbprofil wird nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Color profiles (*.icc *.icm);;All files (*)</source>
+        <translation type="vanished">Farbprofile (*.icc *.icm);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <source>Color profiles (*.icc)</source>
+        <translation type="vanished">Farbprofile (*.icc)</translation>
+    </message>
+    <message>
+        <source>Confirm Save As</source>
+        <translation type="vanished">Speichern unter bestätigen</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation type="vanished">Konvertieren</translation>
+    </message>
+    <message>
+        <source>Convert Color Profile</source>
+        <translation type="vanished">Farbprofil konvertieren</translation>
+    </message>
+    <message>
+        <source>Current:</source>
+        <translation type="vanished">Aktuell:</translation>
+    </message>
+    <message>
+        <source>Dark Downward Diagonal</source>
+        <translation type="vanished">Dunkle absteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Dark Horizontal</source>
+        <translation type="vanished">Dunkle Horizontalen</translation>
+    </message>
+    <message>
+        <source>Dark Upward Diagonal</source>
+        <translation type="vanished">Dunkle ansteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Dark Vertical</source>
+        <translation type="vanished">Dunkle Vertikalen</translation>
+    </message>
+    <message>
+        <source>Dashed Downward Diagonal</source>
+        <translation type="vanished">Gestrichelte absteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Dashed Horizontal</source>
+        <translation type="vanished">Gestrichelte Horizontalen</translation>
+    </message>
+    <message>
+        <source>Dashed Upward Diagonal</source>
+        <translation type="vanished">Gestrichelte ansteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Dashed Vertical</source>
+        <translation type="vanished">Gestrichelte Vertikalen</translation>
+    </message>
+    <message>
+        <source>Detach as separate window</source>
+        <translation type="vanished">Als eigenes Fenster lösen</translation>
+    </message>
+    <message>
+        <source>Diagonal Brick</source>
+        <translation type="vanished">Diagonale Ziegel</translation>
+    </message>
+    <message>
+        <source>Diagonal Cross</source>
+        <translation type="vanished">Diagonale Kreuze</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation type="vanished">Verwerfen</translation>
+    </message>
+    <message>
+        <source>Display profile</source>
+        <translation type="vanished">Display profile</translation>
+    </message>
+    <message>
+        <source>Divot</source>
+        <translation type="vanished">Rasen</translation>
+    </message>
+    <message>
+        <source>Do not switch tool</source>
+        <translation type="vanished">Tool nicht wechseln</translation>
+    </message>
+    <message>
+        <source>Dock again</source>
+        <translation type="vanished">Wieder andocken</translation>
+    </message>
+    <message>
+        <source>Dotted Diamond</source>
+        <translation type="vanished">Gepunktete Rauten</translation>
+    </message>
+    <message>
+        <source>Dotted Grid</source>
+        <translation type="vanished">Gepunktetes Gitter</translation>
+    </message>
+    <message>
+        <source>Finish Paint Bucket</source>
+        <translation type="vanished">Farbeimer abschließen</translation>
+    </message>
+    <message>
+        <source>Fixed</source>
+        <translation type="vanished">Behoben</translation>
+    </message>
+    <message>
+        <source>Fixed Ratio</source>
+        <translation type="vanished">Festes Seitenverhältnis</translation>
+    </message>
+    <message>
+        <source>Fixed Size</source>
+        <translation type="vanished">Feste Größe</translation>
+    </message>
+    <message>
+        <source>Flip Horizontal (Image)</source>
+        <translation type="vanished">Horizontal kippen (Bild)</translation>
+    </message>
+    <message>
+        <source>Flip Vertical (Image)</source>
+        <translation type="vanished">Vertikal kippen (Bild)</translation>
+    </message>
+    <message>
+        <source>For display, images are converted from their color profile (embedded, otherwise sRGB) to the screen profile assigned in the system (colord). The image data stays unchanged, and the profile is embedded again when saving.</source>
+        <translation type="vanished">Bilder werden für die Anzeige aus ihrem Farbprofil (eingebettet, sonst sRGB) in das Profil des Bildschirms umgerechnet, das im System zugewiesen ist (colord). Die Bilddaten bleiben unverändert, und das Profil wird beim Speichern wieder eingebettet.</translation>
+    </message>
+    <message>
+        <source>Forward Diagonal</source>
+        <translation type="vanished">Absteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Gamma Corrected</source>
+        <translation type="vanished">Gammakorrigiert</translation>
+    </message>
+    <message>
+        <source>Gamma Mode</source>
+        <translation type="vanished">Gamma-Modus</translation>
+    </message>
+    <message>
+        <source>Go to Bottom Layer</source>
+        <translation type="vanished">Gehe zur untersten Ebene</translation>
+    </message>
+    <message>
+        <source>Go to Layer Above</source>
+        <translation type="vanished">Gehe zu Ebene oben</translation>
+    </message>
+    <message>
+        <source>Go to Layer Below</source>
+        <translation type="vanished">Gehe zu Ebene unten</translation>
+    </message>
+    <message>
+        <source>Go to Top Layer</source>
+        <translation type="vanished">Gehe zur obersten Ebene</translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation type="vanished">Horizontal</translation>
+    </message>
+    <message>
+        <source>Horizontal Brick</source>
+        <translation type="vanished">Horizontale Ziegel</translation>
+    </message>
+    <message>
+        <source>Ignore Gamma</source>
+        <translation type="vanished">Gamma ignorieren</translation>
+    </message>
+    <message>
+        <source>Image could not be recovered</source>
+        <translation type="vanished">Bild konnte nicht wiederhergestellt werden</translation>
+    </message>
+    <message>
+        <source>Improved</source>
+        <translation type="vanished">Verbessert</translation>
+    </message>
+    <message>
+        <source>In development (%1)</source>
+        <translation type="vanished">In Entwicklung (%1)</translation>
+    </message>
+    <message>
+        <source>Large Checker Board</source>
+        <translation type="vanished">Schachbrett (groß)</translation>
+    </message>
+    <message>
+        <source>Large Confetti</source>
+        <translation type="vanished">Konfetti (groß)</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation type="vanished">Später</translation>
+    </message>
+    <message>
+        <source>Less &lt;&lt;</source>
+        <translation type="vanished">Weniger &lt;&lt;</translation>
+    </message>
+    <message>
+        <source>Light Downward Diagonal</source>
+        <translation type="vanished">Schmale absteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Light Horizontal</source>
+        <translation type="vanished">Schmale Horizontalen</translation>
+    </message>
+    <message>
+        <source>Light Upward Diagonal</source>
+        <translation type="vanished">Schmale ansteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Light Vertical</source>
+        <translation type="vanished">Schmale Vertikalen</translation>
+    </message>
+    <message>
+        <source>Load Color Profile</source>
+        <translation type="vanished">Farbprofil laden</translation>
+    </message>
+    <message>
+        <source>Load profile from file</source>
+        <translation type="vanished">Profil aus Datei laden</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="vanished">Max</translation>
+    </message>
+    <message>
+        <source>More &gt;&gt;</source>
+        <translation type="vanished">Mehr &gt;&gt;</translation>
+    </message>
+    <message>
+        <source>More options to the left</source>
+        <translation type="vanished">Weitere Optionen links</translation>
+    </message>
+    <message>
+        <source>More options to the right</source>
+        <translation type="vanished">Weitere Optionen rechts</translation>
+    </message>
+    <message>
+        <source>Move Layer to Bottom</source>
+        <translation type="vanished">Ebene nach ganz unten verschieben</translation>
+    </message>
+    <message>
+        <source>Move Layer to Top</source>
+        <translation type="vanished">Ebene nach ganz oben verschieben</translation>
+    </message>
+    <message>
+        <source>Move Origin</source>
+        <translation type="vanished">Ursprung verschieben</translation>
+    </message>
+    <message>
+        <source>Narrow Horizontal</source>
+        <translation type="vanished">Enge Horizontalen</translation>
+    </message>
+    <message>
+        <source>Narrow Vertical</source>
+        <translation type="vanished">Enge Vertikalen</translation>
+    </message>
+    <message>
+        <source>New color profile</source>
+        <translation type="vanished">Neues Farbprofil</translation>
+    </message>
+    <message>
+        <source>New:</source>
+        <translation type="vanished">Neu:</translation>
+    </message>
+    <message>
+        <source>No entries yet.</source>
+        <translation type="vanished">Noch keine Einträge.</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="vanished">Aus</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation type="vanished">Ein</translation>
+    </message>
+    <message>
+        <source>Open Palettes Folder…</source>
+        <translation type="vanished">Palettenordner öffnen …</translation>
+    </message>
+    <message>
+        <source>Outlined Diamond</source>
+        <translation type="vanished">Rauten</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation type="vanished">Seiten</translation>
+    </message>
+    <message>
+        <source>Palettes</source>
+        <translation type="vanished">Paletten</translation>
+    </message>
+    <message>
+        <source>Pick a color from the screen</source>
+        <translation type="vanished">Farbe vom Bildschirm aufnehmen</translation>
+    </message>
+    <message>
+        <source>Plaid</source>
+        <translation type="vanished">Karo</translation>
+    </message>
+    <message>
+        <source>Profile cannot be read</source>
+        <translation type="vanished">Profil nicht lesbar</translation>
+    </message>
+    <message>
+        <source>Profile type not supported (RGB matrix profiles only), shown as sRGB</source>
+        <translation type="vanished">Profiltyp nicht unterstützt (nur RGB-Matrix-Profile), Anzeige als sRGB</translation>
+    </message>
+    <message>
+        <source>Recover images?</source>
+        <translation type="vanished">Bilder wiederherstellen?</translation>
+    </message>
+    <message>
+        <source>Reset Window Positions</source>
+        <translation type="vanished">Fensterpositionen zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Reset to Default Palette</source>
+        <translation type="vanished">Standardpalette wiederherstellen</translation>
+    </message>
+    <message>
+        <source>Rotate 180° (Image)</source>
+        <translation type="vanished">180° (alle) Drehen</translation>
+    </message>
+    <message>
+        <source>Save Color Profile</source>
+        <translation type="vanished">Farbprofil speichern</translation>
+    </message>
+    <message>
+        <source>Save Current Palette As…</source>
+        <translation type="vanished">Aktuelle Palette speichern unter …</translation>
+    </message>
+    <message>
+        <source>Save current profile</source>
+        <translation type="vanished">Aktuelles Profil speichern</translation>
+    </message>
+    <message>
+        <source>Shingle</source>
+        <translation type="vanished">Dachziegel</translation>
+    </message>
+    <message>
+        <source>Single Pixel</source>
+        <translation type="vanished">Einzelne Pixel</translation>
+    </message>
+    <message>
+        <source>Small Checker Board</source>
+        <translation type="vanished">Schachbrett (klein)</translation>
+    </message>
+    <message>
+        <source>Small Confetti</source>
+        <translation type="vanished">Konfetti (klein)</translation>
+    </message>
+    <message>
+        <source>Small Grid</source>
+        <translation type="vanished">Kariert (klein)</translation>
+    </message>
+    <message>
+        <source>Solid Color</source>
+        <translation type="vanished">Volltonfarbe</translation>
+    </message>
+    <message>
+        <source>Solid Diamond</source>
+        <translation type="vanished">Gefüllte Rauten</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation type="vanished">Abstand</translation>
+    </message>
+    <message>
+        <source>Sphere</source>
+        <translation type="vanished">Kugeln</translation>
+    </message>
+    <message>
+        <source>Swap width and height</source>
+        <translation type="vanished">Breite und Höhe tauschen</translation>
+    </message>
+    <message>
+        <source>Switch to Pencil tool</source>
+        <translation type="vanished">Zum Bleistifttool wechseln</translation>
+    </message>
+    <message>
+        <source>Switch to previous tool</source>
+        <translation type="vanished">Zum vorherigen Tool wechseln</translation>
+    </message>
+    <message>
+        <source>This color profile cannot be converted (RGB matrix profiles only).</source>
+        <translation type="vanished">Dieses Farbprofil kann nicht umgerechnet werden (nur RGB-Matrix-Profile).</translation>
+    </message>
+    <message>
+        <source>Toggle Layer Visibility</source>
+        <translation type="vanished">Ebenen-Sichtbarkeit umschalten</translation>
+    </message>
+    <message>
+        <source>Trellis</source>
+        <translation type="vanished">Gitter</translation>
+    </message>
+    <message>
+        <source>Version %1 · %2</source>
+        <translation type="vanished">Version %1 · %2</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation type="vanished">Vertikal</translation>
+    </message>
+    <message>
+        <source>Weave</source>
+        <translation type="vanished">Gewebe</translation>
+    </message>
+    <message>
+        <source>What changed in %1</source>
+        <translation type="vanished">Was sich in %1 geändert hat</translation>
+    </message>
+    <message>
+        <source>What's New</source>
+        <translation type="vanished">Neuigkeiten</translation>
+    </message>
+    <message>
+        <source>What's New …</source>
+        <translation type="vanished">Neuigkeiten …</translation>
+    </message>
+    <message>
+        <source>Wide Downward Diagonal</source>
+        <translation type="vanished">Breite absteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Wide Upward Diagonal</source>
+        <translation type="vanished">Breite ansteigende Diagonalen</translation>
+    </message>
+    <message>
+        <source>Zig Zag</source>
+        <translation type="vanished">Zickzack</translation>
+    </message>
+    <message>
+        <source>“%1” is not an RGB matrix profile.</source>
+        <translation type="vanished">„%1“ ist kein RGB-Matrix-Profil.</translation>
+    </message>
+    <message>
+        <source>• %1 (never saved), as of %2</source>
+        <translation type="vanished">• %1 (nie gespeichert), Stand %2</translation>
+    </message>
+    <message>
+        <source>• %1, as of %2
+   %3</source>
+        <translation type="vanished">• %1, Stand %2
+   %3</translation>
+    </message>
+    <message>
+        <source>ℹ No color profile is assigned to the screen; %1 assumes sRGB. A profile can be assigned in the system settings under “Color”.</source>
+        <translation type="vanished">ℹ Dem Bildschirm ist kein Farbprofil zugewiesen; %1 nimmt sRGB an. Ein Profil lässt sich in den Systemeinstellungen unter „Farben“ zuweisen.</translation>
+    </message>
+    <message>
+        <source>ℹ Screen color profile: %1</source>
+        <translation type="vanished">ℹ Farbprofil des Bildschirms: %1</translation>
+    </message>
+    <message>
+        <source>ℹ Screen color profile: %1 – %2</source>
+        <translation type="vanished">ℹ Farbprofil des Bildschirms: %1 – %2</translation>
+    </message>
+</context>
+</TS>

@@ -30,9 +30,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ clang python3 \
+            cmake ninja-build g++ clang python3 pkgconf \
             qt6-base-dev qt6-base-dev-tools libgl-dev \
-            libpng-dev libjpeg-turbo8-dev zlib1g-dev
+            libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}

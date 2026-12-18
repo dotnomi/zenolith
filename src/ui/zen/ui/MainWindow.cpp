@@ -19,6 +19,7 @@
 #include <zen/ui/SettingsDialog.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Translate.h>
 
 #include <QAction>
 #include <QActionGroup>
@@ -99,7 +100,7 @@ QString extensionPatterns(const io::FileTypeInfo& info) {
 }
 
 QString filterFor(const io::FileTypeInfo& info) {
-    return QStringLiteral("%1 (%2)").arg(QString::fromStdString(info.name), extensionPatterns(info));
+    return QStringLiteral("%1 (%2)").arg(tx(info.name), extensionPatterns(info));
 }
 
 } // namespace
@@ -365,6 +366,7 @@ void MainWindow::applySettings(const AppSettings& settings, bool applyTheme) {
     }
     options.checkerBrightness = settings.checkerBrightness;
     options.tabletPressure = settings.tabletPressure;
+    options.colorManagement = settings.colorManagement;
     canvas()->setOptions(options);
     // Repaint everything (colors, translucent panels)
     for (QWidget* w : QApplication::allWidgets()) {
@@ -393,6 +395,14 @@ void MainWindow::showSettings(int page) {
     hooks.apply = [this](const AppSettings& s) { applySettings(s, true); };
     hooks.currentToolSettings = [this] { return canvas()->settings(); };
     hooks.currentTool = [this] { return m_toolId; };
+    hooks.imageProfile = [this] {
+        const core::Document* doc = document();
+        if (!doc || doc->metadata().iccProfile.empty()) {
+            return QString();
+        }
+        const QString name = QString::fromStdString(core::iccDescription(doc->metadata().iccProfile));
+        return name.isEmpty() ? tx("(unnamed)") : name;
+    };
     SettingsDialog dialog(m_appSettings, std::move(hooks), this);
     dialog.setPage(page);
     dialog.exec();
@@ -728,7 +738,7 @@ void MainWindow::setTool(const QString& id) {
     const tools::ToolInfo info = tool->info();
     m_toolsPanel->setCurrentTool(id);
     m_optionsBar->setTool(info);
-    m_statusBar->setToolHint(QString::fromStdString(info.iconName), QString::fromStdString(info.statusHint));
+    m_statusBar->setToolHint(QString::fromStdString(info.iconName), tx(info.statusHint));
 }
 
 // --- Document ---------------------------------------------------------------------------------
@@ -919,11 +929,11 @@ void MainWindow::paste(PasteTarget target) {
             image = core::ImageBuffer(loaded->size());
             image.pixels = core::flatten(*loaded);
         } catch (const std::exception& e) {
-            showError(this, QStringLiteral("Paste"), QString::fromUtf8(e.what()));
+            showError(this, tx("Paste"), tx(e.what()));
             return;
         }
     } else {
-        showError(this, QStringLiteral("Paste"), QStringLiteral("The clipboard does not contain an image."));
+        showError(this, tx("Paste"), tx("The clipboard does not contain an image."));
         return;
     }
     if (target == PasteTarget::NewImage || !m_document) {
@@ -934,11 +944,10 @@ void MainWindow::paste(PasteTarget target) {
     const core::Size canvasSize = m_document->size();
     if (image.width() > canvasSize.width || image.height() > canvasSize.height) {
         // DLG-PASTE-SIZE ⚠︎ wording not verified against the original
-        const int choice = showMessage(this, QStringLiteral("Paste"),
-                                       QStringLiteral("The image being pasted is larger than the canvas. What "
-                                                      "would you like to do?"),
-                                       {QStringLiteral("Expand canvas"),
-                                        QStringLiteral("Keep canvas size"), QStringLiteral("Cancel")});
+        const int choice = showMessage(this, tx("Paste"),
+                                       tx("The image being pasted is larger than the canvas. What would you like to do?"),
+                                       {tx("Expand canvas"),
+                                        tx("Keep canvas size"), tx("Cancel")});
         if (choice < 0 || choice == 2) {
             return;
         }
@@ -1031,7 +1040,7 @@ void MainWindow::saveAll() {
 }
 
 QString MainWindow::imageName(const OpenImage& image) const {
-    return image.path.isEmpty() ? QStringLiteral("Untitled") : QFileInfo(image.path).fileName();
+    return image.path.isEmpty() ? tx("Untitled") : QFileInfo(image.path).fileName();
 }
 
 void MainWindow::updateTab(int index) {
@@ -1072,8 +1081,8 @@ QString MainWindow::paletteFolder() {
 }
 
 void MainWindow::openPalette() {
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Open Palette"), paletteFolder(),
-                                                      QStringLiteral("Palettes (*.txt);;All Files (*)"));
+    const QString path = QFileDialog::getOpenFileName(this, tx("Open Palette"), paletteFolder(),
+                                                      tx("Palettes (*.txt);;All Files (*)"));
     if (path.isEmpty()) {
         return;
     }
@@ -1084,15 +1093,15 @@ void MainWindow::openPalette() {
         }
         m_colorsPanel->setPalette(colors);
     } catch (const std::exception& e) {
-        showError(this, QStringLiteral("The palette could not be opened"),
-                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
+        showError(this, tx("The palette could not be opened"),
+                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), tx(e.what())));
     }
 }
 
 void MainWindow::savePaletteAs() {
-    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Save Palette As"),
+    QString path = QFileDialog::getSaveFileName(this, tx("Save Palette As"),
                                                 paletteFolder() + QStringLiteral("/Palette.txt"),
-                                                QStringLiteral("Palettes (*.txt)"));
+                                                tx("Palettes (*.txt)"));
     if (path.isEmpty()) {
         return;
     }
@@ -1106,8 +1115,8 @@ void MainWindow::savePaletteAs() {
         }
         io::writePaletteFile(toFsPath(path), colors);
     } catch (const std::exception& e) {
-        showError(this, QStringLiteral("The palette could not be saved"),
-                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
+        showError(this, tx("The palette could not be saved"),
+                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), tx(e.what())));
     }
 }
 
@@ -1148,7 +1157,7 @@ void MainWindow::runEffect(const effects::Effect& effect, bool repeat) {
     runEffectInteractive(effect, *m_document, env, this, repeat);
     if (const effects::Effect* last = lastEffect()) {
         actions().action(QStringLiteral("FX-MISC-01"))
-            ->setText(QStringLiteral("Repeat %1").arg(QString::fromStdString(last->info().name)));
+            ->setText(tx("Repeat %1").arg(tx(last->info().name)));
     }
     updateActionStates();
 }
@@ -1169,7 +1178,7 @@ void MainWindow::importLayerFromFile() {
     }
     const QString dir = currentPath().isEmpty() ? QString() : QFileInfo(currentPath()).absolutePath();
     const QStringList paths =
-        QFileDialog::getOpenFileNames(this, QStringLiteral("Import from File"), dir, openFilter());
+        QFileDialog::getOpenFileNames(this, tx("Import from File"), dir, openFilter());
     if (!paths.isEmpty()) {
         importLayers(paths);
     }
@@ -1193,11 +1202,10 @@ void MainWindow::importLayers(const QStringList& paths) {
             core::ImageBuffer image(loaded->size());
             image.pixels = core::flatten(*loaded);
             if (!grow && (image.width() > m_document->size().width || image.height() > m_document->size().height)) {
-                const int choice = showMessage(this, QStringLiteral("Import from File"),
-                                               QStringLiteral("The image is larger than the canvas. What would you "
-                                                              "like to do?"),
-                                               {QStringLiteral("Expand canvas"),
-                                                QStringLiteral("Keep canvas")});
+                const int choice = showMessage(this, tx("Import from File"),
+                                               tx("The image is larger than the canvas. What would you like to do?"),
+                                               {tx("Expand canvas"),
+                                                tx("Keep canvas")});
                 if (choice < 0) {
                     return;
                 }
@@ -1209,8 +1217,8 @@ void MainWindow::importLayers(const QStringList& paths) {
                 canvas()->fitIfLarger();
             }
         } catch (const std::exception& e) {
-            showError(this, QStringLiteral("The file could not be imported"),
-                      QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
+            showError(this, tx("The file could not be imported"),
+                      QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), tx(e.what())));
         }
     }
 }
@@ -1261,13 +1269,11 @@ void MainWindow::dropEvent(QDropEvent* event) {
     const bool overTabs = m_tabs->rect().contains(m_tabs->mapFrom(this, event->position().toPoint()));
     bool asLayers = false;
     if (m_document && !overTabs) {
-        const int choice = showMessage(this, QStringLiteral("Open or Import"),
+        const int choice = showMessage(this, tx("Open or Import"),
                                        files.size() == 1
-                                           ? QStringLiteral("Do you want to open the image, or add it as a new "
-                                                            "layer to the current image?")
-                                           : QStringLiteral("Do you want to open the images, or add them as new "
-                                                            "layers to the current image?"),
-                                       {QStringLiteral("Open"), QStringLiteral("Add as Layers")});
+                                           ? tx("Do you want to open the image, or add it as a new layer to the current image?")
+                                           : tx("Do you want to open the images, or add them as new layers to the current image?"),
+                                       {tx("Open"), tx("Add as Layers")});
         if (choice < 0) {
             return;
         }
@@ -1417,14 +1423,14 @@ QString MainWindow::openFilter() const {
         all << extensionPatterns(type->info());
         filters << filterFor(type->info());
     }
-    filters.prepend(QStringLiteral("All Images (%1)").arg(all.join(u' ')));
-    filters << QStringLiteral("All Files (*)");
+    filters.prepend(tx("All Images (%1)").arg(all.join(u' ')));
+    filters << tx("All Files (*)");
     return filters.join(QStringLiteral(";;"));
 }
 
 void MainWindow::showOpenDialog() {
     const QString dir = currentPath().isEmpty() ? QString() : QFileInfo(currentPath()).absolutePath();
-    const QStringList paths = QFileDialog::getOpenFileNames(this, QStringLiteral("Open"), dir, openFilter());
+    const QStringList paths = QFileDialog::getOpenFileNames(this, tx("Open"), dir, openFilter());
     for (const QString& path : paths) {
         openFile(path);
     }
@@ -1458,8 +1464,8 @@ bool MainWindow::openFile(const QString& path) {
         addRecentFile(absolute);
         return true;
     } catch (const std::exception& e) {
-        showError(this, QStringLiteral("The file could not be opened"),
-                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
+        showError(this, tx("The file could not be opened"),
+                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), tx(e.what())));
         return false;
     }
 }
@@ -1525,9 +1531,9 @@ bool MainWindow::saveAs() {
     QString selected = saveFilter(*current);
     QString suggestion = m_current->path;
     if (suggestion.isEmpty()) {
-        suggestion = QStringLiteral("Untitled.") + QString::fromStdString(current->info().extensions.front());
+        suggestion = tx("Untitled.") + QString::fromStdString(current->info().extensions.front());
     }
-    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Save As"), suggestion,
+    QString path = QFileDialog::getSaveFileName(this, tx("Save As"), suggestion,
                                                 filters.join(QStringLiteral(";;")), &selected);
     if (path.isEmpty()) {
         return false;
@@ -1569,8 +1575,8 @@ bool MainWindow::saveTo(const QString& path, const io::FileType& type, bool askO
         const io::Bytes bytes = type.save(*m_document, options);
         io::writeFileAtomic(toFsPath(path), bytes);
     } catch (const std::exception& e) {
-        showError(this, QStringLiteral("The file could not be saved"),
-                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), QString::fromUtf8(e.what())));
+        showError(this, tx("The file could not be saved"),
+                  QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), tx(e.what())));
         return false;
     }
     m_document->history().setClean();

@@ -9,6 +9,7 @@ add_library(zen_core STATIC
     zen/core/History.cpp zen/core/History.h
     zen/core/ImageOperations.cpp zen/core/ImageOperations.h
     zen/core/Layer.h
+    zen/core/Metadata.cpp zen/core/Metadata.h
     zen/core/LayerOperations.cpp zen/core/LayerOperations.h
     zen/core/Property.cpp zen/core/Property.h
     zen/core/Quantize.cpp zen/core/Quantize.h
@@ -23,6 +24,7 @@ add_library(zen_core STATIC
     zen/core/TileDiffHistoryItem.cpp zen/core/TileDiffHistoryItem.h
     zen/core/TiledSurface.cpp zen/core/TiledSurface.h
     zen/core/Transform.cpp zen/core/Transform.h
+    zen/core/Translate.cpp zen/core/Translate.h
 )
 target_include_directories(zen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)

@@ -1,0 +1,2 @@
+# Never put build folders and Git metadata into the source package
+extend-diff-ignore = "^(build|build-.*)/"

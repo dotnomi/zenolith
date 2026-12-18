@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // PNG: reading via the simplified libpng API, writing via the full API (palette,
-// bit depths 1–32, interlacing). Resolution (pHYs) is evaluated separately when reading.
+// bit depths 1–32, interlacing). Resolution (pHYs) and metadata (iCCP, eXIf, XMP) are
+// read directly from the chunks when loading.
 #include <zen/core/Compositor.h>
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/io/SaveOptions.h>
@@ -50,6 +51,55 @@ std::pair<double, double> readDpi(ByteSpan data) {
     return {0.0, 0.0};
 }
 
+/// Reads color profile (iCCP), EXIF (eXIf) and XMP (iTXt "XML:com.adobe.xmp") from the chunks.
+/// Damaged metadata is skipped; the image itself stays readable.
+core::ImageMetadata readMetadata(ByteSpan data) {
+    core::ImageMetadata meta;
+    std::size_t pos = kSignature.size();
+    while (pos + 12 <= data.size()) {
+        const std::uint32_t len = readBE32(data.data() + pos);
+        if (len > data.size() - pos - 12) {
+            break;
+        }
+        const std::uint8_t* type = data.data() + pos + 4;
+        const std::uint8_t* body = type + 4;
+        const ByteSpan chunk(body, len);
+        if (std::memcmp(type, "IEND", 4) == 0) {
+            break;
+        }
+        try {
+            if (std::memcmp(type, "iCCP", 4) == 0 && meta.iccProfile.empty()) {
+                const auto* nul = static_cast<const std::uint8_t*>(std::memchr(body, 0, std::min<std::size_t>(len, 80)));
+                if (nul != nullptr && std::size_t(nul - body) + 2 <= len && nul[1] == 0) {
+                    meta.iccProfile = inflateZlib(chunk.subspan(std::size_t(nul - body) + 2), 16u << 20);
+                }
+            } else if (std::memcmp(type, "eXIf", 4) == 0 && meta.exif.empty()) {
+                meta.exif.assign(chunk.begin(), chunk.end());
+            } else if (std::memcmp(type, "iTXt", 4) == 0 && meta.xmp.empty()) {
+                static constexpr char kKey[] = "XML:com.adobe.xmp";
+                if (len > sizeof kKey + 2 && std::memcmp(body, kKey, sizeof kKey) == 0) {
+                    // keyword\0, compression flag, method, language\0, translated keyword\0, text
+                    std::size_t p = sizeof kKey;
+                    const bool compressed = body[p] != 0;
+                    p += 2;
+                    for (int field = 0; field < 2 && p < len; ++field) {
+                        const auto* end = static_cast<const std::uint8_t*>(std::memchr(body + p, 0, len - p));
+                        p = end ? std::size_t(end - body) + 1 : len;
+                    }
+                    if (p <= len) {
+                        const Bytes text = compressed ? inflateZlib(chunk.subspan(p)) : Bytes(body + p, body + len);
+                        meta.xmp.assign(text.begin(), text.end());
+                    }
+                }
+            }
+        } catch (const FormatError&) {
+            // ignore metadata
+        }
+        pos += 12 + len;
+    }
+    return meta;
+}
+
 /// Input for the writer: fully prepared rows.
 struct PngData {
     int width = 0;
@@ -63,6 +113,7 @@ struct PngData {
     std::vector<png_byte> trns;
     double dpiX = 96;
     double dpiY = 96;
+    const core::ImageMetadata* metadata = nullptr;
 };
 
 void writeCallback(png_structp png, png_bytep data, png_size_t length) {
@@ -104,6 +155,7 @@ bool writePng(const PngData& in, Bytes& out, std::string& error) {
         return false;
     }
     png_set_write_fn(png, &out, writeCallback, flushCallback);
+    png_set_benign_errors(png, 1); // only report questionable ICC profiles, do not abort
     png_set_IHDR(png, info, png_uint_32(in.width), png_uint_32(in.height), in.bitDepth, in.colorType,
                  in.interlace ? PNG_INTERLACE_ADAM7 : PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
                  PNG_FILTER_TYPE_DEFAULT);
@@ -115,6 +167,24 @@ bool writePng(const PngData& in, Bytes& out, std::string& error) {
     }
     png_set_pHYs(png, info, png_uint_32(std::lround(in.dpiX / kInchesPerMeter)),
                  png_uint_32(std::lround(in.dpiY / kInchesPerMeter)), PNG_RESOLUTION_METER);
+    png_text xmpText{};
+    if (in.metadata != nullptr) {
+        const core::ImageMetadata& m = *in.metadata;
+        if (!m.iccProfile.empty()) {
+            png_set_iCCP(png, info, "ICC Profile", PNG_COMPRESSION_TYPE_BASE, m.iccProfile.data(),
+                         png_uint_32(m.iccProfile.size()));
+        }
+        if (!m.exif.empty()) {
+            png_set_eXIf_1(png, info, png_uint_32(m.exif.size()), const_cast<png_bytep>(m.exif.data()));
+        }
+        if (!m.xmp.empty()) {
+            xmpText.compression = PNG_ITXT_COMPRESSION_NONE;
+            xmpText.key = const_cast<png_charp>("XML:com.adobe.xmp");
+            xmpText.text = const_cast<png_charp>(m.xmp.c_str());
+            xmpText.itxt_length = m.xmp.size();
+            png_set_text(png, info, &xmpText, 1);
+        }
+    }
     png_set_rows(png, info, rowPointers.data());
     png_write_png(png, info, PNG_TRANSFORM_IDENTITY, nullptr);
     png_destroy_write_struct(&png, &info);
@@ -161,7 +231,7 @@ public:
             throw FormatError(std::string("The PNG file is damaged (") + png.image.message + ").");
         }
         const auto [dpiX, dpiY] = readDpi(data);
-        return documentFromPixels(size, pixels.data(), dpiX, dpiY);
+        return documentFromPixels(size, std::move(pixels), dpiX, dpiY, readMetadata(data));
     }
 
     PropertySchema saveOptions() const override {
@@ -185,6 +255,7 @@ public:
         png.interlace = v.flag("interlace");
         png.dpiX = document.dpiX();
         png.dpiY = document.dpiY();
+        png.metadata = &document.metadata();
         const std::size_t w = std::size_t(size.width);
         if (depth == 32 || depth == 24) {
             if (depth == 24) {

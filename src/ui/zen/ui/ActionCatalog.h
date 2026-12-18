@@ -23,6 +23,7 @@ struct ActionSpec {
     QString shortcut; ///< Qt notation, e.g. "Ctrl+Shift+S"
     QString icon;
     bool checkable = false;
+    bool opensDialog = false; ///< effect with dialog: text gets "…" appended (translatable)
 };
 
 /// Entry of a menu: action, separator or submenu.

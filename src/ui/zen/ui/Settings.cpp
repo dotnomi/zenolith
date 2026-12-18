@@ -3,6 +3,8 @@
 #include <zen/core/Shapes.h>
 #include <zen/ui/Settings.h>
 
+#include <zen/ui/Language.h>
+
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -118,6 +120,9 @@ AppSettings AppSettings::load() {
     a.autoSelectNextLayer = readBool(s, QStringLiteral("autoSelectNextLayer"), d.autoSelectNextLayer);
     a.colorScheme = readEnum(s, QStringLiteral("colorScheme"), d.colorScheme, 4);
     a.language = s.value(QStringLiteral("language"), d.language).toString();
+    if (!availableLanguages().contains(a.language)) {
+        a.language = systemLanguage(); // like the original: system language as long as nothing is chosen
+    }
     s.endGroup();
     s.beginGroup(QStringLiteral("canvas"));
     a.canvasShadow = readBool(s, QStringLiteral("shadow"), d.canvasShadow);
@@ -134,6 +139,7 @@ AppSettings AppSettings::load() {
     s.endGroup();
     s.endGroup();
     a.tabletPressure = readBool(s, QStringLiteral("tablet/pressure"), d.tabletPressure);
+    a.colorManagement = readBool(s, QStringLiteral("color/manage"), d.colorManagement);
     return a;
 }
 
@@ -161,6 +167,7 @@ void AppSettings::save() const {
     s.endGroup();
     s.endGroup();
     s.setValue(QStringLiteral("tablet/pressure"), tabletPressure);
+    s.setValue(QStringLiteral("color/manage"), colorManagement);
 }
 
 // --- Portal ----------------------------------------------------------------------------------

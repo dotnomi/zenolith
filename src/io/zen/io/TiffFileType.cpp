@@ -212,7 +212,20 @@ public:
         TIFFGetField(h.tif, TIFFTAG_YRESOLUTION, &yres);
         TIFFGetFieldDefaulted(h.tif, TIFFTAG_RESOLUTIONUNIT, &unit);
         const double factor = unit == RESUNIT_CENTIMETER ? 2.54 : 1.0;
-        return documentFromPixels({int(w), int(hgt)}, pixels.data(), xres * factor, yres * factor);
+        // The reader already handles orientation; the EXIF sub-IFD is not read ⚠︎
+        core::ImageMetadata meta;
+        std::uint32_t count = 0;
+        void* blob = nullptr;
+        if (TIFFGetField(h.tif, TIFFTAG_ICCPROFILE, &count, &blob) && blob != nullptr && count > 0) {
+            const auto* b = static_cast<const std::uint8_t*>(blob);
+            meta.iccProfile.assign(b, b + count);
+        }
+        if (TIFFGetField(h.tif, TIFFTAG_XMLPACKET, &count, &blob) && blob != nullptr && count > 0) {
+            const auto* b = static_cast<const char*>(blob);
+            meta.xmp.assign(b, b + count);
+        }
+        return documentFromPixels({int(w), int(hgt)}, std::move(pixels), xres * factor, yres * factor,
+                                  std::move(meta));
     }
 
     Bytes save(const core::Document& document, const PropertyValues& options) const override {
@@ -250,6 +263,13 @@ public:
             TIFFSetField(t, TIFFTAG_YRESOLUTION, float(document.dpiY()));
             TIFFSetField(t, TIFFTAG_RESOLUTIONUNIT, RESUNIT_INCH);
             TIFFSetField(t, TIFFTAG_SOFTWARE, "Zenolith");
+            const core::ImageMetadata& meta = document.metadata();
+            if (!meta.iccProfile.empty()) {
+                TIFFSetField(t, TIFFTAG_ICCPROFILE, std::uint32_t(meta.iccProfile.size()), meta.iccProfile.data());
+            }
+            if (!meta.xmp.empty()) {
+                TIFFSetField(t, TIFFTAG_XMLPACKET, std::uint32_t(meta.xmp.size()), meta.xmp.data());
+            }
             std::vector<std::uint8_t> row;
             const std::size_t w = std::size_t(size.width);
             core::IndexedImage indexed;

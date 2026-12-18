@@ -7,6 +7,7 @@
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
+#include <zen/ui/Translate.h>
 
 #include <QDoubleSpinBox>
 #include <QHBoxLayout>
@@ -45,7 +46,7 @@ public:
         m_field->setAccessibleName(name);
         m_resetButton->setButtonSize(26);
         m_resetButton->setIconSize(14);
-        m_resetButton->setToolTip(QStringLiteral("Reset"));
+        m_resetButton->setToolTip(tx("Reset"));
         row->addWidget(m_slider, 1);
         row->addWidget(m_field);
         row->addWidget(m_resetButton);
@@ -107,7 +108,7 @@ public:
         const QSize s = thumbnail.size().scaled(74, 74, Qt::KeepAspectRatio).expandedTo(QSize(8, 8));
         setFixedSize(s + QSize(2, 2));
         setCursor(Qt::CrossCursor);
-        setToolTip(QStringLiteral("Drag to move"));
+        setToolTip(tx("Drag to move"));
     }
     std::function<void(double, double)> onDragged;
     void setPan(double x, double y) {

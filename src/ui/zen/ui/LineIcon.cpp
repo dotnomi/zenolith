@@ -2,6 +2,7 @@
 #include <zen/ui/LineIcon.h>
 
 #include <zen/ui/Theme.h>
+#include <zen/ui/Translate.h>
 
 #include <QFile>
 #include <QHash>
@@ -413,7 +414,7 @@ std::shared_ptr<const LineIcon> LineIcon::parse(const QByteArray& svg, QString* 
             path = parsePath(a.value(QLatin1String("d")), &ok);
             if (!ok) {
                 if (error) {
-                    *error = QStringLiteral("Invalid path: ") + a.value(QLatin1String("d")).toString();
+                    *error = tx("Invalid path: ") + a.value(QLatin1String("d")).toString();
                 }
                 return std::make_shared<LineIcon>();
             }

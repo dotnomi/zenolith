@@ -33,6 +33,7 @@ struct CanvasOptions {
     std::optional<QColor> background; ///< custom color for the canvas surroundings
     double checkerBrightness = 0.75; ///< brightness of the transparency checkerboard ⚠︎
     bool tabletPressure = true;      ///< pass pen pressure to the tools
+    bool colorManagement = true;     ///< respect the image profile when displaying
 };
 
 /// The canvas (SHELL-05, SHELL-10): image with checkerboard, shadow, pixel grid,
@@ -49,6 +50,8 @@ public:
     [[nodiscard]] tools::Tool* tool() const { return m_tool; }
     void setColors(const CanvasColors& colors);
     void setOptions(const CanvasOptions& options);
+    /// Is the current image currently shown color-managed?
+    [[nodiscard]] bool colorManaged() const { return m_cache.colorManaged(); }
     [[nodiscard]] const CanvasOptions& options() const { return m_options; }
 
     /// Shadows of the floating panels (viewport coordinates) that lie over the canvas.

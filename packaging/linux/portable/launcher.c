@@ -193,6 +193,11 @@ int main(int argc, char** argv) {
     format(plugins, sizeof plugins, "%s/plugins", dir);
     setenv("LD_LIBRARY_PATH", libs, 1);
     setenv("QT_PLUGIN_PATH", plugins, 1);
+    // Path of this file: for "Register with system" (start menu, file associations) and diagnostics.
+    char self[PATH_MAX];
+    if (realpath("/proc/self/exe", self)) {
+        setenv("ZEN_PORTABLE_FILE", self, 1);
+    }
 
     argv[0] = exe;
     execv(exe, argv);

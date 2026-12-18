@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <csetjmp>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
@@ -46,7 +47,11 @@ struct Decoded {
     double dpiY = 0;
     std::vector<core::ColorBgra> pixels;
     std::vector<std::uint8_t> scratch;
+    core::ImageMetadata metadata;
 };
+
+constexpr char kExifId[] = "Exif\0";             // + another \0 from the literal
+constexpr char kXmpId[] = "http://ns.adobe.com/xap/1.0/"; // + \0 from the literal
 
 bool decode(ByteSpan data, Decoded& out, std::string& error) {
     jpeg_decompress_struct cinfo;
@@ -61,6 +66,8 @@ bool decode(ByteSpan data, Decoded& out, std::string& error) {
     }
     jpeg_create_decompress(&cinfo);
     jpeg_mem_src(&cinfo, data.data(), static_cast<unsigned long>(data.size()));
+    jpeg_save_markers(&cinfo, JPEG_APP0 + 1, 0xFFFF);
+    jpeg_save_markers(&cinfo, JPEG_APP0 + 2, 0xFFFF);
     jpeg_read_header(&cinfo, TRUE);
 
     if (cinfo.image_width == 0 || cinfo.image_height == 0 || cinfo.image_width > core::kMaxImageDimension ||
@@ -109,6 +116,25 @@ bool decode(ByteSpan data, Decoded& out, std::string& error) {
         out.dpiX = cinfo.X_density * factor;
         out.dpiY = cinfo.Y_density * factor;
     }
+    for (jpeg_saved_marker_ptr m = cinfo.marker_list; m != nullptr; m = m->next) {
+        if (m->marker != JPEG_APP0 + 1) {
+            continue;
+        }
+        if (m->data_length > sizeof kExifId && std::memcmp(m->data, kExifId, sizeof kExifId) == 0 &&
+            out.metadata.exif.empty()) {
+            out.metadata.exif.assign(m->data + sizeof kExifId, m->data + m->data_length);
+        } else if (m->data_length > sizeof kXmpId && std::memcmp(m->data, kXmpId, sizeof kXmpId) == 0 &&
+                   out.metadata.xmp.empty()) {
+            out.metadata.xmp.assign(reinterpret_cast<const char*>(m->data) + sizeof kXmpId,
+                                    reinterpret_cast<const char*>(m->data) + m->data_length);
+        }
+    }
+    JOCTET* icc = nullptr;
+    unsigned int iccLength = 0;
+    if (!cmyk && jpeg_read_icc_profile(&cinfo, &icc, &iccLength)) {
+        out.metadata.iccProfile.assign(icc, icc + iccLength);
+        std::free(icc);
+    }
     out.width = w;
     out.height = h;
     jpeg_finish_decompress(&cinfo);
@@ -124,7 +150,8 @@ struct MemoryDest {
 
 /// subsampling: 0 = 4:4:4, 1 = 4:2:2, 2 = 4:4:0, 3 = 4:2:0 (order as in the original)
 bool encode(const std::vector<core::ColorBgra>& pixels, int w, int h, int quality, int subsampling, double dpiX,
-            double dpiY, MemoryDest& dest, std::string& error) {
+            double dpiY, const core::ImageMetadata& meta, const std::vector<std::uint8_t>& exifMarker,
+            const std::vector<std::uint8_t>& xmpMarker, MemoryDest& dest, std::string& error) {
     jpeg_compress_struct cinfo;
     JpegError jerr;
     cinfo.err = jpeg_std_error(&jerr.pub);
@@ -155,6 +182,15 @@ bool encode(const std::vector<core::ColorBgra>& pixels, int w, int h, int qualit
     cinfo.X_density = static_cast<UINT16>(std::clamp<long>(std::lround(dpiX), 1, 65535));
     cinfo.Y_density = static_cast<UINT16>(std::clamp<long>(std::lround(dpiY), 1, 65535));
     jpeg_start_compress(&cinfo, TRUE);
+    if (!exifMarker.empty()) {
+        jpeg_write_marker(&cinfo, JPEG_APP0 + 1, exifMarker.data(), unsigned(exifMarker.size()));
+    }
+    if (!meta.iccProfile.empty()) {
+        jpeg_write_icc_profile(&cinfo, meta.iccProfile.data(), unsigned(meta.iccProfile.size()));
+    }
+    if (!xmpMarker.empty()) {
+        jpeg_write_marker(&cinfo, JPEG_APP0 + 1, xmpMarker.data(), unsigned(xmpMarker.size()));
+    }
     while (cinfo.next_scanline < cinfo.image_height) {
         const auto* src = pixels.data() + static_cast<std::ptrdiff_t>(cinfo.next_scanline) * w;
         JSAMPROW row = const_cast<JSAMPROW>(reinterpret_cast<const JSAMPLE*>(src));
@@ -188,8 +224,8 @@ public:
         if (!decode(data, decoded, error)) {
             throw FormatError("The JPEG file is damaged or not supported (" + error + ").");
         }
-        return documentFromPixels({decoded.width, decoded.height}, decoded.pixels.data(), decoded.dpiX,
-                                  decoded.dpiY);
+        return documentFromPixels({decoded.width, decoded.height}, std::move(decoded.pixels), decoded.dpiX,
+                                  decoded.dpiY, std::move(decoded.metadata));
     }
 
     Bytes save(const core::Document& document, const PropertyValues& options) const override {
@@ -198,10 +234,22 @@ public:
         // JPEG has no transparency: composite onto white.
         saveopt::flattenOnWhite(pixels);
         const int quality = std::clamp(v.integer("quality"), 1, 100);
+        // APP1 segments are limited to 65,533 bytes; larger blocks are dropped ⚠︎
+        const core::ImageMetadata& meta = document.metadata();
+        std::vector<std::uint8_t> exifMarker;
+        if (!meta.exif.empty() && meta.exif.size() + sizeof kExifId <= 65533) {
+            exifMarker.assign(kExifId, kExifId + sizeof kExifId);
+            exifMarker.insert(exifMarker.end(), meta.exif.begin(), meta.exif.end());
+        }
+        std::vector<std::uint8_t> xmpMarker;
+        if (!meta.xmp.empty() && meta.xmp.size() + sizeof kXmpId <= 65533) {
+            xmpMarker.assign(kXmpId, kXmpId + sizeof kXmpId);
+            xmpMarker.insert(xmpMarker.end(), meta.xmp.begin(), meta.xmp.end());
+        }
         auto dest = std::make_unique<MemoryDest>();
         std::string error;
-        if (!encode(pixels, document.size().width, document.size().height, quality, v.choice("subsampling"), document.dpiX(), document.dpiY(),
-                    *dest, error)) {
+        if (!encode(pixels, document.size().width, document.size().height, quality, v.choice("subsampling"),
+                    document.dpiX(), document.dpiY(), meta, exifMarker, xmpMarker, *dest, error)) {
             throw FormatError("JPEG could not be created (" + error + ").");
         }
         return Bytes(dest->buffer, dest->buffer + dest->size);

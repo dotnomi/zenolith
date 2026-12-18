@@ -146,8 +146,9 @@ std::optional<std::string> attribute(std::string_view element, std::string_view 
     return std::string(element.substr(from, end - from));
 }
 
-/// DPI from the document's EXIF metadata (tags 282/283 as rationals, 296 = unit).
-void readResolution(const n::Stream& s, const n::Object& doc, double& dpiX, double& dpiY) {
+/// DPI from the document's EXIF metadata (tags 282/283 as rationals, 296 = unit),
+/// plus the color profile (tag 34675, InterColorProfile).
+void readResolution(const n::Stream& s, const n::Object& doc, double& dpiX, double& dpiY, core::ImageMetadata& meta) {
     const n::Object* items = s.resolve(doc.member("userMetadataItems"));
     if (!items) {
         return;
@@ -178,6 +179,8 @@ void readResolution(const n::Stream& s, const n::Object& doc, double& dpiX, doub
             (*id == "282" ? x : y) = double(u32(0)) / double(u32(4));
         } else if (*id == "296" && bytes->size() >= 2) {
             unit = (*bytes)[0] | (*bytes)[1] << 8;
+        } else if (*id == "34675" && meta.iccProfile.empty()) {
+            meta.iccProfile = *bytes;
         }
     }
     const double factor = unit == 3 ? 2.54 : 1.0; // centimeters → inches
@@ -310,8 +313,10 @@ public:
         }
         double dpiX = 96;
         double dpiY = 96;
-        readResolution(s, *doc, dpiX, dpiY);
+        core::ImageMetadata meta;
+        readResolution(s, *doc, dpiX, dpiY, meta);
         out->setDpi(dpiX, dpiY);
+        out->setMetadata(std::move(meta));
         out->setActiveLayerIndex(out->layerCount() - 1);
         out->history().setBase("Open", "open");
         return out;
@@ -425,10 +430,17 @@ private:
             return "<exif id=\"" + std::to_string(id) + "\" len=\"" + std::to_string(len) + "\" type=\"" +
                    std::to_string(type) + "\" value=\"" + value + "\" />";
         };
-        return {{"$exif.tag0[0]", exif(282, 8, 5, rational(document.dpiX()))},
-                {"$exif.tag1[0]", exif(283, 8, 5, rational(document.dpiY()))},
-                {"$exif.tag2[0]", exif(296, 2, 3, base64({2, 0}))},
-                {"$exif.tag3[34665]", exif(40961, 2, 3, base64({1, 0}))}};
+        std::vector<std::pair<std::string, std::string>> items{
+            {"$exif.tag0[0]", exif(282, 8, 5, rational(document.dpiX()))},
+            {"$exif.tag1[0]", exif(283, 8, 5, rational(document.dpiY()))},
+            {"$exif.tag2[0]", exif(296, 2, 3, base64({2, 0}))},
+            {"$exif.tag3[34665]", exif(40961, 2, 3, base64({1, 0}))}};
+        // Color profile as EXIF tag InterColorProfile (type 7 = UNDEFINED) ⚠︎ storage in the original unconfirmed
+        const auto& icc = document.metadata().iccProfile;
+        if (!icc.empty()) {
+            items.emplace_back("$exif.tag4[0]", exif(34675, int(icc.size()), 7, base64(icc)));
+        }
+        return items;
     }
 
     static Bytes serialize(const core::Document& document) {

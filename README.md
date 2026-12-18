@@ -1,3 +1,5 @@
+<img src="packaging/linux/icons/app.svg" width="96" alt="Zenolith logo: an ensō with a stone" align="right">
+
 # Zenolith
 
 A fast, native image editor for Linux with the familiar Paint.NET workflow: layers, selections,

@@ -7,10 +7,12 @@
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/LineIcon.h>
+#include <zen/ui/LogoGeometry.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 
 #include <zen/render/CanvasView.h>
+#include <zen/ui/Translate.h>
 
 #include <QAction>
 #include <QButtonGroup>
@@ -43,39 +45,52 @@ namespace {
 
 QColor themed(Theme::ColorToken token) { return Theme::color(token); }
 
-/// Application logo (own design; as SVG in packaging/linux/icons).
+/// Application logo: ensō (open circle drawn with one brush stroke) with a stone in the middle.
+/// Geometry from zen/ui/LogoGeometry.h.
+/// Variant by size: fine fringes from 64 px, bolder below, with a larger gap below 32 px.
 void paintLogo(QPainter& p, const QRectF& r) {
+    const logo::Variant& v = r.width() >= logo::kLargeFromPx    ? logo::kLarge
+                             : r.width() >= logo::kMediumFromPx ? logo::kMedium
+                                                                : logo::kSmall;
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
     p.translate(r.topLeft());
-    p.scale(r.width() / 16.0, r.height() / 16.0);
-    QLinearGradient g(0, 0, 16, 16);
-    g.setColorAt(0, QColor(0x7C, 0x78, 0xFF));
-    g.setColorAt(1, QColor(0xC0, 0x5C, 0xE8));
+    p.scale(r.width() / 64.0, r.height() / 64.0);
     p.setPen(Qt::NoPen);
-    p.setBrush(g);
-    p.drawRoundedRect(QRectF(0, 0, 16, 16), 4.5, 4.5);
-    const QPainterPath stroke = LineIcon::parsePath(u"M4 12c2-1 2.5-3 4-4.5S11.25 4.25 12.25 4.25");
-    p.setPen(QPen(Qt::white, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-    p.drawPath(stroke);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0xFF, 0xE2, 0x7A));
-    p.drawEllipse(QPointF(12, 4.4), 1.5, 1.5);
+    p.setBrush(logo::kStroke);
+    p.drawPath(LineIcon::parsePath(v.enso));
+    if (!v.shadow.isEmpty()) { // soft shadow: the stone rests on the surface
+        QRadialGradient shadow(0.5, 0.5, 0.5);
+        shadow.setCoordinateMode(QGradient::ObjectBoundingMode);
+        const qreal stops[3] = {0, 0.6, 1};
+        for (int i = 0; i < 3; ++i) {
+            QColor c = logo::kShadow;
+            c.setAlphaF(float(logo::kShadowAlpha[i]));
+            shadow.setColorAt(stops[i], c);
+        }
+        p.setBrush(shadow);
+        p.drawEllipse(v.shadow);
+    }
+    QLinearGradient stone(v.gradientStart, v.gradientEnd);
+    stone.setColorAt(0, logo::kStoneLight);
+    stone.setColorAt(0.45, logo::kStoneMid);
+    stone.setColorAt(1, logo::kStoneDark);
+    p.setBrush(stone);
+    p.drawPath(LineIcon::parsePath(v.stone));
     p.restore();
 }
 
 class LogoWidget : public QWidget {
 public:
     explicit LogoWidget(QWidget* parent) : QWidget(parent) {
-        setFixedSize(30, 20);
+        setFixedSize(32, 24);
         setAttribute(Qt::WA_TransparentForMouseEvents);
     }
 
 protected:
     void paintEvent(QPaintEvent* /*event*/) override {
         QPainter p(this);
-        paintLogo(p, QRectF(0, 0, 20, 20));
+        paintLogo(p, QRectF(0, 0, 24, 24));
     }
 };
 
@@ -155,8 +170,8 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
     auto* help = new IconButton(QStringLiteral("help"), IconButton::Variant::Ghost, m_rightGroup);
     help->setButtonSize(30);
     help->setIconSize(17);
-    help->setToolTip(QStringLiteral("Help"));
-    help->setAccessibleName(QStringLiteral("Help"));
+    help->setToolTip(tx("Help"));
+    help->setAccessibleName(tx("Help"));
     QMenu* helpMenu = actions.createHelpMenu(help);
     connect(help, &QAbstractButton::clicked, help,
             [help, helpMenu] { helpMenu->popup(help->mapToGlobal(QPoint(help->width() - helpMenu->sizeHint().width(), help->height() + 4))); });
@@ -167,9 +182,9 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
         auto* minimize = new IconButton(QStringLiteral("minimize"), IconButton::Variant::Window, m_rightGroup);
         m_maximize = new IconButton(QStringLiteral("maximize"), IconButton::Variant::Window, m_rightGroup);
         auto* close = new IconButton(QStringLiteral("close"), IconButton::Variant::Window, m_rightGroup);
-        minimize->setToolTip(QStringLiteral("Minimize"));
-        m_maximize->setToolTip(QStringLiteral("Maximize"));
-        close->setToolTip(QStringLiteral("Close"));
+        minimize->setToolTip(tx("Minimize"));
+        m_maximize->setToolTip(tx("Maximize"));
+        close->setToolTip(tx("Close"));
         for (IconButton* b : {minimize, m_maximize, close}) {
             b->setAccessibleName(b->toolTip());
             b->setFocusPolicy(Qt::NoFocus);
@@ -194,8 +209,8 @@ void TitleBar::setDocumentTitle(const QString& name, bool modified) {
 
 void TitleBar::updateWindowState() {
     if (m_maximize) {
-        m_maximize->setToolTip(windowOf(this)->isMaximized() ? QStringLiteral("Restore")
-                                                             : QStringLiteral("Maximize"));
+        m_maximize->setToolTip(windowOf(this)->isMaximized() ? tx("Restore")
+                                                             : tx("Maximize"));
     }
 }
 
@@ -290,7 +305,7 @@ OptionsBar::OptionsBar(QWidget* parent) : QWidget(parent), m_toolChip(new Chip(t
     layout->setSpacing(6);
     m_toolChip->setAccent(true);
     m_toolChip->setObjectName(QStringLiteral("toolChip"));
-    m_toolChip->setToolTip(QStringLiteral("Choose tool"));
+    m_toolChip->setToolTip(tx("Choose tool"));
     layout->addWidget(m_toolChip, 0, Qt::AlignVCenter);
     m_chipDivider = new Divider(this);
     layout->addWidget(m_chipDivider, 0, Qt::AlignVCenter);
@@ -303,7 +318,7 @@ OptionsBar::OptionsBar(QWidget* parent) : QWidget(parent), m_toolChip(new Chip(t
         for (const tools::ToolInfo& info : tools::toolCatalog()) {
             const QString id = QString::fromStdString(info.id);
             QAction* a = menu.addAction(lineIcon(QString::fromStdString(info.iconName)),
-                                        QString::fromStdString(info.name));
+                                        tx(info.name, "tool"));
             a->setShortcut(QKeySequence(QString(QChar::fromLatin1(info.shortcutKey))));
             a->setEnabled(std::ranges::any_of(m_tools, [&](const tools::ToolInfo& t) { return t.id == info.id; }));
             connect(a, &QAction::triggered, this, [this, id] { emit toolRequested(id); });
@@ -317,9 +332,9 @@ void OptionsBar::setAvailableTools(const std::vector<tools::ToolInfo>& tools) { 
 void OptionsBar::setTool(const tools::ToolInfo& info) {
     m_toolChip->setIconName(QString::fromStdString(info.iconName));
     // Short name as in the design: first word ("Paint Bucket" → "Paint").
-    const QString name = QString::fromStdString(info.name);
+    const QString name = tx(info.name, "tool");
     m_toolChip->setValue(name.section(u' ', 0, 0));
-    m_toolChip->setAccessibleName(QStringLiteral("Tool: ") + name);
+    m_toolChip->setAccessibleName(tx("Tool: ") + name);
 
     while (QLayoutItem* item = m_options->takeAt(0)) {
         if (QWidget* w = item->widget()) {
@@ -424,15 +439,15 @@ void OptionsBar::addOption(tools::ToolOption option) {
         for (int i = 0; i < 5; ++i) {
             current = modes[i] == s.selectionMode ? i : current;
         }
-        addChoice(QStringLiteral("Selection mode"), QString(),
-                  {QStringLiteral("Replace"), QStringLiteral("Union (Ctrl)"),
-                   QStringLiteral("Exclude (right click)"), QStringLiteral("Intersect (Alt)"),
-                   QStringLiteral("Invert (Ctrl + right click)")},
+        addChoice(tx("Selection mode"), QString(),
+                  {tx("Replace"), tx("Union (Ctrl)"),
+                   tx("Exclude (right click)"), tx("Intersect (Alt)"),
+                   tx("Invert (Ctrl + right click)")},
                   current, [this](int i) { m_settings->selectionMode = modes[i]; });
         break;
     }
     case tools::ToolOption::BrushWidth: {
-        auto* spin = new OptionSpin(QStringLiteral("Size"), 1, 2000, QStringLiteral(" px"), this);
+        auto* spin = new OptionSpin(tx("Size"), 1, 2000, tx(" px"), this);
         spin->setPresets({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150,
                           175, 200, 250, 300, 400, 500, 750, 1000});
         spin->setValue(s.brushWidth);
@@ -447,7 +462,7 @@ void OptionsBar::addOption(tools::ToolOption option) {
     case tools::ToolOption::Hardness:
     case tools::ToolOption::Tolerance: {
         const bool hardness = option == tools::ToolOption::Hardness;
-        auto* slider = new OptionSlider(hardness ? QStringLiteral("Hardness") : QStringLiteral("Tolerance"), 0, 100,
+        auto* slider = new OptionSlider(hardness ? tx("Hardness") : tx("Tolerance"), 0, 100,
                                         QStringLiteral(" %"), this);
         slider->setValue(hardness ? s.hardness : s.tolerance);
         slider->setObjectName(hardness ? QStringLiteral("optionHardness") : QStringLiteral("optionTolerance"));
@@ -459,17 +474,17 @@ void OptionsBar::addOption(tools::ToolOption option) {
         break;
     }
     case tools::ToolOption::Antialias:
-        addChoice(QString(), QStringLiteral("antialias"), {QStringLiteral("Antialiasing"), QStringLiteral("Antialiasing off")},
+        addChoice(QString(), QStringLiteral("antialias"), {tx("Antialiasing"), tx("Antialiasing off")},
                   s.antialias ? 0 : 1, [this](int i) { m_settings->antialias = i == 0; });
         break;
     case tools::ToolOption::Blend: {
         // Blend mode: all 14 blend modes + "Overwrite"; wording as in the tool menu of the original 5.2
         static const QStringList names = {
-            QStringLiteral("Normal"),         QStringLiteral("Multiply"),      QStringLiteral("Additive"),
-            QStringLiteral("Color Burn"), QStringLiteral("Color Dodge"), QStringLiteral("Reflect"),
-            QStringLiteral("Glow"),       QStringLiteral("Overlay"),        QStringLiteral("Difference"),
-            QStringLiteral("Negation"),      QStringLiteral("Lighten"),           QStringLiteral("Darken"),
-            QStringLiteral("Screen"), QStringLiteral("XOR"),         QStringLiteral("Overwrite")};
+            tx("Normal"),         tx("Multiply"),      tx("Additive"),
+            tx("Color Burn"), tx("Color Dodge"), tx("Reflect"),
+            tx("Glow"),       tx("Overlay"),        tx("Difference"),
+            tx("Negation"),      tx("Lighten"),           tx("Darken"),
+            tx("Screen"), tx("XOR"),         tx("Overwrite")};
         const int overwrite = int(names.size()) - 1;
         addChoice(QString(), QStringLiteral("blend"), names,
                   s.blend == core::PaintBlend::Overwrite ? overwrite : int(s.blendMode), [this, overwrite](int i) {
@@ -479,13 +494,13 @@ void OptionsBar::addOption(tools::ToolOption option) {
         break;
     }
     case tools::ToolOption::FloodMode:
-        addChoice(QStringLiteral("Flood mode"), QString(), {QStringLiteral("Contiguous"), QStringLiteral("Global")},
+        addChoice(tx("Flood mode"), QString(), {tx("Contiguous"), tx("Global")},
                   s.floodMode == core::FloodMode::Global ? 1 : 0, [this](int i) {
                       m_settings->floodMode = i == 1 ? core::FloodMode::Global : core::FloodMode::Contiguous;
                   });
         break;
     case tools::ToolOption::Sampling:
-        addChoice(QStringLiteral("Sampling"), QString(), {QStringLiteral("Layer"), QStringLiteral("Image")},
+        addChoice(tx("Sampling"), QString(), {tx("Layer"), tx("Image")},
                   s.sampling == tools::SampleSource::Image ? 1 : 0, [this](int i) {
                       m_settings->sampling = i == 1 ? tools::SampleSource::Image : tools::SampleSource::Layer;
                   });
@@ -495,9 +510,9 @@ void OptionsBar::addOption(tools::ToolOption option) {
         static const QList<int> sizes = {1, 3, 5, 7, 9, 11, 21, 31, 51};
         QStringList labels;
         for (int n : sizes) {
-            labels << (n == 1 ? QStringLiteral("1 pixel") : QStringLiteral("%1 × %1").arg(n));
+            labels << (n == 1 ? tx("1 pixel") : QStringLiteral("%1 × %1").arg(n));
         }
-        addChoice(QStringLiteral("Sampling size"), QString(), labels, std::max(0, int(sizes.indexOf(s.pickerSize))),
+        addChoice(tx("Sampling size"), QString(), labels, std::max(0, int(sizes.indexOf(s.pickerSize))),
                   [this](int i) { m_settings->pickerSize = sizes.value(i, 1); });
         break;
     }
@@ -508,8 +523,8 @@ void OptionsBar::addOption(tools::ToolOption option) {
         for (int i = 0; i < 3; ++i) {
             current = modes[i] == s.interpolation ? i : current;
         }
-        addChoice(QStringLiteral("Interpolation"), QString(),
-                  {QStringLiteral("Bicubic"), QStringLiteral("Bilinear"), QStringLiteral("Nearest Neighbor")}, current,
+        addChoice(tx("Interpolation"), QString(),
+                  {tx("Bicubic"), tx("Bilinear"), tx("Nearest Neighbor")}, current,
                   [this](int i) { m_settings->interpolation = modes[i]; });
         break;
     }
@@ -527,8 +542,8 @@ void OptionsBar::addOption(tools::ToolOption option) {
             IconButton* b = group->addButton(QString::fromLatin1(types[i].first));
             b->setCheckable(true);
             b->setChecked(int(s.gradientType) == i);
-            b->setToolTip(QString::fromUtf8(types[i].second));
-            b->setAccessibleName(QString::fromUtf8(types[i].second));
+            b->setToolTip(tx(types[i].second));
+            b->setAccessibleName(tx(types[i].second));
             buttons->addButton(b, i);
         }
         connect(buttons, &QButtonGroup::idClicked, this, [this](int id) {
@@ -540,20 +555,20 @@ void OptionsBar::addOption(tools::ToolOption option) {
         break;
     }
     case tools::ToolOption::ToleranceAlphaMode:
-        addChoice(QString(), QString(), {QStringLiteral("Premultiplied"), QStringLiteral("Straight")},
+        addChoice(QString(), QString(), {tx("Premultiplied"), tx("Straight", "alpha")},
                   s.tolerancePremultiplied ? 0 : 1,
                   [this](int i) { m_settings->tolerancePremultiplied = i == 0; });
         break;
     case tools::ToolOption::RecolorSampling:
-        addChoice(QStringLiteral("Sampling"), QString(), {QStringLiteral("Once"), QStringLiteral("Secondary Color")},
+        addChoice(tx("Sampling", "color picker"), QString(), {tx("Once"), tx("Secondary Color")},
                   s.recolorSampleSecondary ? 1 : 0,
                   [this](int i) { m_settings->recolorSampleSecondary = i == 1; });
         break;
     case tools::ToolOption::Font: {
         auto* fonts = new QFontComboBox(this);
         fonts->setObjectName(QStringLiteral("optionFont"));
-        fonts->setToolTip(QStringLiteral("Font"));
-        fonts->setAccessibleName(QStringLiteral("Font"));
+        fonts->setToolTip(tx("Font"));
+        fonts->setAccessibleName(tx("Font"));
         fonts->setFixedWidth(180);
         fonts->setCurrentFont(QFont(QString::fromStdString(s.text.family)));
         // Write back the chosen family (fallback font if the stored one is missing)
@@ -568,7 +583,7 @@ void OptionsBar::addOption(tools::ToolOption option) {
         break;
     }
     case tools::ToolOption::FontSize: {
-        auto* spin = new OptionSpin(QStringLiteral("Size"), 1, 2000, QStringLiteral(" pt"), this);
+        auto* spin = new OptionSpin(tx("Size"), 1, 2000, tx(" pt"), this);
         spin->setPresets({8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 84, 96, 108, 144, 192, 216, 288});
         spin->setValue(int(s.text.pointSize));
         spin->setObjectName(QStringLiteral("optionFontSize"));
@@ -577,8 +592,8 @@ void OptionsBar::addOption(tools::ToolOption option) {
             emit settingsChanged();
         });
         m_options->addWidget(spin, 0, Qt::AlignVCenter);
-        addChoice(QStringLiteral("Metric"), QString(),
-                  {QStringLiteral("Points (image DPI)"), QStringLiteral("Fixed (96 DPI)")}, s.text.fixed96 ? 1 : 0,
+        addChoice(tx("Metric"), QString(),
+                  {tx("Points (image DPI)"), tx("Fixed (96 DPI)")}, s.text.fixed96 ? 1 : 0,
                   [this](int i) { m_settings->text.fixed96 = i == 1; });
         break;
     }
@@ -594,8 +609,8 @@ void OptionsBar::addOption(tools::ToolOption option) {
             IconButton* b = group->addButton(QString::fromLatin1(styles[i].first));
             b->setCheckable(true);
             b->setChecked(*flags[i]);
-            b->setToolTip(QString::fromUtf8(styles[i].second));
-            b->setAccessibleName(QString::fromUtf8(styles[i].second));
+            b->setToolTip(tx(styles[i].second));
+            b->setAccessibleName(tx(styles[i].second));
             bool* flag = flags[i];
             connect(b, &QAbstractButton::toggled, this, [this, flag](bool on) {
                 *flag = on;
@@ -607,7 +622,7 @@ void OptionsBar::addOption(tools::ToolOption option) {
     }
     case tools::ToolOption::TextRenderMode:
         addChoice(QString(), QString(),
-                  {QStringLiteral("Smooth"), QStringLiteral("Sharp (Modern)"), QStringLiteral("Sharp (Classic)")},
+                  {tx("Smooth"), tx("Sharp (Modern)"), tx("Sharp (Classic)")},
                   int(s.text.renderMode),
                   [this](int i) { m_settings->text.renderMode = tools::TextRenderMode(i); });
         break;
@@ -621,8 +636,8 @@ void OptionsBar::addOption(tools::ToolOption option) {
             IconButton* b = group->addButton(QString::fromLatin1(aligns[i].first));
             b->setCheckable(true);
             b->setChecked(int(s.text.align) == i);
-            b->setToolTip(QString::fromUtf8(aligns[i].second));
-            b->setAccessibleName(QString::fromUtf8(aligns[i].second));
+            b->setToolTip(tx(aligns[i].second));
+            b->setAccessibleName(tx(aligns[i].second));
             buttons->addButton(b, i);
         }
         connect(buttons, &QButtonGroup::idClicked, this, [this](int id) {
@@ -642,8 +657,8 @@ void OptionsBar::addOption(tools::ToolOption option) {
             IconButton* b = group->addButton(QString::fromLatin1(types[i].first));
             b->setCheckable(true);
             b->setChecked(int(s.curveType) == i);
-            b->setToolTip(QString::fromUtf8(types[i].second));
-            b->setAccessibleName(QString::fromUtf8(types[i].second));
+            b->setToolTip(tx(types[i].second));
+            b->setAccessibleName(tx(types[i].second));
             buttons->addButton(b, i);
         }
         connect(buttons, &QButtonGroup::idClicked, this, [this](int id) {
@@ -655,37 +670,37 @@ void OptionsBar::addOption(tools::ToolOption option) {
         break;
     }
     case tools::ToolOption::LineStyle: {
-        static const QStringList caps = {QStringLiteral("Flat"), QStringLiteral("Arrow"),
-                                         QStringLiteral("Filled arrow"), QStringLiteral("Rounded")};
+        static const QStringList caps = {tx("Flat"), tx("Arrow"),
+                                         tx("Filled arrow"), tx("Rounded")};
         m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
-        addChoice(QStringLiteral("Start"), QString(), caps, int(s.lineStartCap),
+        addChoice(tx("Start"), QString(), caps, int(s.lineStartCap),
                   [this](int i) { m_settings->lineStartCap = core::LineCap(i); });
-        addChoice(QStringLiteral("Dash"), QString(),
-                  {QStringLiteral("Solid"), QStringLiteral("Dashed"), QStringLiteral("Dotted"),
-                   QStringLiteral("Dash, dot"), QStringLiteral("Dash, dot, dot")},
+        addChoice(tx("Dash"), QString(),
+                  {tx("Solid"), tx("Dashed"), tx("Dotted"),
+                   tx("Dash, dot"), tx("Dash, dot, dot")},
                   int(s.lineDash), [this](int i) { m_settings->lineDash = core::DashStyle(i); });
-        addChoice(QStringLiteral("End"), QString(), caps, int(s.lineEndCap),
+        addChoice(tx("End"), QString(), caps, int(s.lineEndCap),
                   [this](int i) { m_settings->lineEndCap = core::LineCap(i); });
         break;
     }
     case tools::ToolOption::DashStyle:
-        addChoice(QStringLiteral("Style"), QString(),
-                  {QStringLiteral("Solid"), QStringLiteral("Dashed"), QStringLiteral("Dotted"),
-                   QStringLiteral("Dash, dot"), QStringLiteral("Dash, dot, dot")},
+        addChoice(tx("Style"), QString(),
+                  {tx("Solid"), tx("Dashed"), tx("Dotted"),
+                   tx("Dash, dot"), tx("Dash, dot, dot")},
                   int(s.lineDash), [this](int i) { m_settings->lineDash = core::DashStyle(i); });
         break;
     case tools::ToolOption::ShapeDrawType:
         addChoice(QString(), QStringLiteral("shapeOutline"),
-                  {QStringLiteral("Draw shape outline"), QStringLiteral("Draw filled shape"),
-                   QStringLiteral("Draw filled shape with outline")},
+                  {tx("Draw shape outline"), tx("Draw filled shape"),
+                   tx("Draw filled shape with outline")},
                   int(s.shapeDrawType), [this](int i) { m_settings->shapeDrawType = core::ShapeDrawType(i); });
         break;
     case tools::ToolOption::ShapeKind: {
         auto* chip = new Chip(this);
         chip->setObjectName(QStringLiteral("optionShapeKind"));
         chip->setIconName(QStringLiteral("shapes"));
-        chip->setValue(QString::fromUtf8(core::shapeName(s.shapeKind).data(), qsizetype(core::shapeName(s.shapeKind).size())));
-        chip->setToolTip(QStringLiteral("Shape"));
+        chip->setValue(tx(std::string(core::shapeName(s.shapeKind))));
+        chip->setToolTip(tx("Shape"));
         m_options->addWidget(chip, 0, Qt::AlignVCenter);
         connect(chip, &QAbstractButton::clicked, this, [this, chip] {
             // Grid with groups as in the original instead of one long list
@@ -695,7 +710,7 @@ void OptionsBar::addOption(tools::ToolOption option) {
             layout->setContentsMargins(10, 8, 10, 10);
             layout->setSpacing(4);
             for (const core::ShapeGroup& group : core::shapeGroups()) {
-                auto* caption = new QLabel(QString::fromUtf8(group.name.data(), qsizetype(group.name.size())), panel);
+                auto* caption = new QLabel(tx(std::string(group.name)), panel);
                 caption->setProperty("role", QStringLiteral("secondary"));
                 layout->addWidget(caption);
                 auto* row = new QHBoxLayout;
@@ -703,7 +718,7 @@ void OptionsBar::addOption(tools::ToolOption option) {
                 for (int i = 0; i < group.count; ++i) {
                     const auto kind = core::ShapeKind(int(group.first) + i);
                     const auto name = core::shapeName(kind);
-                    const QString label = QString::fromUtf8(name.data(), qsizetype(name.size()));
+                    const QString label = tx(std::string(name));
                     auto* button = new QToolButton(panel);
                     button->setIcon(shapeIcon(kind, 24));
                     button->setIconSize(QSize(24, 24));
@@ -734,21 +749,21 @@ void OptionsBar::addOption(tools::ToolOption option) {
     }
     case tools::ToolOption::GradientMode:
         addChoice(QString(), s.gradientAlpha ? QStringLiteral("modeAlpha") : QStringLiteral("modeColor"),
-                  {QStringLiteral("Gradient"), QStringLiteral("Transparency mode")}, s.gradientAlpha ? 1 : 0,
+                  {tx("Gradient"), tx("Transparency mode")}, s.gradientAlpha ? 1 : 0,
                   [this](int i) { m_settings->gradientAlpha = i == 1; });
         break;
     case tools::ToolOption::GradientRepeat:
         addChoice(QString(), QString(),
-                  {QStringLiteral("No repeat"), QStringLiteral("Sawtooth repeat"),
-                   QStringLiteral("Triangle repeat")},
+                  {tx("No repeat"), tx("Sawtooth repeat"),
+                   tx("Triangle repeat")},
                   int(s.gradientRepeat), [this](int i) { m_settings->gradientRepeat = core::GradientRepeat(i); });
         break;
     case tools::ToolOption::Finish: {
         m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
         auto* chip = new Chip(this);
         chip->setIconName(QStringLiteral("check"));
-        chip->setValue(QStringLiteral("Finish"));
-        chip->setToolTip(QStringLiteral("Finish (Enter)"));
+        chip->setValue(tx("Finish"));
+        chip->setToolTip(tx("Finish (Enter)"));
         chip->setObjectName(QStringLiteral("optionFinish"));
         connect(chip, &QAbstractButton::clicked, this, &OptionsBar::finishRequested);
         m_options->addWidget(chip, 0, Qt::AlignVCenter);
@@ -916,8 +931,8 @@ ImageTabBar::ImageTabBar(QWidget* parent)
     }
     m_left->setIconName(QStringLiteral("chevronLeft"));
     m_right->setIconName(QStringLiteral("chevronRight"));
-    m_left->setToolTip(QStringLiteral("Previous images"));
-    m_right->setToolTip(QStringLiteral("More images"));
+    m_left->setToolTip(tx("Previous images"));
+    m_right->setToolTip(tx("More images"));
     layout->addWidget(m_left, 0, Qt::AlignVCenter);
     layout->addWidget(m_scroll, 1);
     layout->addWidget(m_right, 0, Qt::AlignVCenter);
@@ -1086,7 +1101,7 @@ StatusBar::StatusBar(ActionCatalog& actions, QWidget* parent)
     m_unitChip = new Chip(this);
     m_unitChip->setCompact(true);
     m_unitChip->setValue(QStringLiteral("px"));
-    m_unitChip->setToolTip(QStringLiteral("Units"));
+    m_unitChip->setToolTip(tx("Units"));
     m_unitChip->setObjectName(QStringLiteral("unitChip"));
     connect(m_unitChip, &QAbstractButton::clicked, this, [this, &actions] {
         QMenu menu(this);
@@ -1107,7 +1122,7 @@ StatusBar::StatusBar(ActionCatalog& actions, QWidget* parent)
     m_zoomChip->setCompact(true);
     m_zoomChip->setShowChevron(false);
     m_zoomChip->setObjectName(QStringLiteral("zoomChip"));
-    m_zoomChip->setToolTip(QStringLiteral("Zoom level"));
+    m_zoomChip->setToolTip(tx("Zoom level"));
     m_zoomChip->setMinimumWidth(QFontMetrics(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium))
                                     .horizontalAdvance(QStringLiteral("3200 %")) +
                                 20);
@@ -1133,7 +1148,7 @@ StatusBar::StatusBar(ActionCatalog& actions, QWidget* parent)
     m_zoomSlider->setRange(0, kSliderSteps);
     m_zoomSlider->setFixedWidth(110);
     m_zoomSlider->setFocusPolicy(Qt::NoFocus);
-    m_zoomSlider->setAccessibleName(QStringLiteral("Zoom"));
+    m_zoomSlider->setAccessibleName(tx("Zoom"));
     layout->addSpacing(4);
     layout->addWidget(m_zoomSlider);
     connect(m_zoomSlider, &QSlider::sliderMoved, this, [this](int v) { emit scaleRequested(scaleFromSlider(v)); });

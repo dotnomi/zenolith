@@ -3,6 +3,7 @@
 
 #include <zen/core/History.h>
 #include <zen/core/Layer.h>
+#include <zen/core/Metadata.h>
 #include <zen/core/Selection.h>
 
 #include <functional>
@@ -43,6 +44,10 @@ public:
     [[nodiscard]] double dpiY() const { return m_dpiY; }
     void setDpi(double x, double y);
 
+    /// Color profile, EXIF and XMP from the file; embedded again when saving.
+    [[nodiscard]] const ImageMetadata& metadata() const { return m_metadata; }
+    void setMetadata(ImageMetadata metadata) { m_metadata = std::move(metadata); }
+
     [[nodiscard]] int layerCount() const { return static_cast<int>(m_layers.size()); }
     [[nodiscard]] Layer& layer(int index) { return m_layers[static_cast<std::size_t>(index)]; }
     [[nodiscard]] const Layer& layer(int index) const { return m_layers[static_cast<std::size_t>(index)]; }
@@ -82,6 +87,7 @@ private:
     Size m_size;
     double m_dpiX = 96.0;
     double m_dpiY = 96.0;
+    ImageMetadata m_metadata;
     std::vector<Layer> m_layers;
     int m_activeLayer = 0;
     Selection m_selection;

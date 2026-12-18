@@ -10,6 +10,7 @@
 #include <zen/ui/PropertyForm.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
+#include <zen/ui/Translate.h>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -71,7 +72,7 @@ const effects::Effect* g_lastEffect = nullptr;
 
 EffectDialog::EffectDialog(const effects::Effect& effect, core::Document& document, effects::PropertyValues initial,
                            effects::EffectEnvironment env, QWidget* parent)
-    : ModernDialog(QString::fromStdString(effect.info().name), parent), m_effect(effect), m_document(document),
+    : ModernDialog(tx(effect.info().name), parent), m_effect(effect), m_document(document),
       m_schema(effect.schema()), m_values(std::move(initial)), m_env(env), m_layer(document.activeLayerIndex()),
       m_before(document.layer(m_layer).surface.snapshot()), m_source(core::readSurface(document.layer(m_layer).surface)) {
     setObjectName(QString::fromStdString(effect.info().id));
@@ -110,8 +111,8 @@ void EffectDialog::buildCurves() {
     auto* top = new QHBoxLayout;
     auto* mode = new QComboBox(this);
     mode->setObjectName(QStringLiteral("mode"));
-    mode->addItems({QStringLiteral("Luminosity"), QStringLiteral("RGB")});
-    top->addWidget(caption(QStringLiteral("Transfer map:"), this));
+    mode->addItems({tx("Luminosity"), tx("RGB")});
+    top->addWidget(caption(tx("Transfer map:"), this));
     top->addWidget(mode);
     top->addStretch(1);
     contentLayout()->addLayout(top);
@@ -130,11 +131,11 @@ void EffectDialog::buildCurves() {
     auto* row = new QHBoxLayout;
     row->addWidget(editor);
     auto* checks = new QVBoxLayout;
-    auto* lum = new QCheckBox(QStringLiteral("Luminosity"), this);
+    auto* lum = new QCheckBox(tx("Luminosity"), this);
     lum->setChecked(true);
     lum->setEnabled(false);
     QCheckBox* rgb[3];
-    const QString names[3] = {QStringLiteral("Red"), QStringLiteral("Green"), QStringLiteral("Blue")};
+    const QString names[3] = {tx("Red"), tx("Green"), tx("Blue")};
     checks->addWidget(lum);
     for (int i = 0; i < 3; ++i) {
         rgb[i] = new QCheckBox(names[i], this);
@@ -145,8 +146,7 @@ void EffectDialog::buildCurves() {
     checks->addStretch(1);
     row->addLayout(checks);
     contentLayout()->addLayout(row);
-    auto* tip = new QLabel(QStringLiteral("Tip: Click to add a control point, drag to move it, "
-                                          "right-click to remove it."),
+    auto* tip = new QLabel(tx("Tip: Click to add a control point, drag to move it, right-click to remove it."),
                            this);
     tip->setWordWrap(true);
     tip->setProperty("role", QStringLiteral("secondary"));
@@ -193,7 +193,7 @@ void EffectDialog::buildCurves() {
         connect(c, &QCheckBox::toggled, this, sync);
     }
     editor->onChanged = store;
-    auto* reset = addButton(QStringLiteral("Reset"), false, kKeepOpen);
+    auto* reset = addButton(tx("Reset"), false, kKeepOpen);
     connect(reset, &QPushButton::clicked, this, [editor, store] {
         editor->reset();
         store();
@@ -248,12 +248,12 @@ void EffectDialog::buildLevels() {
     gamma->setFixedWidth(72);
     auto* inView = new HistogramView(this);
     auto* outView = new HistogramView(this);
-    row->addLayout(column(QStringLiteral("Input"), inView, {inHigh, inLow}));
-    row->addLayout(column(QStringLiteral("Output"), outView, {outHigh, gamma, outLow}));
+    row->addLayout(column(tx("Input"), inView, {inHigh, inLow}));
+    row->addLayout(column(tx("Output"), outView, {outHigh, gamma, outLow}));
     contentLayout()->addLayout(row);
     auto* checks = new QHBoxLayout;
     QCheckBox* channel[3];
-    const QString names[3] = {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")};
+    const QString names[3] = {tx("R"), tx("G"), tx("B")};
     for (int i = 0; i < 3; ++i) {
         channel[i] = new QCheckBox(names[i], this);
         channel[i]->setChecked(true);
@@ -340,7 +340,7 @@ void EffectDialog::buildLevels() {
     load();
     refreshViews();
 
-    auto* autoButton = addButton(QStringLiteral("Auto"), false, kKeepOpen);
+    auto* autoButton = addButton(tx("Auto"), false, kKeepOpen);
     autoButton->setObjectName(QStringLiteral("auto"));
     connect(autoButton, &QPushButton::clicked, this, [this, inputHist, load, refreshViews] {
         std::vector<double> lv = m_values.list("levels");
@@ -372,7 +372,7 @@ void EffectDialog::buildLevels() {
         refreshViews();
         valueChanged();
     });
-    auto* reset = addButton(QStringLiteral("Reset"), false, kKeepOpen);
+    auto* reset = addButton(tx("Reset"), false, kKeepOpen);
     connect(reset, &QPushButton::clicked, this, [this, load, refreshViews] {
         std::vector<double> lv;
         for (int ch = 0; ch < 3; ++ch) {

@@ -13,6 +13,7 @@
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
+#include <zen/ui/Translate.h>
 
 #include <QCoreApplication>
 #include <QThread>
@@ -75,7 +76,7 @@ public:
         button->setIconSize(16);
         button->setCheckable(true);
         button->setChecked(true);
-        button->setToolTip(QStringLiteral("Maintain aspect ratio"));
+        button->setToolTip(tx("Maintain aspect ratio"));
         button->setAccessibleName(button->toolTip());
         QObject::connect(button, &QAbstractButton::toggled, button, [button](bool on) {
             button->setIconName(on ? QStringLiteral("link") : QStringLiteral("unlink"));
@@ -112,7 +113,7 @@ private:
 QSpinBox* pixelField(QWidget* parent) {
     auto* f = new QSpinBox(parent);
     f->setRange(1, core::kMaxImageDimension);
-    f->setSuffix(QStringLiteral(" px"));
+    f->setSuffix(tx(" px"));
     f->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     f->setButtonSymbols(QAbstractSpinBox::NoButtons);
     f->setKeyboardTracking(true);
@@ -135,15 +136,15 @@ QDoubleSpinBox* decimalField(QWidget* parent, double min, double max) {
 QString formatBytes(double bytes) {
     const QLocale locale;
     if (bytes < 1024) {
-        return QStringLiteral("%1 B").arg(qRound64(bytes));
+        return tx("%1 B").arg(qRound64(bytes));
     }
     if (bytes < 1024 * 1024) {
-        return locale.toString(bytes / 1024, 'f', bytes < 10 * 1024 ? 1 : 0) + QStringLiteral(" KB");
+        return locale.toString(bytes / 1024, 'f', bytes < 10 * 1024 ? 1 : 0) + tx(" KB");
     }
     if (bytes < 1024.0 * 1024 * 1024) {
-        return locale.toString(bytes / (1024 * 1024), 'f', 1) + QStringLiteral(" MB");
+        return locale.toString(bytes / (1024 * 1024), 'f', 1) + tx(" MB");
     }
-    return locale.toString(bytes / (1024.0 * 1024 * 1024), 'f', 2) + QStringLiteral(" GB");
+    return locale.toString(bytes / (1024.0 * 1024 * 1024), 'f', 2) + tx(" GB");
 }
 
 // --- ModernDialog -----------------------------------------------------------------------------
@@ -177,7 +178,7 @@ ModernDialog::ModernDialog(const QString& title, QWidget* parent)
         auto* close = new IconButton(QStringLiteral("close"), IconButton::Variant::Ghost, this);
         close->setButtonSize(28);
         close->setIconSize(16);
-        close->setToolTip(QStringLiteral("Close"));
+        close->setToolTip(tx("Close"));
         close->setAccessibleName(close->toolTip());
         close->setFocusPolicy(Qt::NoFocus);
         connect(close, &QAbstractButton::clicked, this, &QDialog::reject);
@@ -222,8 +223,8 @@ QPushButton* ModernDialog::addButton(const QString& text, bool primary, int resu
 }
 
 void ModernDialog::addOkCancel() {
-    addButton(QStringLiteral("OK"), true, QDialog::Accepted);
-    addButton(QStringLiteral("Cancel"), false, QDialog::Rejected);
+    addButton(tx("OK"), true, QDialog::Accepted);
+    addButton(tx("Cancel"), false, QDialog::Rejected);
 }
 
 void ModernDialog::paintEvent(QPaintEvent* /*event*/) {
@@ -275,10 +276,10 @@ int showMessage(QWidget* parent, const QString& title, const QString& text, cons
 
 int askSaveChanges(QWidget* parent, const QString& documentName) {
     const int choice = showMessage(
-        parent, QStringLiteral("Save changes?"),
-        QStringLiteral("“%1” has unsaved changes. Do you want to save them before closing?")
+        parent, tx("Save changes?"),
+        tx("“%1” has unsaved changes. Do you want to save them before closing?")
             .arg(documentName),
-        {QStringLiteral("Save"), QStringLiteral("Don't Save"), QStringLiteral("Cancel")}, 0);
+        {tx("Save"), tx("Don't Save"), tx("Cancel")}, 0);
     return choice == 2 ? -1 : choice;
 }
 
@@ -334,11 +335,10 @@ private:
 
 int askSaveImages(QWidget* parent, const QList<UnsavedImage>& images, int selected,
                   const std::function<void(int)>& show) {
-    ModernDialog dialog(QStringLiteral("Unsaved Changes"), parent);
+    ModernDialog dialog(tx("Unsaved Changes"), parent);
     dialog.setMinimumWidth(520);
     dialog.setObjectName(QStringLiteral("unsavedImagesDialog"));
-    auto* text = new QLabel(QStringLiteral("These images have unsaved changes. Click a thumbnail to show it in the "
-                                           "main window."),
+    auto* text = new QLabel(tx("These images have unsaved changes. Click a thumbnail to show it in the main window."),
                             &dialog);
     text->setWordWrap(true);
     dialog.contentLayout()->addWidget(text);
@@ -371,28 +371,27 @@ int askSaveImages(QWidget* parent, const QList<UnsavedImage>& images, int select
             show(id);
         }
     });
-    dialog.addButton(QStringLiteral("Cancel"), false, 3);
-    dialog.addButton(QStringLiteral("Don't Save"), false, 2);
-    dialog.addButton(QStringLiteral("Save"), true, 1)->setFocus();
+    dialog.addButton(tx("Cancel"), false, 3);
+    dialog.addButton(tx("Don't Save"), false, 2);
+    dialog.addButton(tx("Save"), true, 1)->setFocus();
     const int result = dialog.exec();
     return result == 1 ? 0 : result == 2 ? 1 : -1;
 }
 
 bool askFlatten(QWidget* parent) {
-    return showMessage(parent, QStringLiteral("Flatten image?"),
-                       QStringLiteral("This file format does not support layers. Saving flattens all layers into "
-                                      "one. You can undo this in the History window."),
-                       {QStringLiteral("Flatten"), QStringLiteral("Cancel")}, 0) == 0;
+    return showMessage(parent, tx("Flatten image?"),
+                       tx("This file format does not support layers. Saving flattens all layers into one. You can undo this in the History window."),
+                       {tx("Flatten"), tx("Cancel")}, 0) == 0;
 }
 
 void showError(QWidget* parent, const QString& title, const QString& text) {
-    showMessage(parent, title, text, {QStringLiteral("OK")}, 0);
+    showMessage(parent, title, text, {tx("OK")}, 0);
 }
 
 // --- NewImageDialog ---------------------------------------------------------------------------
 
 NewImageDialog::NewImageDialog(core::Size initial, double dpi, QWidget* parent)
-    : NewImageDialog(QStringLiteral("New"), initial, dpi, false, parent) {} // as in the original: not linked
+    : NewImageDialog(tx("New"), initial, dpi, false, parent) {} // as in the original: not linked
 
 NewImageDialog::NewImageDialog(const QString& title, core::Size initial, double dpi, bool linked, QWidget* parent)
     : ModernDialog(title, parent), m_width(pixelField(this)), m_height(pixelField(this)),
@@ -405,46 +404,46 @@ NewImageDialog::NewImageDialog(const QString& title, core::Size initial, double 
     m_width->setObjectName(QStringLiteral("width"));
     m_linkPixels->setObjectName(QStringLiteral("linkPixels"));
     m_height->setObjectName(QStringLiteral("height"));
-    m_width->setAccessibleName(QStringLiteral("Width in pixels"));
-    m_height->setAccessibleName(QStringLiteral("Height in pixels"));
+    m_width->setAccessibleName(tx("Width in pixels"));
+    m_height->setAccessibleName(tx("Height in pixels"));
 
     auto* content = contentLayout();
-    content->addWidget(new CaptionLabel(QStringLiteral("Pixel size"), this));
+    content->addWidget(new CaptionLabel(tx("Pixel size"), this));
     auto* pixelGrid = new QGridLayout;
     pixelGrid->setHorizontalSpacing(0);
     pixelGrid->setVerticalSpacing(8);
-    pixelGrid->addWidget(formLabel(QStringLiteral("Width"), this), 0, 0);
+    pixelGrid->addWidget(formLabel(tx("Width"), this), 0, 0);
     pixelGrid->addWidget(m_width, 0, 1);
-    pixelGrid->addWidget(formLabel(QStringLiteral("Height"), this), 1, 0);
+    pixelGrid->addWidget(formLabel(tx("Height"), this), 1, 0);
     pixelGrid->addWidget(m_height, 1, 1);
     pixelGrid->addWidget(new LinkBracket(m_linkPixels, this), 0, 2, 2, 1);
     pixelGrid->setColumnMinimumWidth(2, 44);
     content->addLayout(pixelGrid);
     content->addSpacing(16);
 
-    content->addWidget(new CaptionLabel(QStringLiteral("Print size"), this));
+    content->addWidget(new CaptionLabel(tx("Print size"), this));
     auto* printGrid = new QGridLayout;
     printGrid->setHorizontalSpacing(0);
     printGrid->setVerticalSpacing(8);
     auto* resolutionRow = new QHBoxLayout;
     resolutionRow->setSpacing(8);
     m_resolution->setFixedWidth(120);
-    m_resolution->setAccessibleName(QStringLiteral("Resolution"));
-    m_resolutionUnit->addItems({QStringLiteral("Pixels/inch"), QStringLiteral("Pixels/cm")});
-    m_resolutionUnit->setAccessibleName(QStringLiteral("Resolution unit"));
+    m_resolution->setAccessibleName(tx("Resolution"));
+    m_resolutionUnit->addItems({tx("Pixels/inch"), tx("Pixels/cm")});
+    m_resolutionUnit->setAccessibleName(tx("Resolution unit"));
     resolutionRow->addWidget(m_resolution);
     resolutionRow->addWidget(m_resolutionUnit, 1);
-    printGrid->addWidget(formLabel(QStringLiteral("Resolution"), this), 0, 0);
+    printGrid->addWidget(formLabel(tx("Resolution"), this), 0, 0);
     printGrid->addLayout(resolutionRow, 0, 1, 1, 2);
-    m_printUnit->addItems({QStringLiteral("Inches"), QStringLiteral("Centimeters")});
-    m_printUnit->setAccessibleName(QStringLiteral("Print size unit"));
-    printGrid->addWidget(formLabel(QStringLiteral("Unit"), this), 1, 0);
+    m_printUnit->addItems({tx("Inches"), tx("Centimeters")});
+    m_printUnit->setAccessibleName(tx("Print size unit"));
+    printGrid->addWidget(formLabel(tx("Unit"), this), 1, 0);
     printGrid->addWidget(m_printUnit, 1, 1, 1, 2);
-    m_printWidth->setAccessibleName(QStringLiteral("Print width"));
-    m_printHeight->setAccessibleName(QStringLiteral("Print height"));
-    printGrid->addWidget(formLabel(QStringLiteral("Width"), this), 2, 0);
+    m_printWidth->setAccessibleName(tx("Print width"));
+    m_printHeight->setAccessibleName(tx("Print height"));
+    printGrid->addWidget(formLabel(tx("Width"), this), 2, 0);
     printGrid->addWidget(m_printWidth, 2, 1);
-    printGrid->addWidget(formLabel(QStringLiteral("Height"), this), 3, 0);
+    printGrid->addWidget(formLabel(tx("Height"), this), 3, 0);
     printGrid->addWidget(m_printHeight, 3, 1);
     printGrid->addWidget(new LinkBracket(m_linkPrint, this), 2, 2, 2, 1);
     printGrid->setColumnMinimumWidth(2, 44);
@@ -578,7 +577,7 @@ void NewImageDialog::syncPrintFromPixels() {
     }
     m_updating = true;
     const double ppu = pixelsPerUnit();
-    const QString suffix = m_printUnit->currentIndex() == 1 ? QStringLiteral(" cm") : QStringLiteral(" in");
+    const QString suffix = m_printUnit->currentIndex() == 1 ? tx(" cm") : tx(" in");
     m_printWidth->setSuffix(suffix);
     m_printHeight->setSuffix(suffix);
     m_printWidth->setValue(m_width->value() / ppu);
@@ -588,7 +587,7 @@ void NewImageDialog::syncPrintFromPixels() {
 
 void NewImageDialog::updateSubtitle() {
     const double bytes = double(m_width->value()) * m_height->value() * 4.0;
-    setSubtitle(QStringLiteral("%1 × %2 px · %3").arg(m_width->value()).arg(m_height->value()).arg(formatBytes(bytes)));
+    setSubtitle(tx("%1 × %2 px · %3").arg(m_width->value()).arg(m_height->value()).arg(formatBytes(bytes)));
 }
 
 // --- ResizeImageDialog / CanvasSizeDialog ------------------------------------------------------
@@ -600,8 +599,8 @@ QRadioButton* addModeRows(QVBoxLayout* content, QWidget* parent, QDoubleSpinBox*
     auto* grid = new QGridLayout;
     grid->setHorizontalSpacing(8);
     grid->setVerticalSpacing(8);
-    auto* byPercent = new QRadioButton(QStringLiteral("By percentage"), parent);
-    auto* absolute = new QRadioButton(QStringLiteral("By absolute size"), parent);
+    auto* byPercent = new QRadioButton(tx("By percentage"), parent);
+    auto* absolute = new QRadioButton(tx("By absolute size"), parent);
     byPercent->setObjectName(QStringLiteral("byPercent"));
     absolute->setObjectName(QStringLiteral("absolute"));
     absolute->setChecked(true);
@@ -628,21 +627,21 @@ core::Size scaledSize(core::Size s, double percent) {
 } // namespace
 
 ResizeImageDialog::ResizeImageDialog(core::Size current, double dpi, QWidget* parent)
-    : NewImageDialog(QStringLiteral("Resize"), current, dpi, true, parent), m_original(current),
+    : NewImageDialog(tx("Resize"), current, dpi, true, parent), m_original(current),
       m_byPercent(nullptr), m_percent(nullptr), m_resampling(new QComboBox(this)),
-      m_gamma(new QCheckBox(QStringLiteral("Use gamma correction"), this)) {
+      m_gamma(new QCheckBox(tx("Use gamma correction"), this)) {
     auto* content = contentLayout();
     m_byPercent = addModeRows(content, this, m_percent);
     content->addSpacing(16);
-    content->addWidget(new CaptionLabel(QStringLiteral("Options"), this));
+    content->addWidget(new CaptionLabel(tx("Options"), this));
     auto* row = new QHBoxLayout;
     row->setSpacing(0);
-    row->addWidget(formLabel(QStringLiteral("Interpolation"), this));
+    row->addWidget(formLabel(tx("Interpolation"), this));
     for (int i = 0; i < core::kResamplingModeCount; ++i) {
-        m_resampling->addItem(QString::fromUtf8(core::resamplingModeName(core::ResamplingMode(i))));
+        m_resampling->addItem(tx(core::resamplingModeName(core::ResamplingMode(i))));
     }
     m_resampling->setObjectName(QStringLiteral("resampling"));
-    m_resampling->setAccessibleName(QStringLiteral("Interpolation"));
+    m_resampling->setAccessibleName(tx("Interpolation"));
     row->addWidget(m_resampling, 1);
     content->addLayout(row);
     content->addSpacing(8);
@@ -680,7 +679,7 @@ public:
         setCheckable(true);
         setFixedSize(30, 30);
         setCursor(Qt::PointingHandCursor);
-        setAccessibleName(QString::fromUtf8(core::anchorName(core::Anchor(index))));
+        setAccessibleName(tx(core::anchorName(core::Anchor(index))));
         setToolTip(accessibleName());
     }
 
@@ -724,23 +723,23 @@ private:
 
 CanvasSizeDialog::CanvasSizeDialog(core::Size current, double dpi, core::ColorBgra primary, core::ColorBgra secondary,
                                    QWidget* parent)
-    : NewImageDialog(QStringLiteral("Canvas Size"), current, dpi, false, parent), m_original(current),
+    : NewImageDialog(tx("Canvas Size"), current, dpi, false, parent), m_original(current),
       m_byPercent(nullptr), m_percent(nullptr), m_anchorCombo(new QComboBox(this)),
       m_anchorButtons(new QButtonGroup(this)), m_fill(new QComboBox(this)), m_primary(primary), m_secondary(secondary) {
     auto* content = contentLayout();
     m_byPercent = addModeRows(content, this, m_percent);
     content->addSpacing(16);
-    content->addWidget(new CaptionLabel(QStringLiteral("Options"), this));
+    content->addWidget(new CaptionLabel(tx("Options"), this));
     auto* anchorRow = new QHBoxLayout;
     anchorRow->setSpacing(0);
-    anchorRow->addWidget(formLabel(QStringLiteral("Anchor"), this), 0, Qt::AlignTop);
+    anchorRow->addWidget(formLabel(tx("Anchor"), this), 0, Qt::AlignTop);
     auto* anchorColumn = new QVBoxLayout;
     anchorColumn->setSpacing(8);
     for (int i = 0; i < 9; ++i) {
-        m_anchorCombo->addItem(QString::fromUtf8(core::anchorName(core::Anchor(i))));
+        m_anchorCombo->addItem(tx(core::anchorName(core::Anchor(i))));
     }
     m_anchorCombo->setObjectName(QStringLiteral("anchor"));
-    m_anchorCombo->setAccessibleName(QStringLiteral("Anchor"));
+    m_anchorCombo->setAccessibleName(tx("Anchor"));
     anchorColumn->addWidget(m_anchorCombo);
     auto* grid = new QGridLayout;
     grid->setSpacing(4);
@@ -756,11 +755,11 @@ CanvasSizeDialog::CanvasSizeDialog(core::Size current, double dpi, core::ColorBg
     content->addSpacing(8);
     auto* fillRow = new QHBoxLayout;
     fillRow->setSpacing(0);
-    fillRow->addWidget(formLabel(QStringLiteral("Fill"), this));
-    m_fill->addItems({QStringLiteral("Transparent"), QStringLiteral("Primary color"), QStringLiteral("Secondary Color"),
-                      QStringLiteral("White"), QStringLiteral("Black")});
+    fillRow->addWidget(formLabel(tx("Fill"), this));
+    m_fill->addItems({tx("Transparent"), tx("Primary color"), tx("Secondary Color"),
+                      tx("White"), tx("Black")});
     m_fill->setObjectName(QStringLiteral("fill"));
-    m_fill->setAccessibleName(QStringLiteral("Fill"));
+    m_fill->setAccessibleName(tx("Fill"));
     fillRow->addWidget(m_fill, 1);
     content->addLayout(fillRow);
 
@@ -816,10 +815,10 @@ std::optional<core::ColorBgra> CanvasSizeDialog::fill() const {
 // --- LayerPropertiesDialog ---------------------------------------------------------------------
 
 LayerPropertiesDialog::LayerPropertiesDialog(core::Document& document, int layerIndex, QWidget* parent)
-    : ModernDialog(QStringLiteral("Layer Properties"), parent), m_document(document), m_index(layerIndex),
+    : ModernDialog(tx("Layer Properties"), parent), m_document(document), m_index(layerIndex),
       m_original(core::layerProperties(document.layer(layerIndex))), m_name(new QLineEdit(this)),
       m_opacitySlider(new QSlider(Qt::Horizontal, this)), m_opacity(new QSpinBox(this)), m_blend(new QComboBox(this)),
-      m_visible(new QCheckBox(QStringLiteral("Visible"), this)) {
+      m_visible(new QCheckBox(tx("Visible"), this)) {
     setMinimumWidth(420);
     auto* content = contentLayout();
     auto* grid = new QGridLayout;
@@ -827,30 +826,30 @@ LayerPropertiesDialog::LayerPropertiesDialog(core::Document& document, int layer
     grid->setVerticalSpacing(10);
     m_name->setText(QString::fromStdString(m_original.name));
     m_name->setObjectName(QStringLiteral("name"));
-    m_name->setAccessibleName(QStringLiteral("Name"));
-    grid->addWidget(formLabel(QStringLiteral("Name"), this), 0, 0);
+    m_name->setAccessibleName(tx("Name"));
+    grid->addWidget(formLabel(tx("Name"), this), 0, 0);
     grid->addWidget(m_name, 0, 1);
     for (int i = 0; i < core::kBlendModeCount; ++i) {
-        m_blend->addItem(QString::fromUtf8(core::blendModeName(core::BlendMode(i))));
+        m_blend->addItem(tx(core::blendModeName(core::BlendMode(i)), "blend mode"));
     }
     m_blend->setCurrentIndex(int(m_original.blendMode));
     m_blend->setObjectName(QStringLiteral("blendMode"));
-    m_blend->setAccessibleName(QStringLiteral("Blend mode"));
-    grid->addWidget(formLabel(QStringLiteral("Blend mode"), this), 1, 0);
+    m_blend->setAccessibleName(tx("Blend mode"));
+    grid->addWidget(formLabel(tx("Blend mode"), this), 1, 0);
     grid->addWidget(m_blend, 1, 1);
     auto* opacityRow = new QHBoxLayout;
     opacityRow->setSpacing(8);
     m_opacitySlider->setRange(0, 255);
     m_opacitySlider->setValue(m_original.opacity);
-    m_opacitySlider->setAccessibleName(QStringLiteral("Opacity"));
+    m_opacitySlider->setAccessibleName(tx("Opacity"));
     m_opacity->setRange(0, 255);
     m_opacity->setValue(m_original.opacity);
     m_opacity->setObjectName(QStringLiteral("opacity"));
     m_opacity->setFixedWidth(80);
-    m_opacity->setAccessibleName(QStringLiteral("Opacity"));
+    m_opacity->setAccessibleName(tx("Opacity"));
     opacityRow->addWidget(m_opacitySlider, 1);
     opacityRow->addWidget(m_opacity);
-    grid->addWidget(formLabel(QStringLiteral("Opacity"), this), 2, 0);
+    grid->addWidget(formLabel(tx("Opacity"), this), 2, 0);
     grid->addLayout(opacityRow, 2, 1);
     m_visible->setChecked(m_original.visible);
     m_visible->setObjectName(QStringLiteral("visible"));
@@ -893,7 +892,7 @@ public:
     explicit TiltOrb(QWidget* parent) : QWidget(parent) {
         setFixedSize(76, 76);
         setCursor(Qt::CrossCursor);
-        setToolTip(QStringLiteral("Drag to tilt the layer"));
+        setToolTip(tx("Drag to tilt the layer"));
     }
     std::function<void(double tiltAngle, double tilt)> onDragged;
 
@@ -954,7 +953,7 @@ private:
 };
 
 RotateZoomDialog::RotateZoomDialog(core::Document& document, QWidget* parent)
-    : ModernDialog(QStringLiteral("Rotate / Zoom"), parent), m_document(document),
+    : ModernDialog(tx("Rotate / Zoom"), parent), m_document(document),
       m_layer(document.activeLayerIndex()), m_before(document.layer(m_layer).surface.snapshot()),
       m_source(core::readSurface(document.layer(m_layer).surface)), m_tiling(new QComboBox(this)),
       m_interpolation(new QComboBox(this)) {
@@ -980,13 +979,13 @@ RotateZoomDialog::RotateZoomDialog(core::Document& document, QWidget* parent)
     }
     m_pad = new PanPad(thumb.scaled(148, 148, Qt::KeepAspectRatio, Qt::SmoothTransformation), this);
 
-    m_angle = field("angle", QStringLiteral("Rotate"), -180, 180, 0, 2);
-    m_tiltAngle = field("tiltAngle", QStringLiteral("Tilt direction"), -180, 180, 0, 2);
-    m_tilt = field("tilt", QStringLiteral("Tilt"), 0, 90, 0, 2);
-    m_panX = field("panX", QStringLiteral("Pan horizontal"), -10, 10, 0, 2);
-    m_panY = field("panY", QStringLiteral("Pan vertical"), -10, 10, 0, 2);
-    m_zoom = field("zoom", QStringLiteral("Zoom"), 0.06, 16, 1, 2, true);
-    m_quality = field("quality", QStringLiteral("Quality"), 1, 8, 2, 0);
+    m_angle = field("angle", tx("Rotate"), -180, 180, 0, 2);
+    m_tiltAngle = field("tiltAngle", tx("Tilt direction"), -180, 180, 0, 2);
+    m_tilt = field("tilt", tx("Tilt"), 0, 90, 0, 2);
+    m_panX = field("panX", tx("Pan horizontal"), -10, 10, 0, 2);
+    m_panY = field("panY", tx("Pan vertical"), -10, 10, 0, 2);
+    m_zoom = field("zoom", tx("Zoom"), 0.06, 16, 1, 2, true);
+    m_quality = field("quality", tx("Quality"), 1, 8, 2, 0);
 
     auto section = [&](const QString& title, QWidget* side, std::initializer_list<QWidget*> rows) {
         content->addWidget(new CaptionLabel(title, this));
@@ -1009,22 +1008,22 @@ RotateZoomDialog::RotateZoomDialog(core::Document& document, QWidget* parent)
         content->addLayout(row);
         content->addSpacing(8);
     };
-    section(QStringLiteral("Pan / Rotate"), m_orb, {m_angle, m_tiltAngle, m_tilt});
-    section(QStringLiteral("Pan"), m_pad, {m_panX, m_panY});
-    section(QStringLiteral("Zoom"), nullptr, {m_zoom});
-    section(QStringLiteral("Quality"), nullptr, {m_quality});
+    section(tx("Pan / Rotate"), m_orb, {m_angle, m_tiltAngle, m_tilt});
+    section(tx("Pan"), m_pad, {m_panX, m_panY});
+    section(tx("Zoom"), nullptr, {m_zoom});
+    section(tx("Quality"), nullptr, {m_quality});
 
-    m_tiling->addItems({QStringLiteral("None"), QStringLiteral("Repeat"), QStringLiteral("Reflect")});
+    m_tiling->addItems({tx("None"), tx("Repeat"), tx("Reflect")});
     m_tiling->setObjectName(QStringLiteral("tiling"));
-    m_interpolation->addItems({QStringLiteral("Nearest Neighbor"), QStringLiteral("Bilinear")});
+    m_interpolation->addItems({tx("Nearest Neighbor"), tx("Bilinear")});
     m_interpolation->setCurrentIndex(1);
     m_interpolation->setObjectName(QStringLiteral("interpolation"));
     auto* grid = new QGridLayout;
     grid->setHorizontalSpacing(0);
     grid->setVerticalSpacing(8);
-    grid->addWidget(formLabel(QStringLiteral("Tiling"), this), 0, 0);
+    grid->addWidget(formLabel(tx("Tiling"), this), 0, 0);
     grid->addWidget(m_tiling, 0, 1, Qt::AlignLeft);
-    grid->addWidget(formLabel(QStringLiteral("Interpolation"), this), 1, 0);
+    grid->addWidget(formLabel(tx("Interpolation"), this), 1, 0);
     grid->addWidget(m_interpolation, 1, 1, Qt::AlignLeft);
     grid->setColumnStretch(1, 1);
     content->addLayout(grid);
@@ -1119,8 +1118,8 @@ QLabel* sectionTitle(const QString& text, QWidget* parent) {
 
 SaveOptionsDialog::SaveOptionsDialog(const io::FileType& type, const core::Document& document,
                                      io::PropertyValues initial, QWidget* parent)
-    : ModernDialog(QString::fromStdString(type.info().name) + QStringLiteral(" Save Configuration"), parent),
-      m_type(type), m_document(document),
+    : ModernDialog(tx(type.info().name) + tx(" Save Configuration"), parent), m_type(type),
+      m_document(document),
       m_form(new PropertyForm(type.saveOptions(), std::move(initial), QImage(), this)),
       m_sizeChip(new QLabel(this)), m_preview(new QLabel) {
     setObjectName(QStringLiteral("saveOptions"));
@@ -1129,9 +1128,9 @@ SaveOptionsDialog::SaveOptionsDialog(const io::FileType& type, const core::Docum
 
     auto* left = new QVBoxLayout;
     left->setSpacing(10);
-    left->addWidget(sectionTitle(QStringLiteral("Settings"), this));
+    left->addWidget(sectionTitle(tx("Settings"), this));
     left->addWidget(m_form);
-    auto* defaults = new QPushButton(QStringLiteral("Defaults"), this);
+    auto* defaults = new QPushButton(tx("Defaults"), this);
     defaults->setObjectName(QStringLiteral("defaults"));
     auto* defaultsRow = new QHBoxLayout;
     defaultsRow->addWidget(defaults);
@@ -1146,13 +1145,13 @@ SaveOptionsDialog::SaveOptionsDialog(const io::FileType& type, const core::Docum
     auto* right = new QVBoxLayout;
     right->setSpacing(10);
     auto* head = new QHBoxLayout;
-    head->addWidget(sectionTitle(QStringLiteral("Preview"), this));
+    head->addWidget(sectionTitle(tx("Preview"), this));
     head->addStretch(1);
     m_sizeChip->setObjectName(QStringLiteral("fileSizeChip"));
     m_sizeChip->setFont(Theme::font(tokens::font::sizeSmall, tokens::font::weightMedium));
     m_sizeChip->setStyleSheet(QStringLiteral("QLabel { background: %1; color: %2; border-radius: 12px; padding: 4px 12px; }")
                                   .arg(themed(&ThemeColors::bgSelected).name(), themed(&ThemeColors::accentFg).name()));
-    m_sizeChip->setText(QStringLiteral("File size: …"));
+    m_sizeChip->setText(tx("File size: …"));
     head->addWidget(m_sizeChip);
     right->addLayout(head);
     auto* scroll = new QScrollArea(this);
@@ -1187,7 +1186,7 @@ io::PropertyValues SaveOptionsDialog::values() const { return m_form->values(); 
 
 void SaveOptionsDialog::schedule() {
     ++m_generation;
-    m_sizeChip->setText(QStringLiteral("File size: …"));
+    m_sizeChip->setText(tx("File size: …"));
     m_timer.start();
 }
 
@@ -1215,7 +1214,7 @@ void SaveOptionsDialog::startEncode() {
                             std::size_t(s.width) * 4);
             }
         } catch (const std::exception& e) {
-            error = QString::fromUtf8(e.what());
+            error = tx(e.what());
         }
         QMetaObject::invokeMethod(
             qApp,
@@ -1234,13 +1233,13 @@ void SaveOptionsDialog::showResult(int generation, qint64 size, const QImage& im
     }
     m_shown = generation;
     if (!error.isEmpty() || size < 0) {
-        m_sizeChip->setText(QStringLiteral("File size: error"));
+        m_sizeChip->setText(tx("File size: error"));
         m_sizeChip->setToolTip(error);
         m_preview->clear();
         return;
     }
     m_sizeChip->setToolTip({});
-    m_sizeChip->setText(QStringLiteral("File size: ") + formatBytes(double(size)));
+    m_sizeChip->setText(tx("File size: ") + formatBytes(double(size)));
     // Put a checkerboard under the result so that transparency is visible
     QPixmap shown(image.size());
     {
@@ -1296,7 +1295,7 @@ protected:
 
 } // namespace
 
-AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(QStringLiteral("About ") + QString::fromUtf8(build::kProjectName), parent) {
+AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(tx("About ") + QString::fromUtf8(build::kProjectName), parent) {
     setMinimumWidth(460);
     auto* head = new QHBoxLayout;
     head->setSpacing(16);
@@ -1305,9 +1304,9 @@ AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(QStringLiteral("About "
     titles->setSpacing(2);
     auto* name = new QLabel(QString::fromUtf8(build::kProjectName), this);
     name->setFont(Theme::font(tokens::font::sizeHeading, tokens::font::weightSemibold));
-    auto* version = new QLabel(QStringLiteral("Version %1 · Qt %2").arg(QString::fromUtf8(build::kVersion), QString::fromLatin1(qVersion())), this);
+    auto* version = new QLabel(tx("Version %1 · Qt %2").arg(QString::fromUtf8(build::kVersion), QString::fromLatin1(qVersion())), this);
     version->setProperty("role", QStringLiteral("secondary"));
-    auto* tagline = new QLabel(QStringLiteral("Free image editing for Linux."), this);
+    auto* tagline = new QLabel(tx("Free image editing for Linux."), this);
     titles->addWidget(name);
     titles->addWidget(version);
     titles->addSpacing(6);
@@ -1316,17 +1315,16 @@ AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(QStringLiteral("About "
     contentLayout()->addLayout(head);
     contentLayout()->addSpacing(12);
 
-    contentLayout()->addWidget(new CaptionLabel(QStringLiteral("License"), this));
+    contentLayout()->addWidget(new CaptionLabel(tx("License"), this));
     auto* license = new QLabel(
-        QStringLiteral("Free software under the GNU General Public License, version 3 or later "
-                       "(GPL-3.0-or-later). Without any warranty."),
+        tx("Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Without any warranty."),
         this);
     license->setWordWrap(true);
     contentLayout()->addWidget(license);
     contentLayout()->addSpacing(8);
 
-    contentLayout()->addWidget(new CaptionLabel(QStringLiteral("Third parties"), this));
-    auto* thirdParty = new QLabel(QStringLiteral("Qt (LGPL-3.0) · libpng (libpng-2.0) · libjpeg-turbo (IJG/BSD-3-Clause) · "
+    contentLayout()->addWidget(new CaptionLabel(tx("Third parties"), this));
+    auto* thirdParty = new QLabel(tx("Qt (LGPL-3.0) · libpng (libpng-2.0) · libjpeg-turbo (IJG/BSD-3-Clause) · "
                                                  "zlib (Zlib) · Inter (OFL-1.1)"),
                                   this);
     thirdParty->setWordWrap(true);
@@ -1334,15 +1332,14 @@ AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(QStringLiteral("About "
     contentLayout()->addWidget(thirdParty);
     contentLayout()->addSpacing(8);
 
-    auto* note = new QLabel(QStringLiteral("Independent project, not affiliated with dotPDN LLC. "
-                                           "Paint.NET is a trademark of dotPDN LLC."),
+    auto* note = new QLabel(tx("Independent project, not affiliated with dotPDN LLC. Paint.NET is a trademark of dotPDN LLC."),
                             this);
     note->setWordWrap(true);
     note->setFont(Theme::font(tokens::font::sizeSmall));
     note->setProperty("role", QStringLiteral("secondary"));
     contentLayout()->addWidget(note);
 
-    addButton(QStringLiteral("Close"), true, QDialog::Accepted);
+    addButton(tx("Close"), true, QDialog::Accepted);
 }
 
 // --- ColorDialog ------------------------------------------------------------------------------
@@ -1353,7 +1350,7 @@ public:
     ColorComparison(const QColor& old, QWidget* parent) : QWidget(parent), m_old(old), m_new(old) {
         setFixedSize(56, 112);
         setCursor(Qt::PointingHandCursor);
-        setToolTip(QStringLiteral("Top: new color · bottom: previous color (click to restore)"));
+        setToolTip(tx("Top: new color · bottom: previous color (click to restore)"));
     }
     void setNew(const QColor& c) {
         m_new = c;
@@ -1393,7 +1390,7 @@ ColorDialog::ColorDialog(const QString& title, const QColor& color, const QVecto
     row->setSpacing(20);
     auto* left = new QVBoxLayout;
     left->setSpacing(6);
-    left->addWidget(new CaptionLabel(QStringLiteral("New / Old"), this));
+    left->addWidget(new CaptionLabel(tx("New / Old"), this));
     left->addWidget(m_comparison);
     left->addStretch(1);
     row->addLayout(left);
@@ -1406,7 +1403,7 @@ ColorDialog::ColorDialog(const QString& title, const QColor& color, const QVecto
     auto* grid = new PaletteGrid(this);
     grid->setColors(palette);
     contentLayout()->addSpacing(8);
-    contentLayout()->addWidget(new CaptionLabel(QStringLiteral("Palette"), this));
+    contentLayout()->addWidget(new CaptionLabel(tx("Palette"), this));
     contentLayout()->addWidget(grid, 0, Qt::AlignLeft);
     connect(grid, &PaletteGrid::colorClicked, this,
             [this, grid](int index, Qt::MouseButton, Qt::KeyboardModifiers) { setColor(grid->colors()[index]); });

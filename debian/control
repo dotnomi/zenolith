@@ -1,0 +1,35 @@
+Source: zenolith
+Section: graphics
+Priority: optional
+Maintainer: Zenolith Maintainers <maintainers@zenolith.invalid>
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.28),
+               ninja-build,
+               pkgconf,
+               python3,
+               qt6-base-dev (>= 6.4),
+               qt6-base-dev-tools,
+               libgl-dev,
+               libpng-dev,
+               libjpeg-dev,
+               zlib1g-dev,
+               libtiff-dev,
+               libwebp-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/DotNomi/zenolith
+Vcs-Browser: https://github.com/DotNomi/zenolith
+Vcs-Git: https://github.com/DotNomi/zenolith.git
+Rules-Requires-Root: no
+
+Package: zenolith
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Recommends: qt6-wayland, qt6-qpa-plugins, xdg-desktop-portal
+Suggests: sane-utils
+Description: easy to use image and photo editor
+ Zenolith is a fast, easy to use image and photo editor with layers,
+ unlimited undo, selection tools, adjustments and a large set of effects.
+ .
+ It opens and saves PDN, PNG, JPEG, WebP, TIFF, BMP, GIF, TGA and DDS files,
+ keeps color profiles and EXIF/XMP metadata, shows thumbnails of .pdn files
+ in the file manager and registers itself for image files.

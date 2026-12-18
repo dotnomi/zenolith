@@ -3,6 +3,7 @@
 #include <zen/core/Document.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/Integration.h>
+#include <zen/ui/Translate.h>
 
 #include <QComboBox>
 #include <QDir>
@@ -110,13 +111,13 @@ void printDocument(QWidget* parent, const core::Document& document, const QStrin
     QPrinter printer(QPrinter::HighResolution);
     printer.setDocName(title);
     QPrintDialog dialog(&printer, parent);
-    dialog.setWindowTitle(QStringLiteral("Print"));
+    dialog.setWindowTitle(tx("Print"));
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
     if (!printTo(printer, document)) {
-        showMessage(parent, QStringLiteral("Print"), QStringLiteral("The printer could not be reached."),
-                    {QStringLiteral("OK")});
+        showMessage(parent, tx("Print"), tx("The printer could not be reached."),
+                    {tx("OK")});
     }
 }
 
@@ -163,29 +164,29 @@ QString scanimageProgram() {
 class ScanDialog : public ModernDialog {
 public:
     ScanDialog(const QString& program, QWidget* parent)
-        : ModernDialog(QStringLiteral("From Scanner or Camera"), parent), m_program(program),
+        : ModernDialog(tx("From Scanner or Camera"), parent), m_program(program),
           m_devices(new QComboBox(this)), m_resolution(new QComboBox(this)), m_mode(new QComboBox(this)),
           m_status(new QLabel(this)) {
         setObjectName(QStringLiteral("scanDialog"));
-        setSubtitle(QStringLiteral("Acquire an image via SANE"));
+        setSubtitle(tx("Acquire an image via SANE"));
         auto* form = new QFormLayout;
-        form->addRow(QStringLiteral("Device:"), m_devices);
-        form->addRow(QStringLiteral("Resolution:"), m_resolution);
-        form->addRow(QStringLiteral("Color mode:"), m_mode);
+        form->addRow(tx("Device:"), m_devices);
+        form->addRow(tx("Resolution:"), m_resolution);
+        form->addRow(tx("Color mode:"), m_mode);
         contentLayout()->addLayout(form);
         contentLayout()->addWidget(m_status);
         m_status->setProperty("role", "secondary");
         m_status->setWordWrap(true);
         for (int dpi : {75, 150, 300, 600}) {
-            m_resolution->addItem(QStringLiteral("%1 dpi").arg(dpi), dpi);
+            m_resolution->addItem(tx("%1 dpi").arg(dpi), dpi);
         }
         m_resolution->setCurrentIndex(1);
-        m_mode->addItem(QStringLiteral("Color"), QStringLiteral("Color"));
-        m_mode->addItem(QStringLiteral("Grayscale"), QStringLiteral("Gray"));
-        m_mode->addItem(QStringLiteral("Black and White"), QStringLiteral("Lineart"));
+        m_mode->addItem(tx("Color"), QStringLiteral("Color"));
+        m_mode->addItem(tx("Grayscale"), QStringLiteral("Gray"));
+        m_mode->addItem(tx("Black and White"), QStringLiteral("Lineart"));
         m_devices->setMinimumWidth(320);
-        m_scan = addButton(QStringLiteral("Scan"), true, kKeepOpen);
-        m_cancel = addButton(QStringLiteral("Cancel"), false, kKeepOpen);
+        m_scan = addButton(tx("Scan"), true, kKeepOpen);
+        m_cancel = addButton(tx("Cancel"), false, kKeepOpen);
         connect(m_scan, &QPushButton::clicked, this, [this] { startScan(); });
         connect(m_cancel, &QPushButton::clicked, this, [this] {
             if (m_process && m_process->state() != QProcess::NotRunning) {
@@ -210,7 +211,7 @@ private:
 
     void listDevices() {
         m_devices->clear();
-        setBusy(true, QStringLiteral("Searching for devices…"));
+        setBusy(true, tx("Searching for devices…"));
         m_process = new QProcess(this);
         connect(m_process, &QProcess::finished, this, [this, process = m_process](int code) {
             const QString out = QString::fromUtf8(process->readAllStandardOutput());
@@ -223,8 +224,8 @@ private:
                 }
             }
             if (m_devices->count() == 0) {
-                setBusy(false, code == 0 ? QStringLiteral("No scanner was found.")
-                                         : QStringLiteral("The device search failed."));
+                setBusy(false, code == 0 ? tx("No scanner was found.")
+                                         : tx("The device search failed."));
                 m_scan->setEnabled(false);
                 return;
             }
@@ -234,7 +235,7 @@ private:
     }
 
     void startScan() {
-        setBusy(true, QStringLiteral("Scanning…"));
+        setBusy(true, tx("Scanning…"));
         m_process = new QProcess(this);
         connect(m_process, &QProcess::finished, this, [this, process = m_process](int code, QProcess::ExitStatus status) {
             const QByteArray output = process->readAllStandardOutput();
@@ -242,12 +243,12 @@ private:
             process->deleteLater();
             m_process = nullptr;
             if (status != QProcess::NormalExit) {
-                setBusy(false, QStringLiteral("The scan was cancelled."));
+                setBusy(false, tx("The scan was cancelled."));
                 return;
             }
             QImage image;
             if (code != 0 || !image.loadFromData(output, "PNG")) {
-                setBusy(false, QStringLiteral("Scanning failed. %1").arg(error.section(u'\n', -1)));
+                setBusy(false, tx("Scanning failed. %1").arg(error.section(u'\n', -1)));
                 return;
             }
             m_image = image;
@@ -275,9 +276,9 @@ private:
 std::optional<QImage> scanImage(QWidget* parent) {
     const QString program = scanimageProgram();
     if (program.isEmpty()) {
-        showMessage(parent, QStringLiteral("From Scanner or Camera"),
-                    QStringLiteral("Scanning requires SANE (program “scanimage”, package “sane-utils”)."),
-                    {QStringLiteral("OK")});
+        showMessage(parent, tx("From Scanner or Camera"),
+                    tx("Scanning requires SANE (program “scanimage”, package “sane-utils”)."),
+                    {tx("OK")});
         return std::nullopt;
     }
     ScanDialog dialog(program, parent);

@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds all packages of a version (called by nightly.yml and release.yml):
+# AppImage, .deb for Ubuntu 24.04 and the source tarball. Result: "packages" artifact.
+name: Packages
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        type: string
+        required: true
+      version-suffix:
+        description: Version suffix (empty = release)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  ZEN_VERSION_SUFFIX: ${{ inputs.version-suffix }}
+
+jobs:
+  appimage:
+    name: AppImage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ python3 pkgconf \
+            qt6-base-dev qt6-base-dev-tools qt6-wayland qt6-qpa-plugins libgl-dev \
+            libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev
+          wget -q -O "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+
+      - name: Build AppImage
+        env:
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+          # No FUSE on the runners: appimagetool extracts itself.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: packaging/linux/appimage/make-appimage.sh dist
+
+      - name: Smoke test
+        run: |
+          app=$(ls dist/*.AppImage)
+          APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  deb:
+    name: Debian package (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends devscripts equivs
+          sudo mk-build-deps --install --remove \
+            --tool "apt-get -y --no-install-recommends" debian/control
+
+      - name: Build and test package
+        run: packaging/debian/build-deb.sh binary dist
+
+      - name: Installation test
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          zenolith --version
+          desktop-file-validate /usr/share/applications/*.desktop || true
+
+      - name: Rename consistently
+        run: |
+          version=$(zenolith --version | awk '{print $2}')
+          mv dist/*.deb "dist/Zenolith-$version-ubuntu24.04-amd64.deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  source:
+    name: Source tarball
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Create tarball
+        run: |
+          base=$(sed -n 's/^    VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)
+          version="$base$ZEN_VERSION_SUFFIX"
+          mkdir dist
+          git archive --format=tar.gz --prefix="zenolith-$version/" \
+            -o "dist/zenolith-$version.tar.gz" HEAD
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-source
+          path: dist/*.tar.gz
+          if-no-files-found: error

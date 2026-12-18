@@ -7,6 +7,7 @@
 #include <zen/io/PaletteFile.h>
 
 #include <QDir>
+#include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -90,6 +91,26 @@ void put32(io::Bytes& v, std::size_t at, std::uint32_t x) {
     }
 }
 
+/// Small EXIF block (big endian): Make = "Test", Orientation = `orientation`.
+io::Bytes makeExif(int orientation) {
+    io::Bytes e{'M', 'M', 0, 42, 0, 0, 0, 8, // header, IFD0 at 8
+                0, 2,                         // two entries
+                0x01, 0x0F, 0, 2, 0, 0, 0, 5, 0, 0, 0, 38, // Make, ASCII, 5 chars from 38
+                0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, std::uint8_t(orientation), 0, 0, // Orientation
+                0, 0, 0, 0,                   // no further IFD
+                'T', 'e', 's', 't', 0};
+    return e;
+}
+
+io::Bytes readFile(const char* path) {
+    QFile f(QString::fromUtf8(path));
+    if (!f.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    const QByteArray b = f.readAll();
+    return io::Bytes(b.begin(), b.end());
+}
+
 } // namespace
 
 class TestIo : public QObject {
@@ -107,6 +128,92 @@ private:
     }
 
 private slots:
+    void metadataRoundTrips_data() {
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<bool>("exif");
+        QTest::addColumn<bool>("xmp");
+        QTest::newRow("png") << "png" << true << true;
+        QTest::newRow("jpeg") << "jpeg" << true << true;
+        QTest::newRow("tiff") << "tiff" << false << true;
+        QTest::newRow("webp") << "webp" << true << true;
+        QTest::newRow("pdn") << "pdn" << false << false;
+    }
+
+    void metadataRoundTrips() {
+        QFETCH(QString, id);
+        QFETCH(bool, exif);
+        QFETCH(bool, xmp);
+        const io::Bytes icc = readFile("/usr/share/color/icc/colord/AdobeRGB1998.icc");
+        if (icc.empty()) {
+            QSKIP("AdobeRGB1998.icc not installed");
+        }
+        auto doc = makeImage(40, 30, false, false);
+        core::ImageMetadata meta;
+        meta.iccProfile = icc;
+        meta.exif = makeExif(1);
+        meta.xmp = R"(<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF/></x:xmpmeta>)";
+        doc->setMetadata(meta);
+        const io::FileType& t = type(id.toUtf8().constData());
+        const io::Bytes bytes = t.save(*doc, {});
+        auto loaded = t.load(bytes);
+        QVERIFY(loaded->metadata().iccProfile == icc);
+        QCOMPARE(loaded->metadata().exif == meta.exif, exif);
+        QCOMPARE(loaded->metadata().xmp == meta.xmp, xmp);
+        QVERIFY(QString::fromStdString(core::iccDescription(icc)).contains(QStringLiteral("Adobe")));
+        // For cross-checking with other programs: ZEN_METADATA_DIR=<folder>
+        const QByteArray dir = qgetenv("ZEN_METADATA_DIR");
+        if (!dir.isEmpty()) {
+            QFile f(QString::fromUtf8(dir) + QStringLiteral("/meta.") + QString::fromStdString(t.info().extensions.front()));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(reinterpret_cast<const char*>(bytes.data()), qint64(bytes.size()));
+        }
+    }
+
+    void exifOrientationIsApplied() {
+        // 3×2 with unique pixels, saved with "display rotated 90° clockwise" (6)
+        std::vector<ColorBgra> px;
+        for (int i = 0; i < 6; ++i) {
+            px.push_back(ColorBgra::fromRgba(std::uint8_t(i * 40), 0, 0));
+        }
+        auto doc = io::documentFromPixels({3, 2}, px.data(), 72, 96);
+        core::ImageMetadata meta;
+        meta.exif = makeExif(6);
+        doc->setMetadata(meta);
+        const io::Bytes bytes = type("png").save(*doc, {});
+        auto loaded = type("png").load(bytes);
+        QCOMPARE(loaded->size(), (core::Size{2, 3}));
+        const auto& s = loaded->layer(0).surface;
+        // Top right now holds the former top-left pixel, bottom left the former bottom-right one
+        QCOMPARE(s.pixel(1, 0), px[0]);
+        QCOMPARE(s.pixel(0, 0), px[3]);
+        QCOMPARE(s.pixel(0, 2), px[5]);
+        QCOMPARE(core::exifOrientation(loaded->metadata().exif), 1);
+        QVERIFY(std::abs(loaded->dpiX() - 96.0) < 0.1); // pHYs rounds to pixels per meter
+        QVERIFY(std::abs(loaded->dpiY() - 72.0) < 0.1);
+        // All eight orientations yield a permutation with the matching size
+        for (int o = 1; o <= 8; ++o) {
+            std::vector<ColorBgra> p = px;
+            core::Size size{3, 2};
+            io::applyExifOrientation(p, size, o);
+            QCOMPARE(size, o >= 5 ? (core::Size{2, 3}) : (core::Size{3, 2}));
+            std::vector<ColorBgra> sorted = p;
+            std::ranges::sort(sorted, {}, [](ColorBgra c) { return c.r; });
+            QVERIFY(sorted == px);
+        }
+    }
+
+    void foreignProfilesAreDropped() {
+        // A grayscale profile does not fit RGB pixels and is dropped on open
+        io::Bytes gray(132, 0);
+        std::memcpy(gray.data() + 16, "GRAY", 4);
+        std::memcpy(gray.data() + 36, "acsp", 4);
+        std::vector<ColorBgra> px(4, ColorBgra::white());
+        core::ImageMetadata meta;
+        meta.iccProfile = gray;
+        auto doc = io::documentFromPixels({2, 2}, std::move(px), 96, 96, meta);
+        QVERIFY(doc->metadata().iccProfile.empty());
+    }
+
     void pngRoundTripLossless() {
         auto doc = makeImage(300, 270, true);
         doc->setDpi(300, 300);

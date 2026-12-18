@@ -6,6 +6,7 @@
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
+#include <zen/ui/Translate.h>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -136,7 +137,7 @@ QString gradientCss(core::SliderStyle style) {
     switch (style) {
     case core::SliderStyle::Hue:
         stops = QStringLiteral("stop:0 #00ffff, stop:0.167 #0000ff, stop:0.333 #ff00ff, stop:0.5 #ff0000, "
-                               "stop:0.667 #ffff00, stop:0.833 #00ff00, stop:1 #00ffff");
+                                    "stop:0.667 #ffff00, stop:0.833 #00ff00, stop:1 #00ffff");
         break;
     case core::SliderStyle::Saturation:
         stops = QStringLiteral("stop:0 #808080, stop:1 #ff3030");
@@ -177,7 +178,7 @@ void PropertyForm::build() {
     // Tabs only if the schema names some
     std::vector<QString> tabs;
     for (const Property& p : m_schema) {
-        const QString t = QString::fromStdString(p.tab);
+        const QString t = tx(p.tab);
         if (!t.isEmpty() && std::find(tabs.begin(), tabs.end(), t) == tabs.end()) {
             tabs.push_back(t);
         }
@@ -197,7 +198,7 @@ void PropertyForm::build() {
         m_layout->addWidget(tabWidget);
     }
     for (const Property& p : m_schema) {
-        QVBoxLayout* target = pages.value(QString::fromStdString(p.tab), m_layout);
+        QVBoxLayout* target = pages.value(tx(p.tab), m_layout);
         QWidget* parent = target->parentWidget() ? target->parentWidget() : this;
         if (!tabs.empty() && p.tab.empty()) {
             target = m_layout;
@@ -257,7 +258,7 @@ void PropertyForm::emitChanged() {
 
 QWidget* PropertyForm::createField(const Property& p, QWidget* parent) {
     const QString id = QString::fromStdString(p.id);
-    const QString label = QString::fromStdString(p.label);
+    const QString label = tx(p.label, "property");
     auto* box = new QWidget(parent);
     auto* col = new QVBoxLayout(box);
     col->setContentsMargins(0, 0, 0, 0);
@@ -312,7 +313,7 @@ QWidget* PropertyForm::createField(const Property& p, QWidget* parent) {
         auto* reset = new IconButton(QStringLiteral("reset"), IconButton::Variant::Ghost, box);
         reset->setButtonSize(26);
         reset->setIconSize(14);
-        reset->setToolTip(QStringLiteral("Reset"));
+        reset->setToolTip(tx("Reset"));
         row->addStretch(1);
         row->addWidget(wheel);
         row->addStretch(1);
@@ -356,8 +357,8 @@ QWidget* PropertyForm::createField(const Property& p, QWidget* parent) {
                                  : m_thumbnail.scaled(148, 148, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         auto* pad = new PanPad(thumb, box, 1.0);
         auto* fields = new QVBoxLayout;
-        auto* fx = new SliderField(label + QStringLiteral(" X"), -2, 2, p.defaultPoint.x, 2, false, box);
-        auto* fy = new SliderField(label + QStringLiteral(" Y"), -2, 2, p.defaultPoint.y, 2, false, box);
+        auto* fx = new SliderField(label + tx(" X"), -2, 2, p.defaultPoint.x, 2, false, box);
+        auto* fy = new SliderField(label + tx(" Y"), -2, 2, p.defaultPoint.y, 2, false, box);
         fx->field()->setObjectName(id + QStringLiteral(".x"));
         fy->field()->setObjectName(id + QStringLiteral(".y"));
         fields->addWidget(fx);
@@ -389,7 +390,7 @@ QWidget* PropertyForm::createField(const Property& p, QWidget* parent) {
         combo->setObjectName(id);
         combo->setAccessibleName(label);
         for (const std::string& c : p.choices) {
-            combo->addItem(QString::fromStdString(c));
+            combo->addItem(tx(c));
         }
         combo->setCurrentIndex(m_values.choice(p.id));
         if (!label.isEmpty()) {
@@ -430,7 +431,7 @@ QWidget* PropertyForm::createField(const Property& p, QWidget* parent) {
         auto* reset = new IconButton(QStringLiteral("reset"), IconButton::Variant::Ghost, box);
         reset->setButtonSize(26);
         reset->setIconSize(14);
-        reset->setToolTip(QStringLiteral("Reset"));
+        reset->setToolTip(tx("Reset"));
         row->addWidget(swatch);
         row->addStretch(1);
         row->addWidget(reset);

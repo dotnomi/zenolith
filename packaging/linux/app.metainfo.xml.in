@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>@ZEN_APP_ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>@ZEN_PROJECT_NAME@</name>
+  <summary>Edit images and photos</summary>
+  <summary xml:lang="de">Bilder und Fotos bearbeiten</summary>
+  <developer id="@ZEN_DEVELOPER_ID@">
+    <name>The @ZEN_PROJECT_NAME@ contributors</name>
+  </developer>
+  <description>
+    <p>
+      @ZEN_PROJECT_NAME@ is a fast, easy to use image and photo editor for Linux with layers,
+      unlimited undo, selection tools, adjustments and a large set of effects.
+    </p>
+    <p xml:lang="de">
+      @ZEN_PROJECT_NAME@ ist ein schneller, einfach zu bedienender Bild- und Fotoeditor für Linux mit
+      Ebenen, unbegrenztem Rückgängigmachen, Auswahlwerkzeugen, Korrekturen und vielen Effekten.
+    </p>
+    <ul>
+      <li>Layers with blend modes and opacity</li>
+      <li>Selection, painting, gradient, text and shape tools</li>
+      <li>Adjustments and effects with live preview</li>
+      <li>Opens and saves PDN, PNG, JPEG, WebP, TIFF, BMP, GIF, TGA and DDS</li>
+      <li>Keeps color profiles, EXIF and XMP metadata</li>
+    </ul>
+    <ul xml:lang="de">
+      <li>Ebenen mit Mischmodi und Deckkraft</li>
+      <li>Werkzeuge für Auswahl, Malen, Farbverlauf, Text und Formen</li>
+      <li>Korrekturen und Effekte mit Live-Vorschau</li>
+      <li>Öffnet und speichert PDN, PNG, JPEG, WebP, TIFF, BMP, GIF, TGA und DDS</li>
+      <li>Erhält Farbprofile sowie EXIF- und XMP-Metadaten</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">@ZEN_APP_ID@.desktop</launchable>
+  <url type="homepage">@ZEN_HOMEPAGE@</url>
+  <url type="bugtracker">@ZEN_HOMEPAGE@/issues</url>
+  <url type="vcs-browser">@ZEN_HOMEPAGE@</url>
+  <categories>
+    <category>Graphics</category>
+    <category>RasterGraphics</category>
+  </categories>
+  <provides>
+    <binary>@ZEN_EXECUTABLE_NAME@</binary>
+    <mediatype>image/x-pdn</mediatype>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>tablet</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@ZEN_VERSION@" date="@ZEN_RELEASE_DATE@" type="@ZEN_RELEASE_TYPE@"/>
+  </releases>
+</component>

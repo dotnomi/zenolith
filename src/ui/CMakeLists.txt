@@ -26,12 +26,16 @@ add_library(zen_ui STATIC
     zen/ui/FieldWidgets.h
     zen/ui/Integration.cpp zen/ui/Integration.h
     zen/ui/LineIcon.cpp zen/ui/LineIcon.h
+    zen/ui/LogoGeometry.h
     zen/ui/MainWindow.cpp zen/ui/MainWindow.h
     zen/ui/Panels.cpp zen/ui/Panels.h
     zen/ui/Settings.cpp zen/ui/Settings.h
     zen/ui/SettingsDialog.cpp zen/ui/SettingsDialog.h
     zen/ui/Shell.cpp zen/ui/Shell.h
     zen/ui/Theme.cpp zen/ui/Theme.h
+    zen/ui/Translate.h
+    zen/ui/Language.cpp zen/ui/Language.h
+    zen/ui/DesktopIntegration.cpp zen/ui/DesktopIntegration.h
     zen/ui/Widgets.cpp zen/ui/Widgets.h
 )
 target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})
@@ -45,7 +49,26 @@ set(ZEN_ICON_PATHS "")
 foreach(icon IN LISTS ZEN_ICON_FILES)
     list(APPEND ZEN_ICON_PATHS "${PROJECT_SOURCE_DIR}/resources/${icon}")
 endforeach()
+# Translations (.ts, read at runtime, see zen/ui/Language.cpp)
+qt_add_resources(zen_ui "i18n"
+    PREFIX "/"
+    BASE "${PROJECT_SOURCE_DIR}"
+    FILES "${PROJECT_SOURCE_DIR}/i18n/zenolith_de.ts")
 qt_add_resources(zen_ui "icons"
     PREFIX "/"
     BASE "${PROJECT_SOURCE_DIR}/resources"
     FILES ${ZEN_ICON_PATHS})
+
+# Files of the package installation for "Register with System" of the portable builds
+set(ZEN_DESKTOP_FILES
+    "${PROJECT_BINARY_DIR}/${ZEN_APP_ID}.desktop"
+    "${PROJECT_BINARY_DIR}/${ZEN_APP_ID}.xml"
+    "${PROJECT_BINARY_DIR}/${ZEN_APP_ID}.thumbnailer"
+    "${PROJECT_SOURCE_DIR}/packaging/linux/icons/app.svg"
+    "${PROJECT_SOURCE_DIR}/packaging/linux/icons/app-medium.svg"
+    "${PROJECT_SOURCE_DIR}/packaging/linux/icons/app-small.svg")
+set(ZEN_DESKTOP_ALIASES app.desktop app.mime.xml app.thumbnailer app.svg app-medium.svg app-small.svg)
+foreach(file alias IN ZIP_LISTS ZEN_DESKTOP_FILES ZEN_DESKTOP_ALIASES)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${alias}")
+endforeach()
+qt_add_resources(zen_ui "desktop" PREFIX "/desktop" FILES ${ZEN_DESKTOP_FILES})

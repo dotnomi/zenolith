@@ -10,12 +10,41 @@ namespace zen::render {
 void TileCache::setDocument(const core::Document* document) {
     m_document = document;
     m_tiles.clear();
+    updateTransform();
     m_maxLevel = 0;
     if (m_document) {
         const int longest = std::max(m_document->size().width, m_document->size().height);
         while (levelSpan(m_maxLevel) < longest && m_maxLevel < 10) {
             ++m_maxLevel;
         }
+    }
+}
+
+void TileCache::setColorManagement(bool enabled, const QColorSpace& display) {
+    if (enabled == m_colorManagement && display == m_display) {
+        return;
+    }
+    m_colorManagement = enabled;
+    m_display = display.isValid() ? display : QColorSpace(QColorSpace::SRgb);
+    updateTransform();
+    m_tiles.clear();
+}
+
+void TileCache::updateTransform() {
+    m_transform.reset();
+    m_profileUnsupported = false;
+    if (!m_document || m_document->metadata().iccProfile.empty()) {
+        return;
+    }
+    const auto& icc = m_document->metadata().iccProfile;
+    const QColorSpace source =
+        QColorSpace::fromIccProfile(QByteArray(reinterpret_cast<const char*>(icc.data()), qsizetype(icc.size())));
+    if (!source.isValid()) {
+        m_profileUnsupported = true;
+        return;
+    }
+    if (m_colorManagement && source != m_display) {
+        m_transform = source.transformationToColorSpace(m_display);
     }
 }
 
@@ -57,6 +86,9 @@ QImage TileCache::build(int level, int tx, int ty) {
         QImage img(rect.width, rect.height, QImage::Format_ARGB32);
         core::compositeRect(*m_document, rect, reinterpret_cast<core::ColorBgra*>(img.bits()),
                             img.bytesPerLine() / 4);
+        if (m_transform) {
+            img.applyColorTransform(*m_transform);
+        }
         return img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
     // Assemble from the four tiles of the level below and halve.

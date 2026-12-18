@@ -3,6 +3,7 @@
 
 #include <zen/effects/PixelMath.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Translate.h>
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -33,7 +34,7 @@ std::vector<QPointF> identity() { return {QPointF(0, 0), QPointF(255, 255)}; }
 CurveEditor::CurveEditor(QWidget* parent) : QWidget(parent) {
     setFixedSize(276, 276);
     setCursor(Qt::CrossCursor);
-    setToolTip(QStringLiteral("Click: add point · Drag: move · Right-click: remove"));
+    setToolTip(tx("Click: add point · Drag: move · Right-click: remove"));
     reset();
 }
 

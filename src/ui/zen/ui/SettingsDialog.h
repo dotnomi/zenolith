@@ -9,6 +9,8 @@
 class QListWidget;
 class QStackedWidget;
 
+class QVBoxLayout;
+
 namespace zen::ui {
 
 /// DLG-SETTINGS as in the original 5.2: page list on the left, page on the right, only "Close".
@@ -23,6 +25,8 @@ public:
         /// Current tool options and tool of the toolbar ("Load from Toolbar").
         std::function<tools::ToolSettings()> currentToolSettings;
         std::function<QString()> currentTool;
+        /// Description of the color profile in the active image; empty = no profile.
+        std::function<QString()> imageProfile;
     };
 
     SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget* parent);
@@ -37,6 +41,7 @@ public:
 
 private:
     QWidget* buildInterfacePage();
+    void addPortableSection(QVBoxLayout* v, QWidget* page);
     QWidget* buildCanvasPage();
     QWidget* buildPenPage();
     QWidget* buildGraphicsPage();

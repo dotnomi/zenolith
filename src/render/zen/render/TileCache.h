@@ -3,8 +3,12 @@
 
 #include <zen/core/Document.h>
 
+#include <QColorSpace>
+#include <QColorTransform>
 #include <QHash>
 #include <QImage>
+
+#include <optional>
 
 namespace zen::render {
 
@@ -16,6 +20,14 @@ namespace zen::render {
 class TileCache {
 public:
     void setDocument(const core::Document* document);
+
+    /// Color-managed display: convert pixels from the image profile (ICC in the document,
+    /// else sRGB) to the display color space. The image data itself stays unchanged.
+    void setColorManagement(bool enabled, const QColorSpace& display);
+    /// true while converting (profile present, readable and not sRGB).
+    [[nodiscard]] bool colorManaged() const { return m_transform.has_value(); }
+    /// Qt cannot process the document profile (e.g. LUT-based) ⚠︎
+    [[nodiscard]] bool profileUnsupported() const { return m_profileUnsupported; }
 
     [[nodiscard]] static int levelSpan(int level) { return core::kTileSize << level; }
     [[nodiscard]] int tilesX(int level) const;
@@ -39,7 +51,13 @@ private:
         return (quint64(level) << 48) | (quint64(ty) << 24) | quint64(tx);
     }
 
+    void updateTransform();
+
     const core::Document* m_document = nullptr;
+    bool m_colorManagement = true;
+    QColorSpace m_display = QColorSpace(QColorSpace::SRgb);
+    std::optional<QColorTransform> m_transform;
+    bool m_profileUnsupported = false;
     QHash<quint64, QImage> m_tiles;
     int m_maxLevel = 0;
 };

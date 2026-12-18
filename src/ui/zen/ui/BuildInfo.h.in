@@ -5,6 +5,8 @@
 namespace zen::ui::build {
 
 inline constexpr const char* kProjectName = "@ZEN_PROJECT_NAME@";
+/// Technical name: program, packages, folders under ~/.config, ~/.local/share, ~/.cache
+inline constexpr const char* kTechnicalName = "@ZEN_EXECUTABLE_NAME@";
 inline constexpr const char* kAppId = "@ZEN_APP_ID@";
 inline constexpr const char* kVersion = "@ZEN_VERSION@";
 

@@ -27,6 +27,7 @@ class HistoryPanel;
 class ImageTabBar;
 class LayersPanel;
 class OptionsBar;
+class Ruler;
 class StatusBar;
 class TitleBar;
 class ToolsPanel;
@@ -39,6 +40,10 @@ public:
     explicit Workspace(QWidget* parent);
 
     [[nodiscard]] render::CanvasView* canvas() const { return m_canvas; }
+    [[nodiscard]] Ruler* topRuler() const { return m_top; }
+    [[nodiscard]] Ruler* leftRuler() const { return m_left; }
+    void setRulersVisible(bool visible);
+    [[nodiscard]] bool rulersVisible() const { return m_rulers; }
     void addPanel(FloatingPanel* panel);
     void updatePanelShadows();
 
@@ -48,7 +53,12 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void layoutCanvas();
+
     render::CanvasView* m_canvas;
+    Ruler* m_top;
+    Ruler* m_left;
+    bool m_rulers = false;
     QList<FloatingPanel*> m_panels;
 };
 
@@ -74,6 +84,8 @@ public:
     void setCurrentImage(int index);
     /// Closes the current image without asking.
     void closeDocument();
+    /// Closes all images, asking for unsaved ones (SHELL-12). false = canceled.
+    bool closeAll();
     [[nodiscard]] QStringList recentFiles() const;
     [[nodiscard]] ActionCatalog& actions() const { return *m_actions; }
     [[nodiscard]] render::CanvasView* canvas() const;
@@ -106,7 +118,6 @@ private:
     void closeImage(int index);
     /// Asks about unsaved changes (and switches to that image to do so).
     bool maybeSaveImage(int index);
-    bool closeAll();
     void saveAll();
     [[nodiscard]] int indexOf(const core::Document* document) const;
     [[nodiscard]] QString imageName(const OpenImage& image) const;
@@ -116,6 +127,8 @@ private:
     void onDocumentChanged(const core::DocumentChange& change);
     void onHistoryChanged();
     void updateSelectionStatus();
+    void setUnit(int unit);
+    void updateUnits();
     void showResizeDialog();
     void showCanvasSizeDialog();
     void showLayerProperties(int index);
@@ -128,6 +141,7 @@ private:
     void copySelectionOutline();
     void pasteSelectionOutline(int mode);
     [[nodiscard]] bool clipboardHasImage() const;
+    [[nodiscard]] QString clipboardImageFile() const;
     [[nodiscard]] QList<std::pair<QString, FloatingPanel*>> panels() const;
     void loadPanelOffsets();
     void savePanelOffsets() const;
@@ -172,6 +186,7 @@ private:
     std::map<QString, io::PropertyValues> m_saveOptions;
     core::Size m_lastNewSize{800, 600};
     QString m_toolId;
+    int m_unit = 0; ///< MeasurementUnit
     bool m_resizeCursor = false;
     bool m_shown = false;
     bool m_followingMove = false;

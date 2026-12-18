@@ -17,6 +17,10 @@ class QMenuBar;
 class QScrollArea;
 class QSlider;
 
+namespace zen::render {
+class CanvasView;
+}
+
 namespace zen::ui {
 
 class ActionCatalog;
@@ -89,6 +93,9 @@ private:
 };
 
 /// Image tab with thumbnail (SHELL-04, one document for now; several from phase 3 on).
+/// Scaled-down, flattened image for tabs and dialogs.
+[[nodiscard]] QImage documentThumbnail(const core::Document& document, QSize box);
+
 class ImageTab : public QWidget {
     Q_OBJECT
 
@@ -158,6 +165,14 @@ private:
     int m_current = -1;
 };
 
+/// Unit of measurement for rulers and status bar (VIEW-08).
+enum class MeasurementUnit { Pixel, Inch, Centimeter };
+[[nodiscard]] QString unitSuffix(MeasurementUnit unit); ///< "px", "in", "cm"
+/// Pixels → unit at `dpi`.
+[[nodiscard]] double toUnit(double pixels, MeasurementUnit unit, double dpi);
+/// Value in the unit as text (pixels as integers, otherwise two decimal places ⚠︎).
+[[nodiscard]] QString formatMeasure(double pixels, MeasurementUnit unit, double dpi);
+
 /// Status bar (SHELL-06): tool hint, selection size, cursor position, unit, zoom.
 class StatusBar : public QWidget {
     Q_OBJECT
@@ -168,6 +183,7 @@ public:
     void setToolHint(const QString& iconName, const QString& text);
     void setCursorPosition(std::optional<QPoint> pos);
     void setSelectionSize(std::optional<QSize> size);
+    void setUnit(MeasurementUnit unit, double dpi);
     void setScale(double scale);
     void setZoomEnabled(bool enabled);
 
@@ -182,11 +198,47 @@ private:
     QLabel* m_hint;
     QLabel* m_selection;
     QLabel* m_cursor;
+    Chip* m_unitChip;
+    MeasurementUnit m_unit = MeasurementUnit::Pixel;
+    double m_dpi = 96;
+    std::optional<QPoint> m_lastCursor;
+    std::optional<QSize> m_lastSelection;
     Chip* m_zoomChip;
     QSlider* m_zoomSlider;
 };
 
+/// Ruler at the top or left of the canvas (SHELL-09).
+class Ruler : public QWidget {
+    Q_OBJECT
+
+public:
+    static constexpr int kThickness = 20; ///< ⚠︎ size not measured in the original
+
+    Ruler(Qt::Orientation orientation, render::CanvasView* canvas, QWidget* parent);
+    void setUnit(MeasurementUnit unit, double dpi);
+    /// Mouse cursor in image coordinates (marker), nullopt = none.
+    void setMarker(std::optional<double> docPos);
+    /// Highlighted range (selection) in image coordinates.
+    void setHighlight(std::optional<std::pair<double, double>> range);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    /// Canvas view coordinate → own coordinate.
+    [[nodiscard]] double viewToRuler(double v) const;
+
+    Qt::Orientation m_orientation;
+    render::CanvasView* m_canvas;
+    MeasurementUnit m_unit = MeasurementUnit::Pixel;
+    double m_dpi = 96;
+    std::optional<double> m_marker;
+    std::optional<std::pair<double, double>> m_highlight;
+};
+
 /// Zoom factor as text ("100 %", "6.25 %").
+
 [[nodiscard]] QString formatZoom(double scale);
 
 } // namespace zen::ui

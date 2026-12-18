@@ -10,6 +10,8 @@
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 
+#include <zen/render/CanvasView.h>
+
 #include <QAction>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -485,27 +487,26 @@ void ImageTab::setDocument(const core::Document* document, const QString& name, 
 
 void ImageTab::scheduleThumbnailUpdate() { m_timer.start(); }
 
-void ImageTab::rebuildThumbnail() {
-    m_thumbnail = QImage();
-    if (!m_document) {
-        update();
-        return;
-    }
-    const core::Size size = m_document->size();
-    const QSize target = QSize(size.width, size.height).scaled(112, 76, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
-    // Point sampling of the flattened image: cheap enough for the tab thumbnail.
+QImage documentThumbnail(const core::Document& document, QSize box) {
+    const core::Size size = document.size();
+    const QSize target = QSize(size.width, size.height).scaled(box, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    // Point sampling of the flattened image: cheap enough for thumbnails.
     QImage img(target, QImage::Format_ARGB32);
     std::vector<core::ColorBgra> row(static_cast<std::size_t>(size.width));
     for (int y = 0; y < target.height(); ++y) {
         const int sy = std::min(size.height - 1, int((y + 0.5) * size.height / target.height()));
-        core::compositeRect(*m_document, core::Rect{0, sy, size.width, 1}, row.data(), size.width);
+        core::compositeRect(document, core::Rect{0, sy, size.width, 1}, row.data(), size.width);
         auto* line = reinterpret_cast<core::ColorBgra*>(img.scanLine(y));
         for (int x = 0; x < target.width(); ++x) {
             const int sx = std::min(size.width - 1, int((x + 0.5) * size.width / target.width()));
             line[x] = row[static_cast<std::size_t>(sx)];
         }
     }
-    m_thumbnail = img;
+    return img;
+}
+
+void ImageTab::rebuildThumbnail() {
+    m_thumbnail = m_document ? documentThumbnail(*m_document, QSize(112, 76)) : QImage();
     update();
 }
 
@@ -774,12 +775,19 @@ StatusBar::StatusBar(ActionCatalog& actions, QWidget* parent)
     layout->addWidget(m_cursor);
     layout->addSpacing(4);
 
-    auto* unit = new Chip(this);
-    unit->setCompact(true);
-    unit->setValue(QStringLiteral("px"));
-    unit->setToolTip(QStringLiteral("Units"));
-    unit->setEnabled(false); // VIEW-08 follows with the rulers
-    layout->addWidget(unit);
+    m_unitChip = new Chip(this);
+    m_unitChip->setCompact(true);
+    m_unitChip->setValue(QStringLiteral("px"));
+    m_unitChip->setToolTip(QStringLiteral("Units"));
+    m_unitChip->setObjectName(QStringLiteral("unitChip"));
+    connect(m_unitChip, &QAbstractButton::clicked, this, [this, &actions] {
+        QMenu menu(this);
+        for (const char* id : {"VIEW-08-PX", "VIEW-08-IN", "VIEW-08-CM"}) {
+            menu.addAction(actions.action(QString::fromLatin1(id)));
+        }
+        menu.exec(m_unitChip->mapToGlobal(QPoint(0, 0)) - QPoint(0, menu.sizeHint().height() + 4));
+    });
+    layout->addWidget(m_unitChip);
     layout->addWidget(new Divider(this));
 
     auto* zoomOut = new IconButton(QStringLiteral("minus"), IconButton::Variant::Ghost, this);
@@ -842,12 +850,195 @@ void StatusBar::setToolHint(const QString& iconName, const QString& text) {
 }
 
 void StatusBar::setCursorPosition(std::optional<QPoint> pos) {
-    m_cursor->setText(pos ? QStringLiteral("%1, %2").arg(pos->x()).arg(pos->y()) : QStringLiteral("–"));
+    m_lastCursor = pos;
+    m_cursor->setText(pos ? QStringLiteral("%1, %2").arg(formatMeasure(pos->x(), m_unit, m_dpi),
+                                                         formatMeasure(pos->y(), m_unit, m_dpi))
+                          : QStringLiteral("–"));
 }
 
 void StatusBar::setSelectionSize(std::optional<QSize> size) {
-    m_selection->setText(size ? QStringLiteral("%1 × %2").arg(size->width()).arg(size->height())
+    m_lastSelection = size;
+    m_selection->setText(size ? QStringLiteral("%1 × %2").arg(formatMeasure(size->width(), m_unit, m_dpi),
+                                                             formatMeasure(size->height(), m_unit, m_dpi))
                               : QStringLiteral("–"));
+}
+
+void StatusBar::setUnit(MeasurementUnit unit, double dpi) {
+    m_unit = unit;
+    m_dpi = dpi > 0 ? dpi : 96;
+    m_unitChip->setValue(unitSuffix(unit));
+    setCursorPosition(m_lastCursor);
+    setSelectionSize(m_lastSelection);
+}
+
+// --- Units and rulers -------------------------------------------------------------------------
+
+QString unitSuffix(MeasurementUnit unit) {
+    switch (unit) {
+    case MeasurementUnit::Inch:
+        return QStringLiteral("in");
+    case MeasurementUnit::Centimeter:
+        return QStringLiteral("cm");
+    default:
+        return QStringLiteral("px");
+    }
+}
+
+double toUnit(double pixels, MeasurementUnit unit, double dpi) {
+    switch (unit) {
+    case MeasurementUnit::Inch:
+        return pixels / dpi;
+    case MeasurementUnit::Centimeter:
+        return pixels / dpi * 2.54;
+    default:
+        return pixels;
+    }
+}
+
+QString formatMeasure(double pixels, MeasurementUnit unit, double dpi) {
+    if (unit == MeasurementUnit::Pixel) {
+        return QString::number(qRound64(pixels));
+    }
+    return QLocale(QLocale::German).toString(toUnit(pixels, unit, dpi), 'f', 2);
+}
+
+Ruler::Ruler(Qt::Orientation orientation, render::CanvasView* canvas, QWidget* parent)
+    : QWidget(parent), m_orientation(orientation), m_canvas(canvas) {
+    setObjectName(orientation == Qt::Horizontal ? QStringLiteral("rulerTop") : QStringLiteral("rulerLeft"));
+    // Every repaint of the canvas (zoom, scrolling, size) makes the ruler follow.
+    canvas->viewport()->installEventFilter(this);
+}
+
+void Ruler::setUnit(MeasurementUnit unit, double dpi) {
+    m_unit = unit;
+    m_dpi = dpi > 0 ? dpi : 96;
+    update();
+}
+
+void Ruler::setMarker(std::optional<double> docPos) {
+    if (m_marker != docPos) {
+        m_marker = docPos;
+        update();
+    }
+}
+
+void Ruler::setHighlight(std::optional<std::pair<double, double>> range) {
+    if (m_highlight != range) {
+        m_highlight = range;
+        update();
+    }
+}
+
+bool Ruler::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Paint && isVisible()) {
+        update();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+double Ruler::viewToRuler(double v) const {
+    const QPoint origin = m_canvas->viewport()->mapTo(window(), QPoint(0, 0)) - mapTo(window(), QPoint(0, 0));
+    return v + (m_orientation == Qt::Horizontal ? origin.x() : origin.y());
+}
+
+void Ruler::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    const bool horizontal = m_orientation == Qt::Horizontal;
+    const int length = horizontal ? width() : height();
+    const int thick = horizontal ? height() : width();
+    p.fillRect(rect(), themed(&ThemeColors::bgToolbar));
+    p.setPen(themed(&ThemeColors::borderSubtle));
+    if (horizontal) {
+        p.drawLine(0, height() - 1, width(), height() - 1);
+    } else {
+        p.drawLine(width() - 1, 0, width() - 1, height());
+    }
+    if (!m_canvas->document()) {
+        return;
+    }
+    auto pos = [&](double doc) {
+        const QPointF v = m_canvas->docToView(horizontal ? QPointF(doc, 0) : QPointF(0, doc));
+        return viewToRuler(horizontal ? v.x() : v.y());
+    };
+    // Selection range
+    if (m_highlight) {
+        const double a = pos(m_highlight->first);
+        const double b = pos(m_highlight->second);
+        QColor c = themed(&ThemeColors::accent);
+        c.setAlpha(50);
+        p.fillRect(horizontal ? QRectF(a, 0, b - a, thick - 1) : QRectF(0, a, thick - 1, b - a), c);
+    }
+    // Ticks: major tick spacing 1/2/5 · 10^k units, at least 50 px
+    const double pxPerUnit = std::abs(pos(m_unit == MeasurementUnit::Pixel ? 1.0
+                                          : m_unit == MeasurementUnit::Inch ? m_dpi
+                                                                             : m_dpi / 2.54) -
+                                      pos(0));
+    if (pxPerUnit <= 0) {
+        return;
+    }
+    double step = 1;
+    for (double decade = 1e-3;; decade *= 10) {
+        bool found = false;
+        for (const double f : {1.0, 2.0, 5.0}) {
+            if (f * decade * pxPerUnit >= 50) {
+                step = f * decade;
+                found = true;
+                break;
+            }
+        }
+        if (found || decade > 1e7) {
+            break;
+        }
+    }
+    const int minor = (std::fmod(step / std::pow(10, std::floor(std::log10(step))), 2.0) == 0) ? 4 : 5;
+    const double origin = pos(0);
+    const double first = std::floor((0 - origin) / (step * pxPerUnit)) * step;
+    p.setFont(Theme::font(tokens::font::sizeCaption - 1, tokens::font::weightRegular));
+    const QColor tick = themed(&ThemeColors::textSecondary);
+    const QLocale locale(QLocale::German);
+    for (double u = first;; u += step) {
+        const double x = origin + u * pxPerUnit;
+        if (x > length) {
+            break;
+        }
+        p.setPen(tick);
+        if (horizontal) {
+            p.drawLine(QPointF(x, 0), QPointF(x, thick - 1));
+        } else {
+            p.drawLine(QPointF(0, x), QPointF(thick - 1, x));
+        }
+        for (int k = 1; k < minor; ++k) {
+            const double m = x + k * step * pxPerUnit / minor;
+            const double len = (minor == 4 && k == 2) ? thick * 0.45 : thick * 0.25;
+            if (horizontal) {
+                p.drawLine(QPointF(m, thick - 1 - len), QPointF(m, thick - 1));
+            } else {
+                p.drawLine(QPointF(thick - 1 - len, m), QPointF(thick - 1, m));
+            }
+        }
+        const double rounded = std::abs(u) < step * 1e-6 ? 0.0 : u;
+        const QString label = locale.toString(rounded, 'g', 6);
+        if (horizontal) {
+            p.drawText(QRectF(x + 3, 1, 80, thick * 0.6), Qt::AlignLeft | Qt::AlignTop, label);
+        } else {
+            p.save();
+            p.translate(1, x + 3);
+            p.rotate(90);
+            p.drawText(QRectF(0, -thick + 2, 80, thick * 0.6), Qt::AlignLeft | Qt::AlignTop, label);
+            p.restore();
+        }
+    }
+    // Mouse marker
+
+    if (m_marker) {
+        const double x = pos(*m_marker);
+        p.setPen(QPen(themed(&ThemeColors::accent), 1));
+        if (horizontal) {
+            p.drawLine(QPointF(x, 0), QPointF(x, thick - 1));
+        } else {
+            p.drawLine(QPointF(0, x), QPointF(thick - 1, x));
+        }
+    }
 }
 
 void StatusBar::setScale(double scale) {

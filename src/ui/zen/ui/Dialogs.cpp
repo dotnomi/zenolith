@@ -6,10 +6,13 @@
 #include <zen/core/TiledSurface.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/LineIcon.h>
+#include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 
+#include <QAbstractButton>
 #include <QButtonGroup>
+#include <QScrollArea>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -22,12 +25,16 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QRadialGradient>
 #include <QRadioButton>
 #include <QSlider>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWindow>
 
+#include <cstring>
+#include <limits>
+#include <numbers>
 #include <cmath>
 #include <functional>
 
@@ -263,6 +270,102 @@ int askSaveChanges(QWidget* parent, const QString& documentName) {
             .arg(documentName),
         {QStringLiteral("Save"), QStringLiteral("Don't Save"), QStringLiteral("Cancel")}, 0);
     return choice == 2 ? -1 : choice;
+}
+
+namespace {
+
+/// Thumbnail with name, selectable.
+class ThumbButton : public QAbstractButton {
+public:
+    ThumbButton(const UnsavedImage& image, QWidget* parent) : QAbstractButton(parent), m_image(image) {
+        setCheckable(true);
+        setFixedSize(112, 104);
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(image.name);
+        setAccessibleName(image.name);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF frame = QRectF(rect()).adjusted(1, 1, -1, -1);
+        if (isChecked() || underMouse()) {
+            p.setPen(isChecked() ? QPen(Theme::color(&ThemeColors::accent), 2) : Qt::NoPen);
+            p.setBrush(isChecked() ? Theme::color(&ThemeColors::bgSelected) : Theme::color(&ThemeColors::bgControlHover));
+            p.drawRoundedRect(frame, 8, 8);
+        }
+        const QRect box(8, 8, width() - 16, 64);
+        const QSize s = m_image.thumbnail.size().scaled(box.size(), Qt::KeepAspectRatio);
+        const QRect img(box.center().x() - s.width() / 2 + 1, box.center().y() - s.height() / 2 + 1, s.width(),
+                        s.height());
+        p.fillRect(img, Theme::color(&ThemeColors::checkerA));
+        for (int y = 0; y < img.height(); y += 4) {
+            for (int x = ((y / 4) % 2) * 4; x < img.width(); x += 8) {
+                p.fillRect(QRect(img.left() + x, img.top() + y, 4, 4).intersected(img), Theme::color(&ThemeColors::checkerB));
+            }
+        }
+        p.drawImage(img, m_image.thumbnail);
+        p.setPen(QPen(Theme::color(&ThemeColors::borderSubtle), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(QRectF(img).adjusted(-0.5, -0.5, 0.5, 0.5));
+        p.setPen(Theme::color(&ThemeColors::textPrimary));
+        p.drawText(QRect(4, 76, width() - 8, 22), Qt::AlignCenter,
+                   fontMetrics().elidedText(m_image.name, Qt::ElideMiddle, width() - 8));
+    }
+    void enterEvent(QEnterEvent* /*event*/) override { update(); }
+    void leaveEvent(QEvent* /*event*/) override { update(); }
+
+private:
+    UnsavedImage m_image;
+};
+
+} // namespace
+
+int askSaveImages(QWidget* parent, const QList<UnsavedImage>& images, int selected,
+                  const std::function<void(int)>& show) {
+    ModernDialog dialog(QStringLiteral("Unsaved Changes"), parent);
+    dialog.setMinimumWidth(520);
+    dialog.setObjectName(QStringLiteral("unsavedImagesDialog"));
+    auto* text = new QLabel(QStringLiteral("These images have unsaved changes. Click a thumbnail to show it in the "
+                                           "main window."),
+                            &dialog);
+    text->setWordWrap(true);
+    dialog.contentLayout()->addWidget(text);
+    auto* strip = new QWidget;
+    auto* row = new QHBoxLayout(strip);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(6);
+    auto* group = new QButtonGroup(&dialog);
+    for (int i = 0; i < images.size(); ++i) {
+        auto* thumb = new ThumbButton(images[i], strip);
+        thumb->setObjectName(QStringLiteral("unsavedThumb%1").arg(i));
+        thumb->setChecked(i == selected);
+        group->addButton(thumb, i);
+        row->addWidget(thumb);
+    }
+    row->addStretch(1);
+    auto* scroll = new QScrollArea(&dialog);
+    scroll->setWidget(strip);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // Up to four images fit in the width; only beyond that a scroll bar.
+    scroll->setHorizontalScrollBarPolicy(images.size() > 4 ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAlwaysOff);
+    scroll->setStyleSheet(QStringLiteral("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }"));
+    strip->setMinimumWidth(int(images.size()) * 118);
+    scroll->setFixedHeight(images.size() > 4 ? 104 + 14 : 104);
+    dialog.contentLayout()->addWidget(scroll);
+    QObject::connect(group, &QButtonGroup::idClicked, &dialog, [&show](int id) {
+        if (show) {
+            show(id);
+        }
+    });
+    dialog.addButton(QStringLiteral("Cancel"), false, 3);
+    dialog.addButton(QStringLiteral("Don't Save"), false, 2);
+    dialog.addButton(QStringLiteral("Save"), true, 1)->setFocus();
+    const int result = dialog.exec();
+    return result == 1 ? 0 : result == 2 ? 1 : -1;
 }
 
 bool askFlatten(QWidget* parent) {
@@ -769,6 +872,350 @@ bool LayerPropertiesDialog::commit() {
     const core::LayerProperties result = properties();
     core::applyLayerProperties(m_document, m_index, m_original);
     return core::commitLayerProperties(m_document, m_index, result) > 0;
+}
+
+// --- RotateZoomDialog -------------------------------------------------------------------------
+
+/// Slider + number field + reset, like the rows in the original dialog.
+class SliderField : public QWidget {
+public:
+    SliderField(const QString& name, double min, double max, double reset, int decimals, bool logarithmic,
+                QWidget* parent)
+        : QWidget(parent), m_min(min), m_max(max), m_reset(reset), m_log(logarithmic),
+          m_slider(new QSlider(Qt::Horizontal, this)), m_field(new QDoubleSpinBox(this)),
+          m_resetButton(new IconButton(QStringLiteral("reset"), IconButton::Variant::Ghost, this)) {
+        auto* row = new QHBoxLayout(this);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        m_slider->setRange(0, kSteps);
+        m_slider->setAccessibleName(name);
+        m_field->setRange(min, max);
+        m_field->setDecimals(decimals);
+        m_field->setSingleStep(decimals == 0 ? 1 : (logarithmic ? 0.1 : 1));
+        m_field->setFixedWidth(90);
+        m_field->setAccessibleName(name);
+        m_resetButton->setButtonSize(26);
+        m_resetButton->setIconSize(14);
+        m_resetButton->setToolTip(QStringLiteral("Reset"));
+        row->addWidget(m_slider, 1);
+        row->addWidget(m_field);
+        row->addWidget(m_resetButton);
+        connect(m_slider, &QSlider::valueChanged, this, [this](int v) {
+            if (!m_syncing) {
+                setValue(fromSlider(v));
+            }
+        });
+        connect(m_field, &QDoubleSpinBox::valueChanged, this, [this](double v) { setValue(v); });
+        connect(m_resetButton, &QAbstractButton::clicked, this, [this] { setValue(m_reset); });
+        setValue(reset);
+    }
+
+    std::function<void(double)> onChanged;
+
+    [[nodiscard]] double value() const { return m_field->value(); }
+    [[nodiscard]] QDoubleSpinBox* field() const { return m_field; }
+
+    void setValue(double v) {
+        v = std::clamp(v, m_min, m_max);
+        const bool changed = std::abs(v - m_value) > 1e-12;
+        m_value = v;
+        m_syncing = true;
+        m_field->setValue(v);
+        m_slider->setValue(toSlider(v));
+        m_syncing = false;
+        if (changed && onChanged) {
+            onChanged(m_field->value());
+        }
+    }
+
+private:
+    static constexpr int kSteps = 1000;
+    [[nodiscard]] int toSlider(double v) const {
+        const double t = m_log ? (std::log(v) - std::log(m_min)) / (std::log(m_max) - std::log(m_min))
+                               : (v - m_min) / (m_max - m_min);
+        return int(std::lround(t * kSteps));
+    }
+    [[nodiscard]] double fromSlider(int s) const {
+        const double t = double(s) / kSteps;
+        return m_log ? std::exp(std::log(m_min) + t * (std::log(m_max) - std::log(m_min))) : m_min + t * (m_max - m_min);
+    }
+
+    double m_min, m_max, m_reset;
+    bool m_log;
+    double m_value = std::numeric_limits<double>::quiet_NaN();
+    bool m_syncing = false;
+    QSlider* m_slider;
+    QDoubleSpinBox* m_field;
+    IconButton* m_resetButton;
+};
+
+/// Ball for tilt/rotation: dragging sets tilt direction and strength.
+class TiltOrb : public QWidget {
+public:
+    explicit TiltOrb(QWidget* parent) : QWidget(parent) {
+        setFixedSize(76, 76);
+        setCursor(Qt::CrossCursor);
+        setToolTip(QStringLiteral("Drag to tilt the layer"));
+    }
+    std::function<void(double tiltAngle, double tilt)> onDragged;
+
+    void setState(double angle, double tiltAngle, double tilt) {
+        m_angle = angle;
+        m_tiltAngle = tiltAngle;
+        m_tilt = tilt;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF r = QRectF(rect()).adjusted(2, 2, -2, -2);
+        const QPointF c = r.center();
+        const double radius = r.width() / 2;
+        QRadialGradient g(c - QPointF(radius / 3, radius / 3), radius * 1.4);
+        g.setColorAt(0, Theme::color(&ThemeColors::bgElevated));
+        g.setColorAt(1, Theme::color(&ThemeColors::bgControl));
+        p.setPen(QPen(Theme::color(&ThemeColors::borderControl), 1));
+        p.setBrush(g);
+        p.drawEllipse(r);
+        // Grid of the tilted layer: the circle becomes an ellipse along the tilt direction
+        p.translate(c);
+        p.rotate(m_tiltAngle);
+        const double squash = std::cos(m_tilt * std::numbers::pi / 180);
+        p.scale(1, std::max(0.02, squash));
+        p.rotate(-m_angle);
+        p.setPen(QPen(Theme::color(&ThemeColors::accent), 1.2 / std::max(0.2, squash)));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QPointF(0, 0), radius * 0.86, radius * 0.86);
+        for (int k = 0; k < 4; ++k) {
+            p.drawLine(QPointF(0, 0), QPointF(radius * 0.86, 0));
+            p.rotate(90);
+        }
+        p.drawLine(QPointF(0, 0), QPointF(0, -radius * 0.86));
+    }
+    void mousePressEvent(QMouseEvent* e) override { drag(e->position()); }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (e->buttons() & Qt::LeftButton) {
+            drag(e->position());
+        }
+    }
+
+private:
+    void drag(QPointF pos) {
+        const QPointF d = pos - QRectF(rect()).center();
+        const double radius = width() / 2.0 - 2;
+        const double dist = std::min(1.0, std::hypot(d.x(), d.y()) / radius);
+        // Tilt axis perpendicular to the drag direction
+        const double dir = std::atan2(d.y(), d.x()) * 180 / std::numbers::pi + 90;
+        if (onDragged) {
+            onDragged(std::remainder(dir, 360.0), dist * 90);
+        }
+    }
+    double m_angle = 0, m_tiltAngle = 0, m_tilt = 0;
+};
+
+/// Field for the offset: thumbnail, dragging sets the center.
+class PanPad : public QWidget {
+public:
+    PanPad(const QImage& thumbnail, QWidget* parent) : QWidget(parent), m_thumb(thumbnail) {
+        const QSize s = thumbnail.size().scaled(74, 74, Qt::KeepAspectRatio).expandedTo(QSize(8, 8));
+        setFixedSize(s + QSize(2, 2));
+        setCursor(Qt::CrossCursor);
+        setToolTip(QStringLiteral("Drag to move"));
+    }
+    std::function<void(double, double)> onDragged;
+    void setPan(double x, double y) {
+        m_x = x;
+        m_y = y;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+        p.fillRect(r, Theme::color(&ThemeColors::bgControl));
+        p.drawImage(r, m_thumb);
+        p.setPen(QPen(Theme::color(&ThemeColors::borderControl), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(r);
+        const QPointF c = r.center();
+        const QPointF target(c.x() + m_x / 10 * r.width() / 2, c.y() + m_y / 10 * r.height() / 2);
+        p.setPen(QPen(Theme::color(&ThemeColors::accent), 1.5));
+        p.drawLine(c, target);
+        paintIcon(p, QStringLiteral("movePixels"), QRectF(target - QPointF(7, 7), QSizeF(14, 14)),
+                  Theme::color(&ThemeColors::textPrimary));
+    }
+    void mousePressEvent(QMouseEvent* e) override { drag(e->position()); }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (e->buttons() & Qt::LeftButton) {
+            drag(e->position());
+        }
+    }
+
+private:
+    void drag(QPointF pos) {
+        const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+        if (onDragged) {
+            onDragged(std::clamp((pos.x() - r.center().x()) / (r.width() / 2) * 10, -10.0, 10.0),
+                      std::clamp((pos.y() - r.center().y()) / (r.height() / 2) * 10, -10.0, 10.0));
+        }
+    }
+    QImage m_thumb;
+    double m_x = 0, m_y = 0;
+};
+
+RotateZoomDialog::RotateZoomDialog(core::Document& document, QWidget* parent)
+    : ModernDialog(QStringLiteral("Rotate / Zoom"), parent), m_document(document),
+      m_layer(document.activeLayerIndex()), m_before(document.layer(m_layer).surface.snapshot()),
+      m_source(core::readSurface(document.layer(m_layer).surface)), m_tiling(new QComboBox(this)),
+      m_interpolation(new QComboBox(this)) {
+    setMinimumWidth(440);
+    auto* content = contentLayout();
+    auto field = [this](const char* id, const QString& name, double min, double max, double reset, int dec,
+                        bool log = false) {
+        auto* f = new SliderField(name, min, max, reset, dec, log, this);
+        f->field()->setObjectName(QString::fromLatin1(id));
+        f->onChanged = [this](double) {
+            if (!m_syncing) {
+                m_orb->setState(m_angle->value(), m_tiltAngle->value(), m_tilt->value());
+                m_pad->setPan(m_panX->value(), m_panY->value());
+                schedulePreview();
+            }
+        };
+        return f;
+    };
+    m_orb = new TiltOrb(this);
+    QImage thumb(m_source.width(), m_source.height(), QImage::Format_ARGB32);
+    for (int y = 0; y < m_source.height(); ++y) {
+        std::memcpy(thumb.scanLine(y), m_source.row(y), std::size_t(m_source.width()) * 4);
+    }
+    m_pad = new PanPad(thumb.scaled(148, 148, Qt::KeepAspectRatio, Qt::SmoothTransformation), this);
+
+    m_angle = field("angle", QStringLiteral("Rotate"), -180, 180, 0, 2);
+    m_tiltAngle = field("tiltAngle", QStringLiteral("Tilt direction"), -180, 180, 0, 2);
+    m_tilt = field("tilt", QStringLiteral("Tilt"), 0, 90, 0, 2);
+    m_panX = field("panX", QStringLiteral("Pan horizontal"), -10, 10, 0, 2);
+    m_panY = field("panY", QStringLiteral("Pan vertical"), -10, 10, 0, 2);
+    m_zoom = field("zoom", QStringLiteral("Zoom"), 0.06, 16, 1, 2, true);
+    m_quality = field("quality", QStringLiteral("Quality"), 1, 8, 2, 0);
+
+    auto section = [&](const QString& title, QWidget* side, std::initializer_list<QWidget*> rows) {
+        content->addWidget(new CaptionLabel(title, this));
+        auto* row = new QHBoxLayout;
+        row->setSpacing(12);
+        if (side) { // fixed column so that all sliders line up
+            auto* holder = new QWidget(this);
+            holder->setFixedWidth(80);
+            auto* holderLayout = new QVBoxLayout(holder);
+            holderLayout->setContentsMargins(0, 0, 0, 0);
+            holderLayout->addWidget(side, 0, Qt::AlignHCenter | Qt::AlignTop);
+            row->addWidget(holder);
+        }
+        auto* col = new QVBoxLayout;
+        col->setSpacing(6);
+        for (QWidget* w : rows) {
+            col->addWidget(w);
+        }
+        row->addLayout(col, 1);
+        content->addLayout(row);
+        content->addSpacing(8);
+    };
+    section(QStringLiteral("Pan / Rotate"), m_orb, {m_angle, m_tiltAngle, m_tilt});
+    section(QStringLiteral("Pan"), m_pad, {m_panX, m_panY});
+    section(QStringLiteral("Zoom"), nullptr, {m_zoom});
+    section(QStringLiteral("Quality"), nullptr, {m_quality});
+
+    m_tiling->addItems({QStringLiteral("None"), QStringLiteral("Repeat"), QStringLiteral("Reflect")});
+    m_tiling->setObjectName(QStringLiteral("tiling"));
+    m_interpolation->addItems({QStringLiteral("Nearest Neighbor"), QStringLiteral("Bilinear")});
+    m_interpolation->setCurrentIndex(1);
+    m_interpolation->setObjectName(QStringLiteral("interpolation"));
+    auto* grid = new QGridLayout;
+    grid->setHorizontalSpacing(0);
+    grid->setVerticalSpacing(8);
+    grid->addWidget(formLabel(QStringLiteral("Tiling"), this), 0, 0);
+    grid->addWidget(m_tiling, 0, 1, Qt::AlignLeft);
+    grid->addWidget(formLabel(QStringLiteral("Interpolation"), this), 1, 0);
+    grid->addWidget(m_interpolation, 1, 1, Qt::AlignLeft);
+    grid->setColumnStretch(1, 1);
+    content->addLayout(grid);
+    addOkCancel();
+
+    m_orb->onDragged = [this](double dir, double tilt) {
+        m_tiltAngle->setValue(dir);
+        m_tilt->setValue(tilt);
+    };
+    m_pad->onDragged = [this](double x, double y) {
+        m_panX->setValue(x);
+        m_panY->setValue(y);
+    };
+    connect(m_tiling, &QComboBox::currentIndexChanged, this, &RotateZoomDialog::schedulePreview);
+    connect(m_interpolation, &QComboBox::currentIndexChanged, this, &RotateZoomDialog::schedulePreview);
+    m_previewTimer.setSingleShot(true);
+    m_previewTimer.setInterval(40);
+    connect(&m_previewTimer, &QTimer::timeout, this, &RotateZoomDialog::preview);
+    connect(this, &QDialog::rejected, this, &RotateZoomDialog::restore);
+}
+
+core::RotateZoom RotateZoomDialog::params() const {
+    core::RotateZoom p;
+    p.angle = m_angle->value();
+    p.tiltAngle = m_tiltAngle->value();
+    p.tilt = m_tilt->value();
+    p.panX = m_panX->value();
+    p.panY = m_panY->value();
+    p.zoom = m_zoom->value();
+    p.quality = int(std::lround(m_quality->value()));
+    p.tiling = core::RotateZoom::Tiling(m_tiling->currentIndex());
+    p.nearest = m_interpolation->currentIndex() == 0;
+    return p;
+}
+
+void RotateZoomDialog::setParams(const core::RotateZoom& p) {
+    m_syncing = true;
+    m_angle->setValue(p.angle);
+    m_tiltAngle->setValue(p.tiltAngle);
+    m_tilt->setValue(p.tilt);
+    m_panX->setValue(p.panX);
+    m_panY->setValue(p.panY);
+    m_zoom->setValue(p.zoom);
+    m_quality->setValue(p.quality);
+    m_tiling->setCurrentIndex(int(p.tiling));
+    m_interpolation->setCurrentIndex(p.nearest ? 0 : 1);
+    m_syncing = false;
+    m_orb->setState(p.angle, p.tiltAngle, p.tilt);
+    m_pad->setPan(p.panX, p.panY);
+    preview();
+}
+
+void RotateZoomDialog::schedulePreview() { m_previewTimer.start(); }
+
+void RotateZoomDialog::preview() {
+    m_previewTimer.stop();
+    restore();
+    const core::RotateZoom p = params();
+    if (!p.isIdentity()) {
+        core::writeLayerPixels(m_document, m_layer, core::rotateZoom(m_source, p));
+    }
+}
+
+void RotateZoomDialog::restore() {
+    m_previewTimer.stop();
+    core::TiledSurface& surface = m_document.layer(m_layer).surface;
+    for (int i = 0; i < surface.tileCount(); ++i) {
+        if (surface.tileAt(i) != m_before[std::size_t(i)]) {
+            surface.setTileAt(i, m_before[std::size_t(i)]);
+        }
+    }
+    m_document.notifyPixelsChanged(m_layer, m_document.bounds());
+}
+
+bool RotateZoomDialog::commit() {
+    restore();
+    return core::rotateZoomLayer(m_document, params());
 }
 
 // --- SaveOptionsDialog ------------------------------------------------------------------------

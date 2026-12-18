@@ -3,11 +3,16 @@
 
 #include <zen/core/Document.h>
 #include <zen/core/ImageOperations.h>
+#include <zen/core/RotateZoom.h>
+#include <zen/core/TiledSurface.h>
 #include <zen/io/FileType.h>
 
 #include <QDialog>
+#include <QImage>
 #include <QStringList>
 #include <QTimer>
+
+#include <functional>
 
 class QButtonGroup;
 class QCheckBox;
@@ -61,6 +66,15 @@ int showMessage(QWidget* parent, const QString& title, const QString& text, cons
 
 /// Save prompt on close: 0 = Save, 1 = Don't Save, -1 = Cancel.
 int askSaveChanges(QWidget* parent, const QString& documentName);
+
+/// SHELL-12: several unsaved images at once. 0 = save all, 1 = discard, -1 = cancel.
+/// A click on a thumbnail calls `show(index)` (show the image in the main window).
+struct UnsavedImage {
+    QString name;
+    QImage thumbnail;
+};
+int askSaveImages(QWidget* parent, const QList<UnsavedImage>& images, int selected,
+                  const std::function<void(int)>& show);
 
 /// DLG-FLATTEN: true = flatten.
 bool askFlatten(QWidget* parent);
@@ -173,6 +187,40 @@ private:
     QSpinBox* m_opacity;
     QComboBox* m_blend;
     QCheckBox* m_visible;
+};
+
+/// DLG-ROTZOOM "Rotate / Zoom" (LAY-08) with live preview on the active layer.
+class RotateZoomDialog : public ModernDialog {
+    Q_OBJECT
+public:
+    RotateZoomDialog(core::Document& document, QWidget* parent);
+    [[nodiscard]] core::RotateZoom params() const;
+    void setParams(const core::RotateZoom& params);
+    /// After exec(): revert the preview and apply it as a history step.
+    bool commit();
+
+private:
+    void schedulePreview();
+    void preview();
+    void restore();
+
+    core::Document& m_document;
+    int m_layer;
+    std::vector<core::TilePtr> m_before;
+    core::ImageBuffer m_source;
+    class SliderField* m_angle;
+    class SliderField* m_tiltAngle;
+    class SliderField* m_tilt;
+    class SliderField* m_panX;
+    class SliderField* m_panY;
+    class SliderField* m_zoom;
+    class SliderField* m_quality;
+    class TiltOrb* m_orb;
+    class PanPad* m_pad;
+    QComboBox* m_tiling;
+    QComboBox* m_interpolation;
+    QTimer m_previewTimer;
+    bool m_syncing = false;
 };
 
 /// DLG-COLOR: pick a color with color wheel, sliders, hex, transparency and palette.

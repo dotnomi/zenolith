@@ -34,6 +34,9 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QTemporaryDir>
+#include <QPushButton>
+#include <QMimeData>
+#include <QUrl>
 #include <QTest>
 
 #include <set>
@@ -607,6 +610,133 @@ private slots:
         QCOMPARE(doc->history().item(doc->history().position() - 1).name(), std::string("Layer Visibility"));
         maybeSaveShot(w, QStringLiteral("mainwindow-layers"));
         doc->history().setClean();
+    }
+
+    void rulersAndUnits() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto* top = w.findChild<Ruler*>(QStringLiteral("rulerTop"));
+        auto* left = w.findChild<Ruler*>(QStringLiteral("rulerLeft"));
+        QVERIFY(top && left);
+        QVERIFY(!top->isVisible());
+        const int canvasX = w.canvas()->x();
+        w.actions().action(QStringLiteral("VIEW-07"))->trigger();
+        QVERIFY(top->isVisible() && left->isVisible());
+        QCOMPARE(w.canvas()->x(), canvasX + Ruler::kThickness);
+        QCOMPARE(top->x(), w.canvas()->x());
+        QCOMPARE(QSettings().value(QStringLiteral("view/rulers")).toBool(), true);
+
+        w.document()->setSelection(core::Selection::fromRect({0, 0, 192, 96}));
+        auto* status = w.findChild<StatusBar*>();
+        w.actions().action(QStringLiteral("VIEW-08-IN"))->trigger();
+        QVERIFY(w.actions().action(QStringLiteral("VIEW-08-IN"))->isChecked());
+        QVERIFY(!w.actions().action(QStringLiteral("VIEW-08-PX"))->isChecked());
+        bool found = false;
+        for (QLabel* label : status->findChildren<QLabel*>()) {
+            found = found || label->text() == QStringLiteral("2,00 × 1,00");
+        }
+        QVERIFY(found);
+        QCOMPARE(formatMeasure(96, MeasurementUnit::Centimeter, 96), QStringLiteral("2,54"));
+        maybeSaveShot(w, QStringLiteral("mainwindow-rulers"));
+        w.actions().action(QStringLiteral("VIEW-08-PX"))->trigger();
+        w.actions().action(QStringLiteral("VIEW-07"))->trigger();
+        QVERIFY(!top->isVisible());
+        w.document()->history().setClean();
+    }
+
+    void rotateZoomDialog() {
+        auto doc = core::Document::createBlank({60, 40});
+        RotateZoomDialog dialog(*doc, nullptr);
+        auto* angle = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("angle"));
+        auto* zoom = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("zoom"));
+        auto* quality = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("quality"));
+        QVERIFY(angle && zoom && quality);
+        QCOMPARE(angle->minimum(), -180.0);
+        QCOMPARE(zoom->maximum(), 16.0);
+        QCOMPARE(quality->value(), 2.0);
+        QCOMPARE(dialog.findChild<QComboBox*>(QStringLiteral("tiling"))->count(), 3);
+        angle->setValue(45);
+        QTRY_VERIFY(doc->layer(0).surface.pixel(0, 0).a < 64); // live preview
+        maybeSaveShot(dialog, QStringLiteral("dialog-rotate-zoom"));
+        dialog.reject();
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), core::ColorBgra::white());
+        QCOMPARE(doc->history().count(), 0);
+
+        RotateZoomDialog second(*doc, nullptr);
+        core::RotateZoom p;
+        p.zoom = 0.5;
+        p.tiling = core::RotateZoom::Tiling::Repeat;
+        second.setParams(p);
+        second.accept();
+        QVERIFY(second.commit());
+        QCOMPARE(doc->history().count(), 1);
+        QCOMPARE(doc->layer(0).surface.pixel(0, 0), core::ColorBgra::white());
+    }
+
+    void unsavedImagesDialog() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        // three images, two of them modified
+        core::Document* first = w.document();
+        first->setSelection(core::Selection::fromRect({0, 0, 10, 10}));
+        core::eraseSelection(*first, "Erase Selection", "delete");
+        w.newDocument({64, 48});
+        w.newDocument({32, 32});
+        w.document()->setSelection(core::Selection::fromRect({0, 0, 8, 8}));
+        core::fillSelection(*w.document(), core::ColorBgra::black());
+        QCOMPARE(w.imageCount(), 3);
+
+        int seen = 0;
+        auto drive = [&](const QString& button, bool clickThumb) {
+            QTimer::singleShot(0, [&, button, clickThumb] {
+                QWidget* dialog = nullptr;
+                QTRY_VERIFY((dialog = QApplication::activeModalWidget()) != nullptr);
+                QCOMPARE(dialog->objectName(), QStringLiteral("unsavedImagesDialog"));
+                seen = int(dialog->findChildren<QAbstractButton*>(QRegularExpression(QStringLiteral("^unsavedThumb"))).size());
+                if (clickThumb) {
+                    QTest::mouseClick(dialog->findChild<QAbstractButton*>(QStringLiteral("unsavedThumb0")), Qt::LeftButton);
+                }
+                maybeSaveShot(*dialog, QStringLiteral("dialog-unsaved-images"));
+                for (QPushButton* b : dialog->findChildren<QPushButton*>()) {
+                    if (b->text() == button) {
+                        b->click();
+                    }
+                }
+            });
+        };
+        drive(QStringLiteral("Cancel"), true);
+        QVERIFY(!w.closeAll());
+        QCOMPARE(seen, 2);
+        QCOMPARE(w.imageCount(), 3);
+        QCOMPARE(w.document(), first); // clicking the thumbnail shows the image
+        drive(QStringLiteral("Don't Save"), false);
+        QVERIFY(w.closeAll());
+        QCOMPARE(w.imageCount(), 0);
+    }
+
+    void pasteFileFromClipboard() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("copied.png"));
+        QImage img(20, 10, QImage::Format_ARGB32);
+        img.fill(Qt::red);
+        QVERIFY(img.save(file));
+        auto* mime = new QMimeData;
+        mime->setUrls({QUrl::fromLocalFile(file)});
+        QApplication::clipboard()->setMimeData(mime);
+        QVERIFY(w.actions().action(QStringLiteral("EDIT-09"))->isEnabled());
+        w.actions().action(QStringLiteral("EDIT-09"))->trigger();
+        QCOMPARE(w.imageCount(), 2);
+        QCOMPARE(w.document()->size(), (core::Size{20, 10}));
+        QCOMPARE(w.document()->layer(0).surface.pixel(5, 5), core::ColorBgra::fromRgba(255, 0, 0));
+        QApplication::clipboard()->clear();
     }
 
     void layerPropertiesDialog() {

@@ -4,6 +4,7 @@
 #include <zen/core/Document.h>
 #include <zen/core/Clipboard.h>
 #include <zen/core/ImageOperations.h>
+#include <zen/core/RotateZoom.h>
 #include <zen/core/LayerOperations.h>
 #include <zen/core/Raster.h>
 #include <zen/core/SelectionOperations.h>
@@ -575,6 +576,59 @@ private slots:
         const auto fresh = zen::core::documentFromImage(copied->image);
         QCOMPARE(fresh->size(), (zen::core::Size{20, 20}));
         QCOMPARE(fresh->layer(0).surface.pixel(10, 10), ColorBgra::fromRgba(0, 0, 255));
+    }
+
+    void rotateZoomMapping() {
+        using zen::core::ImageBuffer;
+        using zen::core::RotateZoom;
+        ImageBuffer src({40, 20});
+        for (int y = 0; y < 20; ++y) {
+            for (int x = 0; x < 40; ++x) {
+                src.at(x, y) = ColorBgra::fromRgba(std::uint8_t(x * 6), std::uint8_t(y * 12), 0);
+            }
+        }
+        RotateZoom p;
+        p.nearest = true;
+        p.quality = 1;
+        QVERIFY(zen::core::rotateZoom(src, p).pixels == src.pixels);
+        p.angle = 180;
+        const ImageBuffer turned = zen::core::rotateZoom(src, p);
+        QCOMPARE(turned.at(0, 0), src.at(39, 19));
+        QCOMPARE(turned.at(39, 5), src.at(0, 14));
+        // Zoom 2: the center stays, edges are enlarged
+        p.angle = 0;
+        p.zoom = 2;
+        const ImageBuffer zoomed = zen::core::rotateZoom(src, p);
+        QCOMPARE(zoomed.at(0, 0), src.at(10, 5));
+        // Zooming out without tiling leaves the border empty, with repeat it does not
+        p.zoom = 0.5;
+        QCOMPARE(int(zen::core::rotateZoom(src, p).at(0, 0).a), 0);
+        p.tiling = RotateZoom::Tiling::Repeat;
+        QCOMPARE(int(zen::core::rotateZoom(src, p).at(0, 0).a), 255);
+        p.tiling = RotateZoom::Tiling::Mirror;
+        QCOMPARE(int(zen::core::rotateZoom(src, p).at(0, 0).a), 255);
+        // Pan: 10 = half the width
+        p = {};
+        p.nearest = true;
+        p.quality = 1;
+        p.panX = 10;
+        const ImageBuffer panned = zen::core::rotateZoom(src, p);
+        QCOMPARE(panned.at(25, 3), src.at(5, 3));
+        QCOMPARE(int(panned.at(5, 3).a), 0);
+        // Tilt foreshortens in perspective: the center stays, corners become empty
+        p = {};
+        p.tilt = 60;
+        const ImageBuffer tilted = zen::core::rotateZoom(src, p);
+        QVERIFY(tilted.at(20, 10).a > 200);
+        QVERIFY(!(tilted.pixels == src.pixels));
+
+        auto doc = zen::core::Document::createBlank({40, 20});
+        p = {};
+        QVERIFY(!zen::core::rotateZoomLayer(*doc, p)); // no change
+        p.angle = 45;
+        QVERIFY(zen::core::rotateZoomLayer(*doc, p));
+        QCOMPARE(QString::fromStdString(doc->history().item(0).name()), QStringLiteral("Rotate / Zoom"));
+        QVERIFY(doc->layer(0).surface.pixel(0, 0).a < 64); // corner rotated away
     }
 
     void transformSampling() {

@@ -18,6 +18,7 @@
 #include <zen/ui/Theme.h>
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QMimeData>
@@ -98,9 +99,31 @@ QString filterFor(const io::FileTypeInfo& info) {
 
 // --- Workspace --------------------------------------------------------------------------------
 
-Workspace::Workspace(QWidget* parent) : QWidget(parent), m_canvas(new render::CanvasView(this)) {
+Workspace::Workspace(QWidget* parent)
+    : QWidget(parent), m_canvas(new render::CanvasView(this)), m_top(new Ruler(Qt::Horizontal, m_canvas, this)),
+      m_left(new Ruler(Qt::Vertical, m_canvas, this)) {
     m_canvas->setColors(Theme::canvasColors());
     m_canvas->setFrameShape(QFrame::NoFrame);
+    m_top->hide();
+    m_left->hide();
+}
+
+void Workspace::setRulersVisible(bool visible) {
+    m_rulers = visible;
+    m_top->setVisible(visible);
+    m_left->setVisible(visible);
+    layoutCanvas();
+    update();
+}
+
+void Workspace::layoutCanvas() {
+    const int r = m_rulers ? Ruler::kThickness : 0;
+    m_canvas->setGeometry(r, 1 + r, width() - r, height() - 1 - r);
+    m_top->setGeometry(r, 1, width() - r, r);
+    m_left->setGeometry(0, 1 + r, r, height() - 1 - r);
+    for (FloatingPanel* panel : m_panels) {
+        panel->raise();
+    }
 }
 
 void Workspace::addPanel(FloatingPanel* panel) {
@@ -112,7 +135,7 @@ void Workspace::addPanel(FloatingPanel* panel) {
 
 void Workspace::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
-    m_canvas->setGeometry(0, 1, width(), height() - 1);
+    layoutCanvas();
     for (FloatingPanel* panel : m_panels) {
         if (!panel->isDetached()) {
             panel->placeInParent();
@@ -124,6 +147,12 @@ void Workspace::resizeEvent(QResizeEvent* event) {
 void Workspace::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.fillRect(QRect(0, 0, width(), 1), Theme::color(&ThemeColors::borderSubtle));
+    if (m_rulers) { // corner between the rulers
+        p.fillRect(QRect(0, 1, Ruler::kThickness, Ruler::kThickness), Theme::color(&ThemeColors::bgToolbar));
+        p.setPen(Theme::color(&ThemeColors::borderSubtle));
+        p.drawLine(Ruler::kThickness - 1, 1, Ruler::kThickness - 1, Ruler::kThickness);
+        p.drawLine(0, Ruler::kThickness, Ruler::kThickness - 1, Ruler::kThickness);
+    }
 }
 
 bool Workspace::eventFilter(QObject* watched, QEvent* event) {
@@ -221,9 +250,16 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
         m_statusBar->setScale(scale);
         updateActionStates();
     });
-    connect(canvas, &render::CanvasView::cursorMoved, this,
-            [this](QPoint pos, bool /*inside*/) { m_statusBar->setCursorPosition(pos); });
-    connect(canvas, &render::CanvasView::cursorLeft, this, [this] { m_statusBar->setCursorPosition(std::nullopt); });
+    connect(canvas, &render::CanvasView::cursorMoved, this, [this](QPoint pos, bool /*inside*/) {
+        m_statusBar->setCursorPosition(pos);
+        m_workspace->topRuler()->setMarker(pos.x() + 0.5);
+        m_workspace->leftRuler()->setMarker(pos.y() + 0.5);
+    });
+    connect(canvas, &render::CanvasView::cursorLeft, this, [this] {
+        m_statusBar->setCursorPosition(std::nullopt);
+        m_workspace->topRuler()->setMarker(std::nullopt);
+        m_workspace->leftRuler()->setMarker(std::nullopt);
+    });
     connect(m_statusBar, &StatusBar::scaleRequested, canvas, &render::CanvasView::setScaleCentered);
     // Colors: the Colors panel and the canvas (Color Picker) keep each other up to date.
     canvas->setPrimaryColor(toBgra(m_colorsPanel->primaryColor()));
@@ -373,6 +409,25 @@ void MainWindow::bindActions() {
     a.bind(QStringLiteral("VIEW-02"), [this] { canvas()->zoomOut(); });
     a.bind(QStringLiteral("VIEW-03"), [this] { canvas()->fitToWindow(); });
     a.bind(QStringLiteral("VIEW-05"), [this] { canvas()->actualSize(); });
+    a.bind(QStringLiteral("VIEW-07"), [this] {
+        const bool on = m_actions->action(QStringLiteral("VIEW-07"))->isChecked();
+        m_workspace->setRulersVisible(on);
+        QSettings().setValue(QStringLiteral("view/rulers"), on);
+    });
+    a.bind(QStringLiteral("VIEW-08-PX"), [this] { setUnit(0); });
+    a.bind(QStringLiteral("VIEW-08-IN"), [this] { setUnit(1); });
+    a.bind(QStringLiteral("VIEW-08-CM"), [this] { setUnit(2); });
+    {
+        auto* units = new QActionGroup(this);
+        for (const char* id : {"VIEW-08-PX", "VIEW-08-IN", "VIEW-08-CM"}) {
+            units->addAction(a.action(QString::fromLatin1(id)));
+        }
+        const QSettings settings;
+        const bool rulers = settings.value(QStringLiteral("view/rulers"), false).toBool(); // original: off ⚠︎
+        a.action(QStringLiteral("VIEW-07"))->setChecked(rulers);
+        m_workspace->setRulersVisible(rulers);
+        setUnit(std::clamp(settings.value(QStringLiteral("view/unit"), 0).toInt(), 0, 2));
+    }
     a.bind(QStringLiteral("VIEW-06"),
            [this] { canvas()->setPixelGridVisible(m_actions->action(QStringLiteral("VIEW-06"))->isChecked()); });
     a.bind(QStringLiteral("IMG-10"), [this] {
@@ -415,6 +470,16 @@ void MainWindow::bindActions() {
            layerOp([](core::Document& d) { core::flipLayer(d, core::FlipDirection::Horizontal); }));
     a.bind(QStringLiteral("LAY-07"),
            layerOp([](core::Document& d) { core::flipLayer(d, core::FlipDirection::Vertical); }));
+    a.bind(QStringLiteral("LAY-08"), [this] {
+        if (!m_document) {
+            return;
+        }
+        canvas()->commitTool();
+        RotateZoomDialog dialog(*m_document, this);
+        if (dialog.exec() == QDialog::Accepted) {
+            dialog.commit();
+        }
+    });
     a.bind(QStringLiteral("LAY-09"), [this] {
         if (m_document) {
             showLayerProperties(m_document->activeLayerIndex());
@@ -617,6 +682,7 @@ void MainWindow::setCurrentImage(int index) {
     }
     m_statusBar->setZoomEnabled(m_document != nullptr);
     m_statusBar->setScale(canvas()->scale());
+    updateUnits();
     updateSelectionStatus();
     updateTitle();
     updateActionStates();
@@ -699,18 +765,49 @@ void MainWindow::pasteSelectionOutline(int mode) {
     }
 }
 
+QString MainWindow::clipboardImageFile() const {
+    // LNX-04: image file copied in the file manager (text/uri-list) ⚠︎
+    const QMimeData* mime = QApplication::clipboard()->mimeData();
+    if (!mime || mime->hasImage() || !mime->hasUrls()) {
+        return {};
+    }
+    for (const QUrl& url : mime->urls()) {
+        if (url.isLocalFile() && m_fileTypes.byExtension(QFileInfo(url.toLocalFile()).suffix().toLower().toStdString())) {
+            return url.toLocalFile();
+        }
+    }
+    return {};
+}
+
 bool MainWindow::clipboardHasImage() const {
     const QMimeData* mime = QApplication::clipboard()->mimeData();
-    return mime && mime->hasImage();
+    return mime && (mime->hasImage() || !clipboardImageFile().isEmpty());
 }
 
 void MainWindow::paste(PasteTarget target) {
+    core::ImageBuffer image;
     const QImage clip = QApplication::clipboard()->image();
-    if (clip.isNull()) {
+    if (!clip.isNull()) {
+        image = toBuffer(clip);
+    } else if (const QString file = clipboardImageFile(); !file.isEmpty()) {
+        try {
+            const std::filesystem::path fsPath = toFsPath(file);
+            const io::Bytes bytes = io::readFile(fsPath);
+            const io::FileType* type = m_fileTypes.detect(bytes, fsPath);
+            if (!type) {
+                throw io::FormatError("The file format is not supported.");
+            }
+            const auto loaded = type->load(bytes);
+            image = core::ImageBuffer(loaded->size());
+            image.pixels = core::flatten(*loaded);
+        } catch (const std::exception& e) {
+            showError(this, QStringLiteral("Paste"), QString::fromUtf8(e.what()));
+            return;
+        }
+    } else {
         showError(this, QStringLiteral("Paste"), QStringLiteral("The clipboard does not contain an image."));
         return;
     }
-    core::ImageBuffer image = toBuffer(clip);
     if (target == PasteTarget::NewImage || !m_document) {
         addDocument(core::documentFromImage(image), QString(), QString());
         return;
@@ -755,7 +852,42 @@ bool MainWindow::maybeSaveImage(int index) {
 }
 
 bool MainWindow::closeAll() {
-    // Ask for unsaved images one by one ⚠︎ the original shows a list when there are several (SHELL-12).
+    // SHELL-12: one combined prompt for several unsaved images, the usual one for a single image.
+    std::vector<int> dirty;
+    for (int i = 0; i < int(m_images.size()); ++i) {
+        if (m_images[std::size_t(i)]->document->isModified()) {
+            dirty.push_back(i);
+        }
+    }
+    if (dirty.size() >= 2) {
+        canvas()->commitTool();
+        QList<UnsavedImage> list;
+        int selected = 0;
+        for (std::size_t k = 0; k < dirty.size(); ++k) {
+            const OpenImage& image = *m_images[std::size_t(dirty[k])];
+            list.push_back({imageName(image), documentThumbnail(*image.document, QSize(192, 128))});
+            if (dirty[k] == currentImageIndex()) {
+                selected = int(k);
+            }
+        }
+        const int choice = askSaveImages(this, list, selected,
+                                         [this, &dirty](int k) { setCurrentImage(dirty[std::size_t(k)]); });
+        if (choice < 0) {
+            return false;
+        }
+        if (choice == 0) {
+            for (const int index : dirty) {
+                setCurrentImage(index);
+                if (!save()) { // canceled while saving: close nothing ⚠︎
+                    return false;
+                }
+            }
+        }
+        while (!m_images.empty()) {
+            closeImage(int(m_images.size()) - 1);
+        }
+        return true;
+    }
     while (!m_images.empty()) {
         const int index = int(m_images.size()) - 1;
         if (!maybeSaveImage(index)) {
@@ -948,10 +1080,30 @@ QString MainWindow::documentName() const {
 void MainWindow::updateSelectionStatus() {
     if (!m_document || m_document->selection().isEmpty()) {
         m_statusBar->setSelectionSize(std::nullopt);
+        m_workspace->topRuler()->setHighlight(std::nullopt);
+        m_workspace->leftRuler()->setHighlight(std::nullopt);
         return;
     }
     const core::Rect b = m_document->selection().bounds();
     m_statusBar->setSelectionSize(QSize(b.width, b.height));
+    m_workspace->topRuler()->setHighlight(std::pair{double(b.left()), double(b.right())});
+    m_workspace->leftRuler()->setHighlight(std::pair{double(b.top()), double(b.bottom())});
+}
+
+void MainWindow::setUnit(int unit) {
+    m_unit = unit;
+    const char* ids[] = {"VIEW-08-PX", "VIEW-08-IN", "VIEW-08-CM"};
+    m_actions->action(QString::fromLatin1(ids[unit]))->setChecked(true);
+    QSettings().setValue(QStringLiteral("view/unit"), unit);
+    updateUnits();
+}
+
+void MainWindow::updateUnits() {
+    const double dpi = m_document ? m_document->dpiX() : 96.0;
+    const auto unit = MeasurementUnit(m_unit);
+    m_statusBar->setUnit(unit, dpi);
+    m_workspace->topRuler()->setUnit(unit, dpi);
+    m_workspace->leftRuler()->setUnit(unit, dpi);
 }
 
 void MainWindow::onDocumentChanged(const core::DocumentChange& change) {
@@ -960,6 +1112,9 @@ void MainWindow::onDocumentChanged(const core::DocumentChange& change) {
         updateSelectionStatus();
         updateActionStates();
         return;
+    }
+    if (change.kind == Kind::Metadata) {
+        updateUnits();
     }
     if (change.kind == Kind::Layers || change.kind == Kind::LayerProperties || change.kind == Kind::Size) {
         m_layersPanel->refresh();
@@ -1010,7 +1165,7 @@ void MainWindow::updateActionStates() {
         a.setAvailable(QString::fromLatin1(id), hasDoc);
     }
     const QMimeData* clip = QApplication::clipboard()->mimeData();
-    const bool hasImage = clip && clip->hasImage();
+    const bool hasImage = clipboardHasImage();
     const bool hasOutline = clip && clip->hasFormat(QString::fromLatin1(kSelectionMime));
     a.setAvailable(QStringLiteral("EDIT-06"), hasSelection);
     a.setAvailable(QStringLiteral("EDIT-07"), hasDoc && hasImage);
@@ -1024,7 +1179,7 @@ void MainWindow::updateActionStates() {
     }
     a.setAvailable(QStringLiteral("IMG-10"), hasDoc && m_document->layerCount() > 1);
     for (const char* id : {"IMG-02", "IMG-03", "IMG-04", "IMG-05", "IMG-06", "IMG-07", "IMG-08", "IMG-09", "LAY-01",
-                           "LAY-03", "LAY-05", "LAY-06", "LAY-07", "LAY-09"}) {
+                           "LAY-03", "LAY-05", "LAY-06", "LAY-07", "LAY-08", "LAY-09"}) {
         a.setAvailable(QString::fromLatin1(id), hasDoc);
     }
     const int active = hasDoc ? m_document->activeLayerIndex() : 0;

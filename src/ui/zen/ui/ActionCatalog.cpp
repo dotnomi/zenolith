@@ -94,7 +94,7 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"LAY-05", "&Import from File…", "", "import"},
         {"LAY-06", "Flip Layer Horizontal", "", "flipH"},
         {"LAY-07", "Flip Layer Vertical", "", "flipV"},
-        {"LAY-08", "Rotate / Zoom…", "Ctrl+Shift+Z", ""},
+        {"LAY-08", "Rotate / Zoom…", "Ctrl+Shift+Z", "rotateCW"},
         {"LAY-09", "Layer &Properties…", "F4", "properties"},
         {"LAY-10", "Move Layer &Up", "", "arrowUp"},
         {"LAY-11", "Move Layer Dow&n", "", "arrowDown"},

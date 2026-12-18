@@ -66,6 +66,10 @@ struct ImageBuffer {
 [[nodiscard]] ImageBuffer readSurface(const TiledSurface& surface);
 [[nodiscard]] TiledSurface surfaceFrom(const ImageBuffer& buffer);
 
+/// Lossless rearrangement of whole surfaces, tile by tile without a full buffer (large images).
+enum class Remap : std::uint8_t { FlipHorizontal, FlipVertical, Rotate90, Rotate180, Rotate270 };
+[[nodiscard]] TiledSurface remapSurface(const TiledSurface& src, Remap op);
+
 /// Interpolation when moving/rotating/scaling (option of the Move tool).
 enum class Interpolation : std::uint8_t { NearestNeighbor, Bilinear, Bicubic };
 

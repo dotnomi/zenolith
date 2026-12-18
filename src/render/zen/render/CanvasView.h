@@ -25,6 +25,16 @@ struct CanvasColors {
     QColor handleBorder{0x5B, 0x4F, 0xE0}; ///< accent: handle border
 };
 
+/// Canvas settings (DLG-SETTINGS ▸ User interface, Canvas, Pen & tablet).
+struct CanvasOptions {
+    bool overscroll = true;          ///< scroll beyond the image edge
+    bool autoScroll = true;          ///< auto-scroll at the window edge while drawing
+    bool shadow = true;              ///< shadow around the canvas
+    std::optional<QColor> background; ///< custom color for the canvas surroundings
+    double checkerBrightness = 0.75; ///< brightness of the transparency checkerboard ⚠︎
+    bool tabletPressure = true;      ///< pass pen pressure to the tools
+};
+
 /// The canvas (SHELL-05, SHELL-10): image with checkerboard, shadow, pixel grid,
 /// zoom and scrolling. Provides the ToolContext to the tools.
 class CanvasView : public QAbstractScrollArea, public tools::ToolContext {
@@ -38,6 +48,8 @@ public:
     void setTool(tools::Tool* tool);
     [[nodiscard]] tools::Tool* tool() const { return m_tool; }
     void setColors(const CanvasColors& colors);
+    void setOptions(const CanvasOptions& options);
+    [[nodiscard]] const CanvasOptions& options() const { return m_options; }
 
     /// Shadows of the floating panels (viewport coordinates) that lie over the canvas.
     void setPanelShadows(const QVector<QRect>& rects, int radius);
@@ -121,6 +133,10 @@ private:
     [[nodiscard]] QPointF imageOffset() const;
     [[nodiscard]] QRect imageViewRect() const;
     void updateScrollBars();
+    /// Margin around the image when scrolling (with overscroll up to half the view).
+    [[nodiscard]] int marginX() const;
+    [[nodiscard]] int marginY() const;
+    void autoScrollStep();
     void onDocumentChanged(const core::DocumentChange& change);
     [[nodiscard]] tools::PointerEvent pointerEvent(const QMouseEvent* event) const;
     [[nodiscard]] tools::Tool* activeTool() const;
@@ -147,6 +163,13 @@ private:
     QVector<QRect> m_panelShadows;
     int m_panelRadius = 12;
     CanvasColors m_colors;
+    CanvasOptions m_options;
+    class QTimer* m_autoScrollTimer = nullptr;
+    std::optional<QPointF> m_dragPos; ///< last mouse position while a button is pressed (viewport)
+    Qt::MouseButtons m_dragButtons;
+    Qt::KeyboardModifiers m_dragModifiers;
+    double m_pressure = 1.0;
+    bool m_tabletDown = false;
     QPixmap m_dotsTile;
     QPixmap m_checkerTile;
     double m_wheelAccumulator = 0;

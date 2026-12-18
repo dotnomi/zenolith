@@ -25,4 +25,6 @@ add_library(zen_core STATIC
     zen/core/Transform.cpp zen/core/Transform.h
 )
 target_include_directories(zen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+find_package(Threads REQUIRED)
+target_link_libraries(zen_core PRIVATE Threads::Threads)
 zen_configure_target(zen_core)

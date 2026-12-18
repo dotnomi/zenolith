@@ -31,7 +31,10 @@ public:
     void clear() { m_tiles.clear(); }
 
 private:
+    static constexpr qsizetype kMaxCachedTiles = 4096;
     [[nodiscard]] QImage build(int level, int tx, int ty);
+    /// Cached tile, or freshly computed without storing it.
+    [[nodiscard]] QImage peek(int level, int tx, int ty);
     [[nodiscard]] static quint64 key(int level, int tx, int ty) {
         return (quint64(level) << 48) | (quint64(ty) << 24) | quint64(tx);
     }

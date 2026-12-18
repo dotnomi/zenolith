@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/core/TiledSurface.h>
 
+#include <algorithm>
+
 #include <cassert>
 #include <cstring>
 #include <stdexcept>
@@ -65,6 +67,48 @@ void TiledSurface::fill(ColorBgra color) {
     const auto shared = std::make_shared<TileData>(color);
     for (auto& tile : m_tiles) {
         tile = shared;
+    }
+}
+
+void TiledSurface::shareUniformTiles() {
+    std::vector<std::shared_ptr<TileData>> shared; // few colors: linear search is enough
+    for (int ty = 0; ty < m_tilesY; ++ty) {
+        for (int tx = 0; tx < m_tilesX; ++tx) {
+            auto& tile = m_tiles[indexOf(tx, ty)];
+            if (!tile) {
+                continue;
+            }
+            // Only the image part of the tile counts (edge tiles)
+            const Rect r = tileRect(tx, ty);
+            const ColorBgra first = tile->row(0)[0];
+            bool uniform = true;
+            for (int y = 0; uniform && y < r.height; ++y) {
+                const ColorBgra* row = tile->row(y);
+                for (int x = 0; x < r.width; ++x) {
+                    if (row[x] != first) {
+                        uniform = false;
+                        break;
+                    }
+                }
+            }
+            if (!uniform) {
+                continue;
+            }
+            if (first == ColorBgra::transparent()) {
+                tile.reset();
+                continue;
+            }
+            auto it = std::find_if(shared.begin(), shared.end(),
+                                   [&](const std::shared_ptr<TileData>& t) { return t->row(0)[0] == first; });
+            if (it == shared.end()) {
+                if (shared.size() < 64) {
+                    shared.push_back(std::make_shared<TileData>(first));
+                    tile = shared.back();
+                }
+            } else {
+                tile = *it;
+            }
+        }
     }
 }
 

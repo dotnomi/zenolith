@@ -16,6 +16,7 @@
 #include <zen/ui/EffectDialog.h>
 #include <zen/ui/Integration.h>
 #include <zen/ui/Panels.h>
+#include <zen/ui/SettingsDialog.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 
@@ -25,6 +26,7 @@
 #include <QDropEvent>
 #include <QDragEnterEvent>
 #include <QClipboard>
+#include <QDBusConnection>
 #include <QMimeData>
 #include <QCloseEvent>
 #include <QFile>
@@ -328,10 +330,72 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
         });
     }
 
-    setTool(QStringLiteral("pan"));
+    // Settings: default tool and default toolbar options
+    m_appSettings = AppSettings::load();
+    QDBusConnection::sessionBus().connect(QStringLiteral("org.freedesktop.portal.Desktop"),
+                                          QStringLiteral("/org/freedesktop/portal/desktop"),
+                                          QStringLiteral("org.freedesktop.portal.Settings"),
+                                          QStringLiteral("SettingChanged"), this,
+                                          SLOT(onPortalSettingChanged(QString, QString, QDBusVariant)));
+    m_workspace->canvas()->settings() = m_appSettings.toolDefaults;
+    applySettings(m_appSettings, false);
+    setTool(m_tools.byId(m_appSettings.defaultTool.toStdString()) ? m_appSettings.defaultTool
+                                                                   : QStringLiteral("paintbrush"));
     newDocument({800, 600});
     resize(1440, 900);
     setAcceptDrops(true);
+}
+
+void MainWindow::applySettings(const AppSettings& settings, bool applyTheme) {
+    const bool themeChanged = settings.colorScheme != m_appSettings.colorScheme;
+    m_appSettings = settings;
+    FloatingPanel::setTranslucencyEnabled(settings.translucentWindows);
+    FloatingPanel::setAnimationsEnabled(settings.animations);
+    if (applyTheme && themeChanged) {
+        const ResolvedTheme theme = resolveTheme(settings.colorScheme, querySystemAppearance());
+        Theme::apply(theme.kind, theme.accent);
+        canvas()->setColors(Theme::canvasColors());
+    }
+    render::CanvasOptions options;
+    options.overscroll = settings.overscroll;
+    options.autoScroll = settings.autoScroll;
+    options.shadow = settings.canvasShadow;
+    if (settings.customCanvasColor) {
+        options.background = settings.canvasColor;
+    }
+    options.checkerBrightness = settings.checkerBrightness;
+    options.tabletPressure = settings.tabletPressure;
+    canvas()->setOptions(options);
+    // Repaint everything (colors, translucent panels)
+    for (QWidget* w : QApplication::allWidgets()) {
+        w->update();
+    }
+}
+
+void MainWindow::onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& /*value*/) {
+    if (ns != QLatin1String("org.freedesktop.appearance") ||
+        (key != QLatin1String("color-scheme") && key != QLatin1String("accent-color"))) {
+        return;
+    }
+    if (m_appSettings.colorScheme != ColorScheme::Standard) {
+        return;
+    }
+    const ResolvedTheme theme = resolveTheme(ColorScheme::Standard, querySystemAppearance());
+    Theme::apply(theme.kind, theme.accent);
+    canvas()->setColors(Theme::canvasColors());
+    for (QWidget* w : QApplication::allWidgets()) {
+        w->update();
+    }
+}
+
+void MainWindow::showSettings(int page) {
+    SettingsDialog::Hooks hooks;
+    hooks.apply = [this](const AppSettings& s) { applySettings(s, true); };
+    hooks.currentToolSettings = [this] { return canvas()->settings(); };
+    hooks.currentTool = [this] { return m_toolId; };
+    SettingsDialog dialog(m_appSettings, std::move(hooks), this);
+    dialog.setPage(page);
+    dialog.exec();
 }
 
 MainWindow::~MainWindow() {
@@ -362,6 +426,15 @@ void MainWindow::bindActions() {
         }
     });
     a.bind(QStringLiteral("FILE-07"), [this] { saveAll(); });
+    a.bind(QStringLiteral("WIN-SETTINGS"), [this] { showSettings(); });
+    a.bind(QStringLiteral("VIEW-09"), [this] {
+        const bool full = m_actions->action(QStringLiteral("VIEW-09"))->isChecked();
+        if (full) {
+            showFullScreen();
+        } else {
+            showNormal();
+        }
+    });
     a.bind(QStringLiteral("FILE-08"), [this] {
         if (m_document) {
             canvas()->commitTool();
@@ -526,6 +599,22 @@ void MainWindow::bindActions() {
             core::LayerProperties p = core::layerProperties(m_document->layer(i));
             p.visible = !p.visible;
             core::commitLayerProperties(*m_document, i, p);
+            // Setting: after hiding, select the next visible layer (below, otherwise
+            // above ⚠︎ order not verified against the original)
+            if (!p.visible && m_appSettings.autoSelectNextLayer && i == m_document->activeLayerIndex()) {
+                for (int k = i - 1; k >= 0; --k) {
+                    if (m_document->layer(k).visible) {
+                        m_document->setActiveLayerIndex(k);
+                        return;
+                    }
+                }
+                for (int k = i + 1; k < m_document->layerCount(); ++k) {
+                    if (m_document->layer(k).visible) {
+                        m_document->setActiveLayerIndex(k);
+                        return;
+                    }
+                }
+            }
         }
     });
     connect(m_layersPanel, &LayersPanel::propertiesRequested, this, [this](int i) { showLayerProperties(i); });

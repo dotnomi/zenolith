@@ -48,6 +48,11 @@ public:
     /// corner is then kept relative to the previous position.
     void rememberGeometry() { m_anchorGeometry = geometry(); }
 
+    /// Settings ▸ Translucent windows / Animations (apply to all floating panels).
+    static void setTranslucencyEnabled(bool enabled);
+    static void setAnimationsEnabled(bool enabled);
+    [[nodiscard]] static bool translucencyEnabled();
+
 signals:
     void closeRequested();
     void geometryChangedByUser();

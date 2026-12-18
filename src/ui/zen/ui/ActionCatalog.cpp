@@ -85,7 +85,7 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"VIEW-08-PX", "Pixels", "", "", true},
         {"VIEW-08-IN", "Inches", "", "", true},
         {"VIEW-08-CM", "Centimeters", "", "", true},
-        {"VIEW-09", "Full Screen", "", "", true},
+        {"VIEW-09", "Full Screen", "F11", "", true}, // shortcut ⚠︎ Linux convention
         {"WIN-DETACH", "Windows Outside the Main Window", "", "", true},
         // Image
         {"IMG-01", "Crop to Se&lection", "Ctrl+Shift+X", "crop"},

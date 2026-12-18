@@ -352,6 +352,39 @@ private slots:
         QCOMPARE(doc->layer(0).surface.pixel(50, 50), zen::core::ColorBgra::white());
     }
 
+    void penPressureScalesBrushWidth() {
+        auto doc = zen::core::Document::createBlank({100, 100});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.toolSettings.brushWidth = 20;
+        ctx.toolSettings.hardness = 100;
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* brush = registry.byId("paintbrush");
+        auto light = [](double x, double y) {
+            PointerEvent e = at(x, y);
+            e.pressure = 0.25;
+            return e;
+        };
+        brush->pointerDown(ctx, light(20, 30.5));
+        brush->pointerMove(ctx, light(80, 30.5));
+        brush->pointerUp(ctx, light(80, 30.5));
+        brush->pointerDown(ctx, at(20, 70.5));
+        brush->pointerMove(ctx, at(80, 70.5));
+        brush->pointerUp(ctx, at(80, 70.5));
+        const auto& s = doc->layer(0).surface;
+        auto inked = [&](int y0, int y1) {
+            int n = 0;
+            for (int y = y0; y < y1; ++y) {
+                n += s.pixel(50, y).r < 128 ? 1 : 0;
+            }
+            return n;
+        };
+        const int lightWidth = inked(10, 50); // 20 px × 0.25 (± antialiasing)
+        const int fullWidth = inked(55, 90);  // mouse: full width
+        QVERIFY2(lightWidth >= 4 && lightWidth <= 6, qPrintable(QString::number(lightWidth)));
+        QVERIFY2(fullWidth >= 19 && fullWidth <= 21, qPrintable(QString::number(fullWidth)));
+    }
+
     void overlappingStrokeDoesNotAccumulate() {
         auto doc = zen::core::Document::createBlank({60, 60});
         FakeContext ctx;

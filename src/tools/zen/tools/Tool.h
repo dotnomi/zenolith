@@ -33,6 +33,7 @@ struct PointerEvent {
     double viewY = 0;
     PointerButton button = PointerButton::None; ///< triggering or pressed button
     Modifiers modifiers;
+    double pressure = 1.0; ///< pen pressure 0 … 1 (mouse: 1)
 };
 
 enum class CursorShape { Arrow, Crosshair, ZoomIn, ZoomOut, OpenHand, ClosedHand, Move, SizeHor, SizeVer, SizeFDiag, SizeBDiag, Rotate, Text };

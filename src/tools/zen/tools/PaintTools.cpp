@@ -41,6 +41,7 @@ public:
         }
         m_lastX = e.docX;
         m_lastY = e.docY;
+        m_pressure = e.pressure;
         paint(ctx, e.docX, e.docY, e.docX, e.docY);
         flush(ctx);
     }
@@ -49,6 +50,7 @@ public:
         if (!m_stroke) {
             return;
         }
+        m_pressure = e.pressure;
         paint(ctx, m_lastX, m_lastY, e.docX, e.docY);
         m_lastX = e.docX;
         m_lastY = e.docY;
@@ -82,7 +84,18 @@ protected:
 
     core::StrokeRasterizer& stroke() { return *m_stroke; }
 
+    /// Brush with pen pressure: width proportional to pressure, at least 1 px (LNX-06) ⚠︎
+    /// (original: pressure affects the brush width; response curve not measured).
+    [[nodiscard]] core::BrushShape pressureBrush(ToolContext& ctx) const {
+        core::BrushShape b = ctx.settings().brush();
+        if (m_pressure < 1.0) {
+            b.width = std::max(1.0, b.width * std::clamp(m_pressure, 0.0, 1.0));
+        }
+        return b;
+    }
+
 private:
+    double m_pressure = 1.0;
     void flush(ToolContext& ctx) {
         const core::Rect dirty = m_stroke->takeDirtyRect();
         if (!dirty.isEmpty()) {
@@ -117,7 +130,7 @@ public:
 
 protected:
     void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) override {
-        stroke().addSegment(x0, y0, x1, y1, ctx.settings().brush());
+        stroke().addSegment(x0, y0, x1, y1, pressureBrush(ctx));
     }
 };
 
@@ -128,7 +141,7 @@ public:
 
 protected:
     void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) override {
-        stroke().addSegment(x0, y0, x1, y1, ctx.settings().brush());
+        stroke().addSegment(x0, y0, x1, y1, pressureBrush(ctx));
     }
     core::PaintBlend blend(ToolContext& /*ctx*/) const override { return core::PaintBlend::Erase; }
 };
@@ -225,7 +238,7 @@ protected:
     }
 
     void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) override {
-        stroke().addSegment(x0, y0, x1, y1, ctx.settings().brush());
+        stroke().addSegment(x0, y0, x1, y1, pressureBrush(ctx));
     }
 
 private:
@@ -265,7 +278,7 @@ protected:
     }
 
     void paint(ToolContext& ctx, double x0, double y0, double x1, double y1) override {
-        stroke().addSegment(x0, y0, x1, y1, ctx.settings().brush());
+        stroke().addSegment(x0, y0, x1, y1, pressureBrush(ctx));
     }
 };
 

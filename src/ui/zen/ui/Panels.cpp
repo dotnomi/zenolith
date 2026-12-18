@@ -37,6 +37,8 @@ namespace {
 constexpr int kGripHeaderHeight = 22;
 constexpr qreal kFadedOpacity = 0.75; // measure against the original ⚠︎
 constexpr int kFadeDelayMs = 500;     // measure against the original ⚠︎
+bool g_translucency = true;
+bool g_animations = true;
 
 QColor themed(Theme::ColorToken token) { return Theme::color(token); }
 
@@ -174,7 +176,7 @@ void FloatingPanel::paintEvent(QPaintEvent* /*event*/) {
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     QColor bg = themed(&ThemeColors::bgPanel);
-    bg.setAlphaF(Theme::panelOpacity());
+    bg.setAlphaF(g_translucency ? Theme::panelOpacity() : 1.0);
     p.setPen(QPen(themed(&ThemeColors::borderSubtle), 1));
     p.setBrush(bg);
     p.drawRoundedRect(r, m::floatRadius, m::floatRadius);
@@ -256,7 +258,17 @@ void FloatingPanel::leaveEvent(QEvent* event) {
     QWidget::leaveEvent(event);
 }
 
+void FloatingPanel::setTranslucencyEnabled(bool enabled) { g_translucency = enabled; }
+void FloatingPanel::setAnimationsEnabled(bool enabled) { g_animations = enabled; }
+bool FloatingPanel::translucencyEnabled() { return g_translucency; }
+
 void FloatingPanel::fadeTo(qreal opacity) {
+    if (!g_translucency) {
+        opacity = 1.0;
+    }
+    const int duration = g_animations ? tokens::motion::normal : 0;
+    m_animation->setDuration(duration);
+    m_windowFade->setDuration(duration);
     if (m_detached) {
         // Graphics effects do not work on windows; window opacity needs a compositor
         // (no effect on Wayland).

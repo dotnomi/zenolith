@@ -8,6 +8,8 @@
 #include <QFont>
 #include <QString>
 
+#include <optional>
+
 namespace zen::ui {
 
 enum class ThemeKind { Light, Dark };
@@ -18,7 +20,14 @@ class Theme {
 public:
     using ColorToken = std::uint32_t tokens::ThemeColors::*;
 
-    static void apply(ThemeKind kind);
+    /// Applies the theme (also at runtime). `accent` replaces the accent color of the tokens
+    /// (color scheme "Blue", system accent color via the portal, LNX-05).
+    static void apply(ThemeKind kind, std::optional<QColor> accent = std::nullopt);
+    /// Active accent color, if it replaces the tokens.
+    [[nodiscard]] static std::optional<QColor> accentOverride();
+    /// Colors derived with the accent (hover, foreground, selection background).
+    [[nodiscard]] static tokens::ThemeColors withAccent(const tokens::ThemeColors& base, ThemeKind kind,
+                                                        const QColor& accent);
     [[nodiscard]] static ThemeKind kind();
     [[nodiscard]] static ThemeKind detectSystem();
     [[nodiscard]] static const tokens::ThemeColors& colors();

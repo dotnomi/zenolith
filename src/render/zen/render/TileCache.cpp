@@ -36,9 +36,19 @@ const QImage& TileCache::tile(int level, int tx, int ty) {
     const quint64 k = key(level, tx, ty);
     auto it = m_tiles.find(k);
     if (it == m_tiles.end()) {
+        // Memory cap (~1 GiB at 256² × 4 B): no screen needs more tiles.
+        // A full clear is rare and cheaper than LRU bookkeeping.
+        if (m_tiles.size() >= kMaxCachedTiles) {
+            m_tiles.clear();
+        }
         it = m_tiles.insert(k, build(level, tx, ty));
     }
     return it.value();
+}
+
+QImage TileCache::peek(int level, int tx, int ty) {
+    const auto it = m_tiles.constFind(key(level, tx, ty));
+    return it != m_tiles.cend() ? it.value() : build(level, tx, ty);
 }
 
 QImage TileCache::build(int level, int tx, int ty) {
@@ -63,7 +73,9 @@ QImage TileCache::build(int level, int tx, int ty) {
                 const int cx = tx * 2 + dx;
                 const int cy = ty * 2 + dy;
                 if (cx < tilesX(level - 1) && cy < tilesY(level - 1)) {
-                    p.drawImage(dx * core::kTileSize, dy * core::kTileSize, tile(level - 1, cx, cy));
+                    // Only read finer levels, do not store them permanently: otherwise fitting a
+                    // 32k image would put every full-resolution tile into memory.
+                    p.drawImage(dx * core::kTileSize, dy * core::kTileSize, peek(level - 1, cx, cy));
                 }
             }
         }

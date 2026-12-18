@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QScrollBar>
+#include <QTabletEvent>
 #include <QTimer>
 #include <QWheelEvent>
 
@@ -82,6 +83,9 @@ CanvasView::CanvasView(QWidget* parent) : QAbstractScrollArea(parent), m_panTool
     viewport()->setAttribute(Qt::WA_OpaquePaintEvent);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_autoScrollTimer = new QTimer(this);
+    m_autoScrollTimer->setInterval(30);
+    connect(m_autoScrollTimer, &QTimer::timeout, this, &CanvasView::autoScrollStep);
     rebuildBrushes();
 }
 
@@ -192,6 +196,21 @@ void CanvasView::setColors(const CanvasColors& colors) {
     viewport()->update();
 }
 
+void CanvasView::setOptions(const CanvasOptions& options) {
+    m_options = options;
+    rebuildBrushes();
+    updateScrollBars();
+    viewport()->update();
+}
+
+int CanvasView::marginX() const {
+    return m_options.overscroll ? std::max(kCanvasMargin, viewport()->width() / 2) : kCanvasMargin;
+}
+
+int CanvasView::marginY() const {
+    return m_options.overscroll ? std::max(kCanvasMargin, viewport()->height() / 2) : kCanvasMargin;
+}
+
 void CanvasView::setPanelShadows(const QVector<QRect>& rects, int radius) {
     m_panelShadows = rects;
     m_panelRadius = radius;
@@ -204,21 +223,33 @@ void CanvasView::setPixelGridVisible(bool visible) {
 }
 
 void CanvasView::rebuildBrushes() {
-    m_dotsTile = QPixmap(kDotSpacing, kDotSpacing);
-    m_dotsTile.fill(m_colors.background);
+    // Create at device resolution so dots and checkerboard stay sharp on HiDPI
+    const qreal dpr = viewport()->devicePixelRatioF();
+    m_dotsTile = QPixmap(QSize(kDotSpacing, kDotSpacing) * dpr);
+    m_dotsTile.setDevicePixelRatio(dpr);
+    const QColor background = m_options.background.value_or(m_colors.background);
+    m_dotsTile.fill(background);
     {
         QPainter p(&m_dotsTile);
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Qt::NoPen);
-        p.setBrush(m_colors.dots);
+        // With a custom surroundings color the dots are slightly offset in tone
+        p.setBrush(m_options.background ? (background.lightness() < 128 ? background.lighter(130)
+                                                                         : background.darker(112))
+                                        : m_colors.dots);
         p.drawEllipse(QPointF(kDotSpacing / 2.0, kDotSpacing / 2.0), 1.0, 1.0);
     }
-    m_checkerTile = QPixmap(16, 16);
+    m_checkerTile = QPixmap(QSize(16, 16) * dpr);
+    m_checkerTile.setDevicePixelRatio(dpr);
     m_checkerTile.fill(m_colors.checkerA);
     {
+        // Brightness 0.75 gives the familiar gray (≈ #CCCCCC) ⚠︎ mapping estimated
+        const double b = std::clamp(m_options.checkerBrightness, 0.0, 1.0);
+        const int gray = int(std::lround(255.0 * (0.5 + 0.4 * b)));
+        const QColor dark = std::abs(b - 0.75) < 1e-6 ? m_colors.checkerB : QColor(gray, gray, gray);
         QPainter p(&m_checkerTile);
-        p.fillRect(0, 0, 8, 8, m_colors.checkerB);
-        p.fillRect(8, 8, 8, 8, m_colors.checkerB);
+        p.fillRect(0, 0, 8, 8, dark);
+        p.fillRect(8, 8, 8, 8, dark);
     }
 }
 
@@ -232,9 +263,9 @@ QPointF CanvasView::imageOffset() const {
     const double cw = m_document->size().width * m_scale;
     const double ch = m_document->size().height * m_scale;
     const double ox = (cw + 2 * kCanvasMargin <= vs.width()) ? (vs.width() - cw) / 2.0
-                                                              : kCanvasMargin - horizontalScrollBar()->value();
+                                                              : marginX() - horizontalScrollBar()->value();
     const double oy = (ch + 2 * kCanvasMargin <= vs.height()) ? (vs.height() - ch) / 2.0
-                                                               : kCanvasMargin - verticalScrollBar()->value();
+                                                               : marginY() - verticalScrollBar()->value();
     return {std::round(ox), std::round(oy)};
 }
 
@@ -267,10 +298,13 @@ void CanvasView::updateScrollBars() {
         verticalScrollBar()->setRange(0, 0);
         return;
     }
-    const int cw = int(std::ceil(m_document->size().width * m_scale)) + 2 * kCanvasMargin;
-    const int ch = int(std::ceil(m_document->size().height * m_scale)) + 2 * kCanvasMargin;
-    horizontalScrollBar()->setRange(0, std::max(0, cw - vs.width()));
-    verticalScrollBar()->setRange(0, std::max(0, ch - vs.height()));
+    const int iw = int(std::ceil(m_document->size().width * m_scale));
+    const int ih = int(std::ceil(m_document->size().height * m_scale));
+    // If the image fits, it is shown centered and not scrolled.
+    const bool fitsX = iw + 2 * kCanvasMargin <= vs.width();
+    const bool fitsY = ih + 2 * kCanvasMargin <= vs.height();
+    horizontalScrollBar()->setRange(0, fitsX ? 0 : std::max(0, iw + 2 * marginX() - vs.width()));
+    verticalScrollBar()->setRange(0, fitsY ? 0 : std::max(0, ih + 2 * marginY() - vs.height()));
     horizontalScrollBar()->setPageStep(vs.width());
     verticalScrollBar()->setPageStep(vs.height());
     horizontalScrollBar()->setSingleStep(20);
@@ -288,8 +322,8 @@ void CanvasView::zoomAt(double newScale, double viewX, double viewY) {
     m_scale = newScale;
     updateScrollBars();
     // Keep the image point under the anchor fixed: offset = anchor − image point · zoom
-    horizontalScrollBar()->setValue(int(std::lround(kCanvasMargin - (viewX - anchorDoc.x() * m_scale))));
-    verticalScrollBar()->setValue(int(std::lround(kCanvasMargin - (viewY - anchorDoc.y() * m_scale))));
+    horizontalScrollBar()->setValue(int(std::lround(marginX() - (viewX - anchorDoc.x() * m_scale))));
+    verticalScrollBar()->setValue(int(std::lround(marginY() - (viewY - anchorDoc.y() * m_scale))));
     viewport()->update();
     emit scaleChanged(m_scale);
 }
@@ -318,8 +352,8 @@ void CanvasView::setViewState(const ViewState& state) {
     m_scale = std::clamp(state.scale, tools::kMinZoom, tools::kMaxZoom);
     updateScrollBars();
     const QSize vs = viewport()->size();
-    horizontalScrollBar()->setValue(int(std::lround(kCanvasMargin - (vs.width() / 2.0 - state.center.x() * m_scale))));
-    verticalScrollBar()->setValue(int(std::lround(kCanvasMargin - (vs.height() / 2.0 - state.center.y() * m_scale))));
+    horizontalScrollBar()->setValue(int(std::lround(marginX() - (vs.width() / 2.0 - state.center.x() * m_scale))));
+    verticalScrollBar()->setValue(int(std::lround(marginY() - (vs.height() / 2.0 - state.center.y() * m_scale))));
     viewport()->update();
     emit scaleChanged(m_scale);
 }
@@ -372,8 +406,8 @@ void CanvasView::zoomToRect(const tools::RectF& r) {
     updateScrollBars();
     const double cx = (r.x + r.width / 2) * m_scale;
     const double cy = (r.y + r.height / 2) * m_scale;
-    horizontalScrollBar()->setValue(int(std::lround(kCanvasMargin + cx - vs.width() / 2.0)));
-    verticalScrollBar()->setValue(int(std::lround(kCanvasMargin + cy - vs.height() / 2.0)));
+    horizontalScrollBar()->setValue(int(std::lround(marginX() + cx - vs.width() / 2.0)));
+    verticalScrollBar()->setValue(int(std::lround(marginY() + cy - vs.height() / 2.0)));
     viewport()->update();
     emit scaleChanged(m_scale);
 }
@@ -619,6 +653,9 @@ void CanvasView::drawSoftShadow(QPainter& p, const QRect& rect, int radius, cons
 }
 
 void CanvasView::paintEvent(QPaintEvent* /*event*/) {
+    if (!qFuzzyCompare(m_dotsTile.devicePixelRatio(), viewport()->devicePixelRatioF())) {
+        rebuildBrushes(); // different screen or different scaling
+    }
     QPainter p(viewport());
     const QRect vr = viewport()->rect();
     p.fillRect(vr, QBrush(m_dotsTile));
@@ -632,7 +669,9 @@ void CanvasView::paintEvent(QPaintEvent* /*event*/) {
     }
 
     const QRect imageRect = imageViewRect();
-    drawSoftShadow(p, imageRect, 0, m_colors.imageShadow, 16, 5);
+    if (m_options.shadow) {
+        drawSoftShadow(p, imageRect, 0, m_colors.imageShadow, 16, 5);
+    }
     p.setRenderHint(QPainter::Antialiasing, false);
 
     const QRect visible = imageRect.intersected(vr);
@@ -818,7 +857,42 @@ tools::PointerEvent CanvasView::pointerEvent(const QMouseEvent* event) const {
     e.button = event->type() == QEvent::MouseMove ? toButton(event->buttons()) : toButton(event->button());
     e.modifiers = {event->modifiers().testFlag(Qt::ShiftModifier), event->modifiers().testFlag(Qt::ControlModifier),
                    event->modifiers().testFlag(Qt::AltModifier)};
+    e.pressure = (m_tabletDown && m_options.tabletPressure) ? m_pressure : 1.0;
     return e;
+}
+
+void CanvasView::autoScrollStep() {
+    if (!m_dragPos || !m_document) {
+        m_autoScrollTimer->stop();
+        return;
+    }
+    const QRectF vr = viewport()->rect();
+    const QPointF pos = *m_dragPos;
+    // The farther outside, the faster (at most 40 px per step) ⚠︎
+    auto speed = [](double over) { return std::clamp(over / 2.0, 0.0, 40.0); };
+    double dx = 0, dy = 0;
+    if (pos.x() < vr.left()) {
+        dx = -speed(vr.left() - pos.x());
+    } else if (pos.x() > vr.right()) {
+        dx = speed(pos.x() - vr.right());
+    }
+    if (pos.y() < vr.top()) {
+        dy = -speed(vr.top() - pos.y());
+    } else if (pos.y() > vr.bottom()) {
+        dy = speed(pos.y() - vr.bottom());
+    }
+    const QPoint before(horizontalScrollBar()->value(), verticalScrollBar()->value());
+    horizontalScrollBar()->setValue(horizontalScrollBar()->value() + int(std::lround(dx)));
+    verticalScrollBar()->setValue(verticalScrollBar()->value() + int(std::lround(dy)));
+    if (before == QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value())) {
+        return;
+    }
+    // The tool gets the (same) mouse position over the newly visible image part
+    QMouseEvent move(QEvent::MouseMove, pos, viewport()->mapToGlobal(pos), Qt::NoButton, m_dragButtons,
+                     m_dragModifiers);
+    if (tools::Tool* t = activeTool()) {
+        t->pointerMove(*this, pointerEvent(&move));
+    }
 }
 
 tools::Tool* CanvasView::activeTool() const { return (m_temporaryPan || m_spaceHeld) ? m_panTool.get() : m_tool; }
@@ -834,9 +908,27 @@ void CanvasView::mousePressEvent(QMouseEvent* event) {
     if (tools::Tool* t = activeTool()) {
         t->pointerDown(*this, pointerEvent(event));
     }
+    m_dragPos = event->position();
+    m_dragButtons = event->buttons();
+    m_dragModifiers = event->modifiers();
 }
 
 void CanvasView::mouseMoveEvent(QMouseEvent* event) {
+    if (event->buttons() != Qt::NoButton && m_dragPos) {
+        m_dragPos = event->position();
+        m_dragButtons = event->buttons();
+        m_dragModifiers = event->modifiers();
+        // Auto-scroll at the view edge (not when panning the view itself)
+        const bool outside = !QRectF(viewport()->rect()).contains(event->position());
+        if (m_options.autoScroll && outside && activeTool() != m_panTool.get() &&
+            m_tool && m_tool->info().id != "pan" && m_tool->info().id != "zoom") {
+            if (!m_autoScrollTimer->isActive()) {
+                m_autoScrollTimer->start();
+            }
+        } else {
+            m_autoScrollTimer->stop();
+        }
+    }
     if (m_document) {
         const QPointF doc = viewToDoc(event->position());
         const QPoint px(int(std::floor(doc.x())), int(std::floor(doc.y())));
@@ -852,6 +944,10 @@ void CanvasView::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasView::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->buttons() == Qt::NoButton) {
+        m_dragPos.reset();
+        m_autoScrollTimer->stop();
+    }
     if (!m_document) {
         return;
     }
@@ -999,6 +1095,22 @@ void CanvasView::focusOutEvent(QFocusEvent* event) {
 }
 
 bool CanvasView::viewportEvent(QEvent* event) {
+    // Remember the pen pressure; the movement itself arrives as a synthetic mouse event (LNX-06).
+    switch (event->type()) {
+    case QEvent::TabletPress:
+    case QEvent::TabletMove:
+        m_tabletDown = static_cast<QTabletEvent*>(event)->buttons() != Qt::NoButton;
+        m_pressure = std::clamp(double(static_cast<QTabletEvent*>(event)->pressure()), 0.0, 1.0);
+        event->ignore();
+        return false;
+    case QEvent::TabletRelease:
+        m_tabletDown = false;
+        m_pressure = 1.0;
+        event->ignore();
+        return false;
+    default:
+        break;
+    }
     if (event->type() == QEvent::Leave) {
         if (m_cursorPos) {
             m_cursorPos.reset();

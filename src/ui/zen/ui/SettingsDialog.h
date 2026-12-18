@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <zen/ui/Dialogs.h>
+#include <zen/ui/Settings.h>
+
+#include <functional>
+
+class QListWidget;
+class QStackedWidget;
+
+namespace zen::ui {
+
+/// DLG-SETTINGS as in the original 5.2: page list on the left, page on the right, only "Close".
+/// Changes take effect immediately (via `apply`) and are saved.
+/// Without "Plugin Errors" (no plugins before 1.0).
+class SettingsDialog : public ModernDialog {
+    Q_OBJECT
+
+public:
+    struct Hooks {
+        std::function<void(const AppSettings&)> apply;
+        /// Current tool options and tool of the toolbar ("Load from Toolbar").
+        std::function<tools::ToolSettings()> currentToolSettings;
+        std::function<QString()> currentTool;
+    };
+
+    SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget* parent);
+
+    [[nodiscard]] const AppSettings& settings() const { return m_settings; }
+    /// Select a page (0 = User Interface … 6 = Diagnostics).
+    void setPage(int index);
+    [[nodiscard]] int pageCount() const;
+    /// Text of the diagnostics page (for "Copy to Clipboard").
+
+    [[nodiscard]] QString diagnosticsText() const;
+
+private:
+    QWidget* buildInterfacePage();
+    QWidget* buildCanvasPage();
+    QWidget* buildPenPage();
+    QWidget* buildGraphicsPage();
+    QWidget* buildColorPage();
+    QWidget* buildDiagnosticsPage();
+    void rebuildToolsPage();
+    void changed();
+
+    AppSettings m_settings;
+    Hooks m_hooks;
+    QListWidget* m_nav;
+    QStackedWidget* m_pages;
+    QWidget* m_toolsPage = nullptr;
+    QList<std::pair<QString, QString>> m_diagnostics;
+};
+
+} // namespace zen::ui

@@ -292,7 +292,8 @@ OptionsBar::OptionsBar(QWidget* parent) : QWidget(parent), m_toolChip(new Chip(t
     m_toolChip->setObjectName(QStringLiteral("toolChip"));
     m_toolChip->setToolTip(QStringLiteral("Choose tool"));
     layout->addWidget(m_toolChip, 0, Qt::AlignVCenter);
-    layout->addWidget(new Divider(this), 0, Qt::AlignVCenter);
+    m_chipDivider = new Divider(this);
+    layout->addWidget(m_chipDivider, 0, Qt::AlignVCenter);
     m_options->setSpacing(6);
     layout->addLayout(m_options);
     layout->addStretch(1);
@@ -339,6 +340,25 @@ void OptionsBar::setTool(const tools::ToolInfo& info) {
         }
         addOption(option);
         first = false;
+    }
+}
+
+void OptionsBar::showOptionsOnly(const std::vector<tools::ToolOption>& options) {
+    m_embedded = true;
+    m_toolChip->hide();
+    m_chipDivider->hide();
+    layout()->setContentsMargins(0, 0, 0, 0);
+    tools::ToolInfo info;
+    info.options = options;
+    setTool(info);
+    // Separators at the start or end of a row look lost on their own
+    for (int i = m_options->count() - 1; i >= 0; --i) {
+        QWidget* w = m_options->itemAt(i)->widget();
+        const bool edge = i == 0 || i == m_options->count() - 1;
+        if (w && edge && qobject_cast<Divider*>(w)) {
+            m_options->removeWidget(w);
+            w->deleteLater();
+        }
     }
 }
 
@@ -738,6 +758,9 @@ void OptionsBar::addOption(tools::ToolOption option) {
 }
 
 void OptionsBar::paintEvent(QPaintEvent* /*event*/) {
+    if (m_embedded) {
+        return;
+    }
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);

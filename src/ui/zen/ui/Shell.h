@@ -74,6 +74,8 @@ public:
     /// Tool options edited by the bar (owned by the canvas).
     void setSettings(tools::ToolSettings* settings) { m_settings = settings; }
     void setTool(const tools::ToolInfo& info);
+    /// Only these options without tool chip and background (Settings ▸ Tools).
+    void showOptionsOnly(const std::vector<tools::ToolOption>& options);
     void setAvailableTools(const std::vector<tools::ToolInfo>& tools);
 
 signals:
@@ -94,6 +96,8 @@ private:
                    std::function<void(int)> apply);
 
     Chip* m_toolChip;
+    class Divider* m_chipDivider = nullptr;
+    bool m_embedded = false;
     QHBoxLayout* m_options;
     tools::ToolSettings* m_settings = nullptr;
     std::vector<tools::ToolInfo> m_tools;

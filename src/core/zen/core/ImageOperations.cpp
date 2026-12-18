@@ -13,35 +13,26 @@ namespace zen::core {
 
 namespace {
 
-ImageBuffer flipped(const ImageBuffer& src, FlipDirection direction) {
-    ImageBuffer out(src.size);
-    for (int y = 0; y < src.height(); ++y) {
-        const ColorBgra* in = src.row(direction == FlipDirection::Vertical ? src.height() - 1 - y : y);
-        ColorBgra* o = out.row(y);
-        if (direction == FlipDirection::Horizontal) {
-            std::reverse_copy(in, in + src.width(), o);
-        } else {
-            std::copy(in, in + src.width(), o);
-        }
+/// Like transformAll, but directly on the tiled surfaces (flip, rotate in 90° steps).
+void remapAll(Document& document, Size newSize, Remap op, const Selection& newSelection, std::string name,
+              std::string icon) {
+    CanvasHistoryItem::State before = CanvasHistoryItem::capture(document);
+    std::vector<Layer> layers;
+    layers.reserve(std::size_t(document.layerCount()));
+    for (int i = 0; i < document.layerCount(); ++i) {
+        const Layer& old = document.layer(i);
+        Layer layer;
+        layer.name = old.name;
+        layer.visible = old.visible;
+        layer.blendMode = old.blendMode;
+        layer.opacity = old.opacity;
+        layer.surface = remapSurface(old.surface, op);
+        layers.push_back(std::move(layer));
     }
-    return out;
-}
-
-ImageBuffer rotated(const ImageBuffer& src, int turns) {
-    const int w = src.width();
-    const int h = src.height();
-    ImageBuffer out(turns % 2 ? Size{h, w} : Size{w, h});
-    for (int y = 0; y < h; ++y) {
-        const ColorBgra* in = src.row(y);
-        for (int x = 0; x < w; ++x) {
-            switch (turns) {
-            case 1: out.at(h - 1 - y, x) = in[x]; break;
-            case 2: out.at(w - 1 - x, h - 1 - y) = in[x]; break;
-            default: out.at(y, w - 1 - x) = in[x]; break;
-            }
-        }
-    }
-    return out;
+    document.replaceContent(newSize, std::move(layers), document.activeLayerIndex(), newSelection);
+    CanvasHistoryItem::State after = CanvasHistoryItem::capture(document);
+    document.history().push(
+        std::make_unique<CanvasHistoryItem>(std::move(name), std::move(icon), std::move(before), std::move(after)));
 }
 
 /// Applies `fn` to every layer and creates an image history entry.
@@ -104,10 +95,9 @@ bool flipImage(Document& document, FlipDirection direction) {
     const Affine t = direction == FlipDirection::Horizontal ? Affine{-1, 0, 0, 1, double(s.width), 0}
                                                             : Affine{1, 0, 0, -1, 0, double(s.height)};
     const Selection sel = transformSelection(document.selection(), t, Rect::fromSize(s));
-    transformAll(
-        document, s, [&](const ImageBuffer& b, int) { return flipped(b, direction); }, sel,
-        direction == FlipDirection::Horizontal ? "Flip Horizontal" : "Flip Vertical",
-        direction == FlipDirection::Horizontal ? "flipH" : "flipV");
+    remapAll(document, s, direction == FlipDirection::Horizontal ? Remap::FlipHorizontal : Remap::FlipVertical, sel,
+             direction == FlipDirection::Horizontal ? "Flip Horizontal" : "Flip Vertical",
+             direction == FlipDirection::Horizontal ? "flipH" : "flipV");
     return true;
 }
 
@@ -129,7 +119,8 @@ bool rotateImage(Document& document, int quarterTurnsClockwise) {
     }
     const Size newSize = turns % 2 ? Size{s.height, s.width} : s;
     const Selection sel = transformSelection(document.selection(), t, Rect::fromSize(newSize));
-    transformAll(document, newSize, [&](const ImageBuffer& b, int) { return rotated(b, turns); }, sel, name, icon);
+    remapAll(document, newSize, turns == 1 ? Remap::Rotate90 : turns == 2 ? Remap::Rotate180 : Remap::Rotate270, sel,
+             name, icon);
     return true;
 }
 
@@ -318,7 +309,9 @@ bool flipLayer(Document& document, FlipDirection direction) {
     std::vector<Layer> layers = document.layers();
     const int index = document.activeLayerIndex();
     Layer& layer = layers[std::size_t(index)];
-    layer = copyProperties(layer, surfaceFrom(flipped(readSurface(layer.surface), direction)));
+    layer = copyProperties(layer, remapSurface(layer.surface, direction == FlipDirection::Horizontal
+                                                                  ? Remap::FlipHorizontal
+                                                                  : Remap::FlipVertical));
     pushLayers(document, direction == FlipDirection::Horizontal ? "Flip Layer Horizontal" : "Flip Layer Vertical",
                direction == FlipDirection::Horizontal ? "flipH" : "flipV", std::move(layers), index);
     return true;

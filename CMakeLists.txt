@@ -36,7 +36,7 @@ include(ZenCompilerOptions)
 # The target is Qt 6.8 LTS. Qt 6.4 is the minimum so that development on Ubuntu 24.04 works
 # without an additional Qt installation. No code may require Qt > 6.4 as long as this limit
 # applies.
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network PrintSupport)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network PrintSupport DBus)
 qt_standard_project_setup()
 
 find_package(PNG REQUIRED)

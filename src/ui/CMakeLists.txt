@@ -28,12 +28,14 @@ add_library(zen_ui STATIC
     zen/ui/LineIcon.cpp zen/ui/LineIcon.h
     zen/ui/MainWindow.cpp zen/ui/MainWindow.h
     zen/ui/Panels.cpp zen/ui/Panels.h
+    zen/ui/Settings.cpp zen/ui/Settings.h
+    zen/ui/SettingsDialog.cpp zen/ui/SettingsDialog.h
     zen/ui/Shell.cpp zen/ui/Shell.h
     zen/ui/Theme.cpp zen/ui/Theme.h
     zen/ui/Widgets.cpp zen/ui/Widgets.h
 )
 target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})
-target_link_libraries(zen_ui PUBLIC zen_effects zen_render zen_io zen_tools zen_core Qt6::Widgets Qt6::Network Qt6::PrintSupport)
+target_link_libraries(zen_ui PUBLIC zen_effects zen_render zen_io zen_tools zen_core Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::DBus)
 zen_configure_target(zen_ui)
 
 # Line icons (SVG, 16 × 16, stroke currentColor).

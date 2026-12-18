@@ -15,6 +15,7 @@
 
 #include <QTest>
 
+#include <functional>
 #include <numbers>
 
 using namespace zen::core;
@@ -51,6 +52,71 @@ class TestCore : public QObject {
     Q_OBJECT
 
 private slots:
+    void remapMatchesPixelwiseTransform() {
+        using namespace zen::core;
+        const Size size{300, 517}; // not divisible by 256
+        ImageBuffer buf(size);
+        std::uint32_t seed = 7;
+        for (auto& c : buf.pixels) {
+            seed = seed * 1664525u + 1013904223u;
+            c = ColorBgra{std::uint8_t(seed), std::uint8_t(seed >> 8), std::uint8_t(seed >> 16), std::uint8_t(seed >> 24)};
+        }
+        // One empty and one solid-color tile
+        for (int y = 0; y < 256; ++y) {
+            for (int x = 0; x < 256; ++x) {
+                buf.at(x, y) = ColorBgra::transparent();
+            }
+        }
+        for (int y = 256; y < 512; ++y) {
+            for (int x = 0; x < 256; ++x) {
+                buf.at(x, y) = ColorBgra::fromRgba(10, 20, 30);
+            }
+        }
+        const TiledSurface src = surfaceFrom(buf);
+        QVERIFY(src.isTileEmpty(0, 0));
+        QVERIFY(&src.tileData(0, 1) != &src.tileData(1, 1)); // mixed tile stays separate
+        const int w = size.width, h = size.height;
+        struct Case {
+            Remap op;
+            Size out;
+            std::function<Point(int, int)> map;
+        };
+        const Case cases[] = {
+            {Remap::FlipHorizontal, {w, h}, [&](int x, int y) { return Point{w - 1 - x, y}; }},
+            {Remap::FlipVertical, {w, h}, [&](int x, int y) { return Point{x, h - 1 - y}; }},
+            {Remap::Rotate180, {w, h}, [&](int x, int y) { return Point{w - 1 - x, h - 1 - y}; }},
+            {Remap::Rotate90, {h, w}, [&](int x, int y) { return Point{y, h - 1 - x}; }},
+            {Remap::Rotate270, {h, w}, [&](int x, int y) { return Point{w - 1 - y, x}; }},
+        };
+        for (const Case& c : cases) {
+            const TiledSurface out = remapSurface(src, c.op);
+            QCOMPARE(out.size(), c.out);
+            for (int y = 0; y < c.out.height; ++y) {
+                for (int x = 0; x < c.out.width; ++x) {
+                    const Point p = c.map(x, y);
+                    if (out.pixel(x, y) != buf.at(p.x, p.y)) {
+                        QFAIL(qPrintable(QStringLiteral("Op %1 at %2,%3").arg(int(c.op)).arg(x).arg(y)));
+                    }
+                }
+            }
+        }
+        // 90° then 270° yields the original image
+        const TiledSurface back = remapSurface(remapSurface(src, Remap::Rotate90), Remap::Rotate270);
+        QVERIFY(readSurface(back).pixels == buf.pixels);
+    }
+
+    void uniformTilesAreShared() {
+        using namespace zen::core;
+        ImageBuffer buf({600, 600}, ColorBgra::fromRgba(200, 100, 50));
+        const TiledSurface s = surfaceFrom(buf);
+        QCOMPARE(&s.tileData(0, 0), &s.tileData(2, 2)); // one instance for all
+        TiledSurface copy = s;
+        copy.setPixel(5, 5, ColorBgra::black());           // writing copies only this tile
+        QCOMPARE(s.pixel(5, 5), ColorBgra::fromRgba(200, 100, 50));
+        QCOMPARE(copy.pixel(5, 300), ColorBgra::fromRgba(200, 100, 50));
+        QCOMPARE(copy.pixel(5, 5), ColorBgra::black());
+    }
+
     void surfaceTiling() {
         const TiledSurface s({600, 300});
         QCOMPARE(s.tilesX(), 3);

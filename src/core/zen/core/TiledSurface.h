@@ -69,6 +69,9 @@ public:
 
     /// Fills the whole surface; afterwards all tiles share one instance.
     void fill(ColorBgra color);
+    /// Replace single-color tiles with one shared instance per color (fully
+    /// transparent ones become empty). Saves a lot of memory for large images.
+    void shareUniformTiles();
 
     /// Copies `rect` (must lie within the surface) row by row to `dst`; stride in pixels.
     void readRect(const Rect& rect, ColorBgra* dst, std::ptrdiff_t dstStride) const;

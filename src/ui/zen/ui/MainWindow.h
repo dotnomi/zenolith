@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <zen/ui/Settings.h>
+
+#include <QDBusVariant>
+
 #include <zen/core/Document.h>
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/tools/ToolRegistry.h>
@@ -100,8 +104,16 @@ public:
     [[nodiscard]] QString currentToolId() const { return m_toolId; }
     [[nodiscard]] QString documentName() const;
     void setTool(const QString& id);
+    /// Apply settings (DLG-SETTINGS); `applyTheme` = reapply the color scheme if needed.
+    void applySettings(const AppSettings& settings, bool applyTheme = true);
+    [[nodiscard]] const AppSettings& appSettings() const { return m_appSettings; }
+    void showSettings(int page = 0);
     /// Floating panels as separate windows (WIN-DETACH) or in the workspace.
     void setPanelsDetached(bool detached);
+
+private slots:
+    /// xdg-desktop-portal: the system appearance has changed (LNX-05).
+    void onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -201,7 +213,8 @@ private:
     bool m_resizeCursor = false;
     bool m_shown = false;
     bool m_followingMove = false;
-    QHash<QString, QPoint> m_panelOffsets; ///< undocked panels: offset to the main window
+    QHash<QString, QPoint> m_panelOffsets;
+    AppSettings m_appSettings; ///< undocked panels: offset to the main window
 };
 
 } // namespace zen::ui

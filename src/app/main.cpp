@@ -6,6 +6,7 @@
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/Integration.h>
 #include <zen/ui/MainWindow.h>
+#include <zen/ui/Settings.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 
@@ -70,7 +71,7 @@ int main(int argc, char* argv[]) {
     parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Images to open."),
                                  QStringLiteral("[files…]"));
     const QCommandLineOption themeOption(QStringLiteral("theme"),
-                                         QStringLiteral("Appearance: light, dark or system."),
+                                         QStringLiteral("Appearance: light, dark or system (default: from the settings)."),
                                          QStringLiteral("theme"), QStringLiteral("system"));
     const QCommandLineOption systemTitleBarOption(
         QStringLiteral("system-titlebar"), QStringLiteral("Use the system title bar instead of the built-in one."));
@@ -93,15 +94,18 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
+    // Color scheme from the settings; --theme light/dark overrides it.
     const QString theme = parser.value(themeOption).toLower();
-    zen::ui::ThemeKind kind = zen::ui::Theme::detectSystem();
+    zen::ui::ColorScheme scheme = zen::ui::AppSettings::load().colorScheme;
     if (theme == QLatin1String("light")) {
-        kind = zen::ui::ThemeKind::Light;
+        scheme = zen::ui::ColorScheme::Light;
     } else if (theme == QLatin1String("dark")) {
-        kind = zen::ui::ThemeKind::Dark;
+        scheme = zen::ui::ColorScheme::Dark;
     }
+    const zen::ui::ResolvedTheme resolved = zen::ui::resolveTheme(
+        scheme, scheme == zen::ui::ColorScheme::Standard ? zen::ui::querySystemAppearance() : zen::ui::SystemAppearance{});
     zen::ui::Theme::setSystemTitleBar(parser.isSet(systemTitleBarOption));
-    zen::ui::Theme::apply(kind);
+    zen::ui::Theme::apply(resolved.kind, resolved.accent);
 
     zen::ui::MainWindow::Options options;
     options.clientSideDecorations = !zen::ui::Theme::systemTitleBar();

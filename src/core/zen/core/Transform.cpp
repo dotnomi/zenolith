@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <optional>
+#include <thread>
 
 namespace zen::core {
 
@@ -63,8 +66,103 @@ TiledSurface surfaceFrom(const ImageBuffer& buffer) {
     TiledSurface surface(buffer.size);
     if (!buffer.size.isEmpty()) {
         surface.writeRect(Rect::fromSize(buffer.size), buffer.pixels.data(), buffer.width());
+        surface.shareUniformTiles();
     }
     return surface;
+}
+
+TiledSurface remapSurface(const TiledSurface& src, Remap op) {
+    const int w = src.width();
+    const int h = src.height();
+    const bool swap = op == Remap::Rotate90 || op == Remap::Rotate270;
+    TiledSurface out(swap ? Size{h, w} : Size{w, h});
+    // target pixel → source pixel
+    auto map = [&](int x, int y) -> Point {
+        switch (op) {
+        case Remap::FlipHorizontal: return {w - 1 - x, y};
+        case Remap::FlipVertical: return {x, h - 1 - y};
+        case Remap::Rotate180: return {w - 1 - x, h - 1 - y};
+        case Remap::Rotate90: return {y, h - 1 - x};
+        case Remap::Rotate270: return {w - 1 - y, x};
+        }
+        return {x, y};
+    };
+
+    // Result per target tile: empty, single color (shared) or own data
+    struct Result {
+        std::shared_ptr<TileData> data;
+        std::optional<ColorBgra> uniform;
+    };
+    const int count = out.tileCount();
+    std::vector<Result> results(static_cast<std::size_t>(count));
+    std::atomic<int> next{0};
+    auto worker = [&] {
+        std::vector<ColorBgra> buffer(std::size_t(kTileSize) * kTileSize);
+        for (int index = next++; index < count; index = next++) {
+            const Rect dst = out.tileRect(index);
+            const Point a = map(dst.left(), dst.top());
+            const Point b = map(dst.right() - 1, dst.bottom() - 1);
+            const Rect srcRect{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(a.x - b.x) + 1,
+                               std::abs(a.y - b.y) + 1};
+            bool empty = true;
+            for (int sy = srcRect.top() / kTileSize; empty && sy <= (srcRect.bottom() - 1) / kTileSize; ++sy) {
+                for (int sx = srcRect.left() / kTileSize; sx <= (srcRect.right() - 1) / kTileSize; ++sx) {
+                    if (!src.isTileEmpty(sx, sy)) {
+                        empty = false;
+                        break;
+                    }
+                }
+            }
+            if (empty) {
+                continue;
+            }
+            src.readRect(srcRect, buffer.data(), srcRect.width);
+            const ColorBgra first = buffer[0];
+            const std::size_t n = std::size_t(srcRect.width) * std::size_t(srcRect.height);
+            if (std::all_of(buffer.begin(), buffer.begin() + std::ptrdiff_t(n), [&](ColorBgra c) { return c == first; })) {
+                if (first != ColorBgra::transparent()) {
+                    results[std::size_t(index)].uniform = first;
+                }
+                continue;
+            }
+            auto tile = std::make_shared<TileData>();
+            for (int y = dst.top(); y < dst.bottom(); ++y) {
+                ColorBgra* row = tile->row(y - dst.top());
+                for (int x = dst.left(); x < dst.right(); ++x) {
+                    const Point p = map(x, y);
+                    row[x - dst.left()] = buffer[std::size_t(p.y - srcRect.top()) * std::size_t(srcRect.width) +
+                                                 std::size_t(p.x - srcRect.left())];
+                }
+            }
+            results[std::size_t(index)].data = std::move(tile);
+        }
+    };
+    const int threads = std::clamp(int(std::thread::hardware_concurrency()), 1, std::max(1, count / 4));
+    std::vector<std::thread> pool;
+    for (int t = 1; t < threads; ++t) {
+        pool.emplace_back(worker);
+    }
+    worker();
+    for (std::thread& t : pool) {
+        t.join();
+    }
+
+    std::vector<std::shared_ptr<TileData>> shared;
+    for (int index = 0; index < count; ++index) {
+        Result& r = results[std::size_t(index)];
+        if (r.data) {
+            out.setTileAt(index, std::move(r.data));
+        } else if (r.uniform) {
+            auto it = std::find_if(shared.begin(), shared.end(),
+                                   [&](const std::shared_ptr<TileData>& t) { return t->row(0)[0] == *r.uniform; });
+            if (it == shared.end()) {
+                shared.push_back(std::make_shared<TileData>(*r.uniform));
+                it = shared.end() - 1;
+            }
+            out.setTileAt(index, *it);
+        }
+    }
+    return out;
 }
 
 // --- Sampling ---------------------------------------------------------------------------------

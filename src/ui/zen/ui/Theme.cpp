@@ -43,7 +43,16 @@ public:
 namespace {
 
 ThemeKind g_kind = ThemeKind::Light;
+tokens::ThemeColors g_colors = tokens::kLight;
+std::optional<QColor> g_accent;
 bool g_systemTitleBar = false;
+
+std::uint32_t argbOf(const QColor& c) { return c.rgba(); }
+
+QColor mix(const QColor& a, const QColor& b, double t) {
+    return QColor::fromRgbF(float(a.redF() * (1 - t) + b.redF() * t), float(a.greenF() * (1 - t) + b.greenF() * t),
+                            float(a.blueF() * (1 - t) + b.blueF() * t));
+}
 
 QString css(std::uint32_t argb) {
     const QColor c = Theme::fromArgb(argb);
@@ -71,7 +80,23 @@ QColor Theme::fromArgb(std::uint32_t argb) {
 
 QColor Theme::color(ColorToken token) { return fromArgb(colors().*token); }
 
-const tokens::ThemeColors& Theme::colors() { return g_kind == ThemeKind::Dark ? tokens::kDark : tokens::kLight; }
+const tokens::ThemeColors& Theme::colors() { return g_colors; }
+
+std::optional<QColor> Theme::accentOverride() { return g_accent; }
+
+tokens::ThemeColors Theme::withAccent(const tokens::ThemeColors& base, ThemeKind kind, const QColor& accent) {
+    tokens::ThemeColors c = base;
+    const QColor white(Qt::white);
+    const QColor panel = fromArgb(base.bgPanel);
+    c.accent = argbOf(accent);
+    c.accentHover = argbOf(mix(accent, white, 0.12));
+    // Lighter on a dark background so that text in the accent color stays readable
+    c.accentFg = argbOf(kind == ThemeKind::Dark ? mix(accent, white, 0.4) : accent);
+    const double luminance = 0.2126 * accent.redF() + 0.7152 * accent.greenF() + 0.0722 * accent.blueF();
+    c.accentText = argbOf(luminance > 0.6 ? QColor(Qt::black) : white);
+    c.bgSelected = argbOf(mix(panel, accent, kind == ThemeKind::Dark ? 0.3 : 0.12));
+    return c;
+}
 
 ThemeKind Theme::kind() { return g_kind; }
 
@@ -113,8 +138,11 @@ render::CanvasColors Theme::canvasColors() {
     return cc;
 }
 
-void Theme::apply(ThemeKind kind) {
+void Theme::apply(ThemeKind kind, std::optional<QColor> accent) {
     g_kind = kind;
+    g_accent = accent;
+    const tokens::ThemeColors& base = kind == ThemeKind::Dark ? tokens::kDark : tokens::kLight;
+    g_colors = accent ? withAccent(base, kind, *accent) : base;
     const auto& c = colors();
     auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
     if (!app) {
@@ -201,6 +229,10 @@ QSlider::sub-page:horizontal:disabled { background: %borderControl; }
 QSlider::handle:horizontal:disabled { background: %bgControl; border-color: %borderSubtle; }
 QCheckBox:disabled, QRadioButton:disabled { color: %textDisabled; }
 
+QListWidget#settingsNav { background: transparent; border: none; outline: 0; }
+QListWidget#settingsNav::item { padding: 7px 8px; border-radius: 8px; color: %textPrimary; }
+QListWidget#settingsNav::item:hover { background: %bgControlHover; }
+QListWidget#settingsNav::item:selected { background: %bgSelected; color: %accentFg; }
 QLabel[role="secondary"] { color: %textSecondary; }
 QLabel[role="secondary"]:disabled { color: %textDisabled; }
 QLabel[role="small"] { color: %textSecondary; font-size: @smallpx; }

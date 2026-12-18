@@ -11,6 +11,7 @@
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/EffectDialog.h>
 #include <zen/ui/Integration.h>
+#include <zen/ui/SettingsDialog.h>
 #include <zen/ui/PropertyForm.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/MainWindow.h>
@@ -42,6 +43,7 @@
 #include <QMimeData>
 #include <QUrl>
 #include <QDropEvent>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QPrinter>
 #include <thread>
@@ -244,7 +246,7 @@ private slots:
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         QTest::qWait(50);
-        QCOMPARE(w.currentToolId(), QStringLiteral("pan"));
+        QCOMPARE(w.currentToolId(), QStringLiteral("paintbrush")); // default tool as in the original
         QTest::keyClick(w.canvas(), Qt::Key_Z);
         QCOMPARE(w.currentToolId(), QStringLiteral("zoom"));
         QTest::keyClick(w.canvas(), Qt::Key_B);
@@ -1265,6 +1267,173 @@ private slots:
         QCOMPARE(w.imageCount(), 2);
         QCOMPARE(w.document()->size(), (core::Size{40, 25}));
         QCOMPARE(w.document()->layer(0).surface.pixel(3, 3), core::ColorBgra::fromRgba(0, 255, 0));
+    }
+
+    void settingsDialog() {
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.canvas()->settings().brushWidth = 17;
+        w.setTool(QStringLiteral("eraser"));
+        QTimer::singleShot(0, [&] {
+            QWidget* modal = nullptr;
+            QTRY_VERIFY((modal = QApplication::activeModalWidget()) != nullptr);
+            auto* dialog = qobject_cast<SettingsDialog*>(modal);
+            QVERIFY(dialog);
+            QCOMPARE(dialog->pageCount(), 7);
+            for (int i = 0; i < dialog->pageCount(); ++i) {
+                dialog->setPage(i);
+                QApplication::processEvents();
+                maybeSaveShot(*dialog, QStringLiteral("dialog-settings-%1").arg(i));
+            }
+            // User interface: takes effect immediately and is saved
+            dialog->findChild<QCheckBox*>(QStringLiteral("overscroll"))->setChecked(false);
+            QVERIFY(!w.canvas()->options().overscroll);
+            dialog->findChild<QCheckBox*>(QStringLiteral("translucentWindows"))->setChecked(false);
+            QVERIFY(!FloatingPanel::translucencyEnabled());
+            dialog->findChild<QComboBox*>(QStringLiteral("colorScheme"))->setCurrentIndex(3); // Dark
+            QCOMPARE(Theme::kind(), ThemeKind::Dark);
+            maybeSaveShot(w, QStringLiteral("mainwindow-dark-from-settings"));
+            dialog->findChild<QComboBox*>(QStringLiteral("colorScheme"))->setCurrentIndex(1); // Blue
+            QCOMPARE(Theme::kind(), ThemeKind::Light);
+            QVERIFY(Theme::accentOverride().has_value());
+            // Canvas
+            dialog->findChild<QCheckBox*>(QStringLiteral("canvasShadow"))->setChecked(false);
+            QVERIFY(!w.canvas()->options().shadow);
+            // Tools: take from the toolbar
+            dialog->setPage(2);
+            dialog->findChild<QPushButton*>(QStringLiteral("takeFromToolbar"))->click();
+            QCOMPARE(dialog->settings().toolDefaults.brushWidth, 17);
+            QCOMPARE(dialog->settings().defaultTool, QStringLiteral("eraser"));
+            // Diagnostics
+            QVERIFY(dialog->diagnosticsText().contains(QStringLiteral("Application")));
+            dialog->accept();
+        });
+        w.showSettings();
+        const AppSettings saved = AppSettings::load();
+        QVERIFY(!saved.overscroll);
+        QVERIFY(!saved.canvasShadow);
+        QCOMPARE(saved.colorScheme, ColorScheme::Blue);
+        QCOMPARE(saved.toolDefaults.brushWidth, 17);
+        QCOMPARE(saved.defaultTool, QStringLiteral("eraser"));
+        {
+            // A new window starts with the saved defaults
+            MainWindow second({true});
+            QCOMPARE(second.currentToolId(), QStringLiteral("eraser"));
+            QCOMPARE(second.canvas()->settings().brushWidth, 17);
+            QVERIFY(!second.canvas()->options().shadow);
+        }
+        // Clean up for the remaining tests
+        AppSettings().save();
+        FloatingPanel::setTranslucencyEnabled(true);
+        Theme::apply(ThemeKind::Light);
+    }
+
+    void largeImageBenchmark() {
+        // Performance check (phase 7): only with ZEN_BENCH_LARGE=<edge length>, e.g. 32768
+        const int edge = qEnvironmentVariableIntValue("ZEN_BENCH_LARGE");
+        if (edge <= 0) {
+            QSKIP("ZEN_BENCH_LARGE not set");
+        }
+        auto rss = [] {
+            QFile f(QStringLiteral("/proc/self/status"));
+            f.open(QIODevice::ReadOnly);
+            for (const QByteArray& line : f.readAll().split('\n')) {
+                if (line.startsWith("VmRSS:")) {
+                    return line.mid(6).trimmed();
+                }
+            }
+            return QByteArray("?");
+        };
+        QElapsedTimer t;
+        MainWindow w({true});
+        w.resize(1600, 1000);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        t.start();
+        w.newDocument({edge, edge});
+        QApplication::processEvents();
+        w.canvas()->fitToWindow();
+        w.canvas()->viewport()->repaint();
+        qInfo("New image %d² + fit to window: %lld ms, RSS %s", edge, t.restart(), rss().constData());
+        w.canvas()->actualSize();
+        w.canvas()->viewport()->repaint();
+        qInfo("100 %%: %lld ms", t.restart());
+        // Paintbrush stroke across the image
+        auto* doc = w.document();
+        tools::ToolSettings& ts = w.canvas()->settings();
+        ts.brushWidth = 50;
+        w.setTool(QStringLiteral("paintbrush"));
+        tools::Tool* brush = w.canvas()->tool();
+        auto ev = [](double x, double y) {
+            tools::PointerEvent e;
+            e.docX = x;
+            e.docY = y;
+            e.button = tools::PointerButton::Left;
+            return e;
+        };
+        brush->pointerDown(*w.canvas(), ev(10, 10));
+        for (int i = 1; i <= 200; ++i) {
+            brush->pointerMove(*w.canvas(), ev(10 + (edge - 20) * i / 200.0, 10 + (edge - 20) * i / 200.0));
+        }
+        brush->pointerUp(*w.canvas(), ev(edge - 10, edge - 10));
+        w.canvas()->viewport()->repaint();
+        qInfo("Diagonal stroke: %lld ms, RSS %s", t.restart(), rss().constData());
+        doc->undo();
+        w.canvas()->viewport()->repaint();
+        qInfo("Undo: %lld ms", t.restart());
+        w.actions().action(QStringLiteral("LAY-01"))->trigger();
+        qInfo("New layer: %lld ms, RSS %s", t.restart(), rss().constData());
+        w.actions().action(QStringLiteral("IMG-05"))->trigger(); // flip horizontal
+        w.canvas()->viewport()->repaint();
+        qInfo("Flip image: %lld ms, RSS %s", t.restart(), rss().constData());
+        w.closeDocument();
+    }
+
+    void themeResolution() {
+        SystemAppearance dark{ThemeKind::Dark, QColor(200, 40, 40)};
+        ResolvedTheme r = resolveTheme(ColorScheme::Standard, dark);
+        QCOMPARE(r.kind, ThemeKind::Dark);
+        QCOMPARE(*r.accent, QColor(200, 40, 40));
+        r = resolveTheme(ColorScheme::Light, dark);
+        QCOMPARE(r.kind, ThemeKind::Light);
+        QVERIFY(!r.accent);
+        r = resolveTheme(ColorScheme::Blue, dark);
+        QCOMPARE(r.kind, ThemeKind::Light);
+        QVERIFY(r.accent);
+        // The accent replaces the derived colors, text on a light accent turns black
+        const auto c = Theme::withAccent(tokens::kDark, ThemeKind::Dark, QColor(255, 230, 0));
+        QCOMPARE(Theme::fromArgb(c.accent), QColor(255, 230, 0));
+        QCOMPARE(Theme::fromArgb(c.accentText), QColor(Qt::black));
+        QVERIFY(c.bgSelected != tokens::kDark.bgSelected);
+        Theme::apply(ThemeKind::Dark, QColor(0, 128, 0));
+        QCOMPARE(Theme::color(&tokens::ThemeColors::accent), QColor(0, 128, 0));
+        Theme::apply(ThemeKind::Light);
+        QCOMPARE(Theme::color(&tokens::ThemeColors::accent), Theme::fromArgb(tokens::kLight.accent));
+    }
+
+    void toolSettingsRoundTrip() {
+        tools::ToolSettings t;
+        t.brushWidth = 99;
+        t.shapeKind = core::ShapeKind(5);
+        t.text.family = "DejaVu Sans";
+        t.text.bold = true;
+        t.gradientType = core::GradientType::Conical;
+        QTemporaryDir dir;
+        {
+            QSettings s(dir.filePath(QStringLiteral("t.ini")), QSettings::IniFormat);
+            writeToolSettings(s, t);
+            s.setValue(QStringLiteral("blendMode"), 999); // invalid → default
+        }
+        QSettings s(dir.filePath(QStringLiteral("t.ini")), QSettings::IniFormat);
+        const tools::ToolSettings r = readToolSettings(s);
+        QCOMPARE(r.brushWidth, 99);
+        QCOMPARE(int(r.shapeKind), 5);
+        QCOMPARE(r.text.family, std::string("DejaVu Sans"));
+        QVERIFY(r.text.bold);
+        QCOMPARE(r.gradientType, core::GradientType::Conical);
+        QCOMPARE(r.blendMode, core::BlendMode::Normal);
     }
 
     void formatting() {

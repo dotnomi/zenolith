@@ -3,6 +3,8 @@
 # of their own in the repository <owner>/zenolith-nightly, so that the releases of this repository
 # show only real versions. Nightly builds have no version number: they are named after the commit
 # of main (nightly-<commit>), and every one stays available for download.
+# A commit that only changes documentation (see DOCS_ONLY) builds no nightly: the next build with
+# a code change contains it anyway.
 # Needs the secret NIGHTLY_REPO_TOKEN: a fine-grained token with "Contents: read and write" on the
 # nightly repository only.
 name: Nightly
@@ -33,14 +35,49 @@ jobs:
     outputs:
       ref: ${{ steps.meta.outputs.ref }}
       suffix: ${{ steps.meta.outputs.suffix }}
+      build: ${{ steps.changes.outputs.build }}
     steps:
       - id: meta
         run: |
           echo "ref=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
           echo "suffix=-nightly" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.meta.outputs.ref }}
+          fetch-depth: 0
+
+      # Build only if something besides documentation changed since the last nightly build.
+      - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
+          REF: ${{ steps.meta.outputs.ref }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          # Files that do not end up in the program or the packages: Markdown files in the top folder
+          # (README, CONTRIBUTING, …) and their images. changelog/ is part of the program.
+          DOCS_ONLY: '^([^/]+\.md|\.github/images/.+)$'
+        run: |
+          build=true
+          last=$(gh api "repos/$NIGHTLY_REPO/releases/latest" -q .tag_name 2>/dev/null || true)
+          last=${last#nightly-}
+          if [[ $MANUAL == true ]]; then
+            echo "Started by hand: building."
+          elif [[ -z $last ]] || ! git merge-base --is-ancestor "$last" "$REF" 2>/dev/null; then
+            echo "No earlier nightly build found on this branch: building."
+          else
+            changed=$(git diff --name-only "$last" "$REF")
+            if [[ -z $(grep -Ev "$DOCS_ONLY" <<< "$changed") ]]; then
+              build=false
+              echo "Only documentation changed since nightly-$last: no new nightly build." | tee -a "$GITHUB_STEP_SUMMARY"
+              sed 's/^/  /' <<< "$changed"
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   packages:
     needs: prepare
+    if: needs.prepare.outputs.build == 'true'
     uses: ./.github/workflows/packages.yml
     with:
       ref: ${{ needs.prepare.outputs.ref }}

@@ -415,17 +415,59 @@ QWidget* SettingsDialog::buildCanvasPage() {
     colorRow->addStretch(1);
     v->addLayout(colorRow);
 
+    // Transparent areas: checkerboard (with brightness) or one color of choice ("green screen")
     v->addSpacing(8);
-    v->addWidget(new QLabel(tx("Transparency checkerboard brightness"), page));
-    auto* brightness = new SliderField(tx("Transparency checkerboard brightness"), 0.0, 1.0, 0.75, 2,
-                                       false, page);
+    v->addWidget(new QLabel(tx("Show transparent areas as"), page));
+    auto* checkerboard = new QRadioButton(tx("Checkerboard"), page);
+    checkerboard->setObjectName(QStringLiteral("transparencyCheckerboard"));
+    auto* brightnessLabel = new QLabel(tx("Checkerboard brightness"), page);
+    brightnessLabel->setContentsMargins(26, 0, 0, 0);
+    auto* brightness = new SliderField(tx("Checkerboard brightness"), 0.0, 1.0, 0.75, 2, false, page);
     brightness->setObjectName(QStringLiteral("checkerBrightness"));
+    brightness->setContentsMargins(26, 0, 0, 0);
     brightness->setValue(m_settings.checkerBrightness);
     brightness->onChanged = [this](double value) {
         m_settings.checkerBrightness = value;
         changed();
     };
+    auto* solidRow = new QHBoxLayout;
+    auto* solid = new QRadioButton(tx("A single color"), page);
+    solid->setObjectName(QStringLiteral("transparencySolid"));
+    auto* solidSwatch = new ColorButton(page);
+    solidSwatch->setObjectName(QStringLiteral("transparencyColor"));
+    solidSwatch->setColor(m_settings.transparencyColor);
+    solidSwatch->setToolTip(tx("Choose the color for transparent areas"));
+    solidSwatch->setAccessibleName(tx("Color for transparent areas"));
+    solidRow->addWidget(solid);
+    solidRow->addWidget(solidSwatch);
+    solidRow->addStretch(1);
+    const auto syncTransparency = [=, this] {
+        const bool on = m_settings.solidTransparency;
+        brightnessLabel->setEnabled(!on);
+        brightness->setEnabled(!on);
+        solidSwatch->setEnabled(on);
+    };
+    (m_settings.solidTransparency ? solid : checkerboard)->setChecked(true);
+    syncTransparency();
+    connect(solid, &QRadioButton::toggled, this, [this, syncTransparency](bool on) {
+        m_settings.solidTransparency = on;
+        syncTransparency();
+        changed();
+    });
+    connect(solidSwatch, &QAbstractButton::clicked, this, [this, solidSwatch] {
+        ColorDialog dialog(tx("Color for transparent areas"), m_settings.transparencyColor, {}, this);
+        if (dialog.exec() == QDialog::Accepted) {
+            QColor c = dialog.color();
+            c.setAlpha(255);
+            m_settings.transparencyColor = c;
+            solidSwatch->setColor(c);
+            changed();
+        }
+    });
+    v->addWidget(checkerboard);
+    v->addWidget(brightnessLabel);
     v->addWidget(brightness);
+    v->addLayout(solidRow);
     v->addStretch(1);
     return page;
 }

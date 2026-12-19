@@ -418,6 +418,9 @@ void MainWindow::applySettings(const AppSettings& settings, bool applyTheme) {
         options.background = settings.canvasColor;
     }
     options.checkerBrightness = settings.checkerBrightness;
+    if (settings.solidTransparency) {
+        options.transparencyColor = settings.transparencyColor;
+    }
     options.tabletPressure = settings.tabletPressure;
     options.colorManagement = settings.colorManagement;
     canvas()->setOptions(options);

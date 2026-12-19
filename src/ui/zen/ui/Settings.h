@@ -43,6 +43,8 @@ struct AppSettings {
     bool customCanvasColor = false;
     QColor canvasColor{128, 128, 128};
     double checkerBrightness = 0.75; ///< 0 … 1, brightness of the light checkerboard squares ⚠︎
+    bool solidTransparency = false;  ///< show transparent areas in one color instead of the checkerboard
+    QColor transparencyColor{0x00, 0xB1, 0x40}; ///< that color (a green screen green by default)
 
     // Tools
     QString defaultTool = QStringLiteral("paintbrush");

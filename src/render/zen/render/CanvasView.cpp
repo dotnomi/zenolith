@@ -282,18 +282,19 @@ void CanvasView::rebuildBrushes() {
                                         : m_colors.dots);
         p.drawEllipse(QPointF(kDotSpacing / 2.0, kDotSpacing / 2.0), 1.0, 1.0);
     }
-    m_checkerTile = QPixmap(QSize(16, 16) * dpr);
-    m_checkerTile.setDevicePixelRatio(dpr);
-    m_checkerTile.fill(m_colors.checkerA);
     {
         // Brightness 0.75 gives the familiar gray (≈ #CCCCCC) ⚠︎ mapping estimated
         const double b = std::clamp(m_options.checkerBrightness, 0.0, 1.0);
         const int gray = int(std::lround(255.0 * (0.5 + 0.4 * b)));
-        const QColor dark = std::abs(b - 0.75) < 1e-6 ? m_colors.checkerB : QColor(gray, gray, gray);
-        QPainter p(&m_checkerTile);
-        p.fillRect(0, 0, 8, 8, dark);
-        p.fillRect(8, 8, 8, 8, dark);
+        m_checkerDark = std::abs(b - 0.75) < 1e-6 ? m_colors.checkerB : QColor(gray, gray, gray);
     }
+}
+
+int CanvasView::checkerCellPixels(double scale) {
+    if (!(scale > 0)) {
+        return 1;
+    }
+    return int(std::clamp(std::lround(kCheckerTargetSize / scale), 1L, 1L << 20));
 }
 
 // --- Coordinates ------------------------------------------------------------------------
@@ -738,9 +739,43 @@ void CanvasView::paintEvent(QPaintEvent* /*event*/) {
     if (visible.isEmpty()) {
         return;
     }
-    p.setBrushOrigin(imageRect.topLeft());
-    p.fillRect(visible, QBrush(m_checkerTile));
-    p.setBrushOrigin(0, 0);
+    // Checkerboard on the image's pixel grid: every square is a whole number of image pixels
+    // and its edges are rounded exactly like the pixel grid and the image tiles.
+    if (m_options.transparencyColor) {
+        p.fillRect(visible, *m_options.transparencyColor); // "green screen" instead of the checkerboard
+    } else {
+        const QPointF origin = imageOffset();
+        const int cell = checkerCellPixels(m_scale);
+        const double cellView = cell * m_scale;
+        const core::Size size = m_document->size();
+        const int cols = (size.width + cell - 1) / cell;
+        const int rows = (size.height + cell - 1) / cell;
+        const auto edge = [&](double o, int index, int limit) {
+            return int(std::lround(o + std::min(index * cell, limit) * m_scale));
+        };
+        const int c0 = std::clamp(int(std::floor((visible.left() - origin.x()) / cellView)), 0, cols);
+        const int c1 = std::clamp(int(std::ceil((visible.right() + 1 - origin.x()) / cellView)), 0, cols);
+        const int r0 = std::clamp(int(std::floor((visible.top() - origin.y()) / cellView)), 0, rows);
+        const int r1 = std::clamp(int(std::ceil((visible.bottom() + 1 - origin.y()) / cellView)), 0, rows);
+        p.fillRect(visible, m_colors.checkerA);
+        QVector<QRect> dark;
+        dark.reserve(std::max(0, (c1 - c0) * (r1 - r0) / 2 + 1));
+        for (int r = r0; r < r1; ++r) {
+            const int top = edge(origin.y(), r, size.height);
+            const int bottom = edge(origin.y(), r + 1, size.height);
+            for (int c = c0 + ((c0 + r) & 1); c < c1; c += 2) {
+                const int left = edge(origin.x(), c, size.width);
+                const int right = edge(origin.x(), c + 1, size.width);
+                dark.append(QRect(left, top, right - left, bottom - top));
+            }
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(m_checkerDark);
+        p.setClipRect(visible);
+        p.drawRects(dark);
+        p.setClipping(false);
+        p.setBrush(Qt::NoBrush);
+    }
 
     // Choose the mipmap level: as coarse as possible without dropping below 50 % of its resolution.
     int level = 0;

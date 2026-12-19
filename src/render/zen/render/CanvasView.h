@@ -32,6 +32,7 @@ struct CanvasOptions {
     bool shadow = true;              ///< shadow around the canvas
     std::optional<QColor> background; ///< custom color for the canvas surroundings
     double checkerBrightness = 0.75; ///< brightness of the transparency checkerboard ⚠︎
+    std::optional<QColor> transparencyColor; ///< one color under transparent areas instead of the checkerboard
     bool tabletPressure = true;      ///< pass pen pressure to the tools
     bool colorManagement = true;     ///< respect the image profile when displaying
 };
@@ -112,6 +113,15 @@ public:
 
     /// From this zoom factor on the pixel grid is drawn (check against the original ⚠︎).
     static constexpr double kPixelGridMinScale = 4.0;
+    /// Aimed on-screen size of a checkerboard square; the squares are a whole number of image
+    /// pixels and sit on the pixel grid, one image pixel each from a zoom of about 600 %.
+    static constexpr double kCheckerTargetSize = 8.0;
+public:
+    /// Side of a checkerboard square in image pixels at the given zoom (at least 1).
+    [[nodiscard]] static int checkerCellPixels(double scale);
+    /// The image's rectangle on screen, edges rounded to whole pixels.
+    [[nodiscard]] QRect imageViewRect() const;
+private:
 
 signals:
     void scaleChanged(double scale);
@@ -140,7 +150,6 @@ protected:
 
 private:
     [[nodiscard]] QPointF imageOffset() const;
-    [[nodiscard]] QRect imageViewRect() const;
     void updateScrollBars();
     /// Margin around the image when scrolling (with overscroll up to half the view).
     [[nodiscard]] int marginX() const;
@@ -181,7 +190,7 @@ private:
     double m_pressure = 1.0;
     bool m_tabletDown = false;
     QPixmap m_dotsTile;
-    QPixmap m_checkerTile;
+    QColor m_checkerDark; ///< second checkerboard color (from the brightness setting)
     double m_wheelAccumulator = 0;
     tools::ToolSettings m_settings;
     core::ColorBgra m_primary = core::ColorBgra::black();

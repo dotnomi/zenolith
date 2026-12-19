@@ -173,6 +173,9 @@ AppSettings AppSettings::load() {
     a.canvasColor = color.isValid() ? color : d.canvasColor;
     const double brightness = s.value(QStringLiteral("checkerBrightness"), d.checkerBrightness).toDouble();
     a.checkerBrightness = std::isfinite(brightness) ? std::clamp(brightness, 0.0, 1.0) : d.checkerBrightness;
+    a.solidTransparency = readBool(s, QStringLiteral("solidTransparency"), d.solidTransparency);
+    const QColor solid(s.value(QStringLiteral("transparencyColor"), d.transparencyColor.name()).toString());
+    a.transparencyColor = solid.isValid() ? solid : d.transparencyColor;
     s.endGroup();
     s.beginGroup(QStringLiteral("tools"));
     a.defaultTool = s.value(QStringLiteral("defaultTool"), d.defaultTool).toString();
@@ -203,6 +206,8 @@ void AppSettings::save() const {
     s.setValue(QStringLiteral("customColor"), customCanvasColor);
     s.setValue(QStringLiteral("color"), canvasColor.name());
     s.setValue(QStringLiteral("checkerBrightness"), checkerBrightness);
+    s.setValue(QStringLiteral("solidTransparency"), solidTransparency);
+    s.setValue(QStringLiteral("transparencyColor"), transparencyColor.name());
     s.endGroup();
     s.beginGroup(QStringLiteral("tools"));
     s.setValue(QStringLiteral("defaultTool"), defaultTool);

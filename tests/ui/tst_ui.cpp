@@ -1320,6 +1320,69 @@ private slots:
         }
     }
 
+    void checkerboardFollowsPixelGrid() {
+        QCOMPARE(render::CanvasView::checkerCellPixels(8.0), 1);
+        QCOMPARE(render::CanvasView::checkerCellPixels(32.0), 1);
+        QCOMPARE(render::CanvasView::checkerCellPixels(2.0), 4);
+        QCOMPARE(render::CanvasView::checkerCellPixels(1.0), 8);
+        QCOMPARE(render::CanvasView::checkerCellPixels(0.25), 32);
+
+        auto doc = core::Document::createBlank({40, 30}, core::ColorBgra::transparent());
+        render::CanvasView view;
+        view.resize(500, 400);
+        view.setDocument(doc.get());
+        for (const double scale : {8.0, 3.0, 1.0, 0.5}) {
+            view.setScaleCentered(scale);
+            const QImage shot = view.viewport()->grab().toImage();
+            const QRect img = view.imageViewRect();
+            const int cell = render::CanvasView::checkerCellPixels(scale);
+            QVERIFY(img.width() >= int(40 * scale) - 1);
+            QVERIFY(shot.pixelColor(img.topLeft()) != shot.pixelColor(img.topLeft() + QPoint(int(cell * scale), 0)));
+            maybeSaveShot(*view.viewport(), QStringLiteral("checker-%1").arg(scale));
+            // Every image pixel shows one flat color, and the color only changes on square edges
+            for (int y = 0; y < 30; ++y) {
+                for (int x = 0; x < 40; ++x) {
+                    const QPoint a(int(std::lround(img.left() + x * scale)), int(std::lround(img.top() + y * scale)));
+                    const QPoint b(int(std::lround(img.left() + (x + 1) * scale)) - 1,
+                                   int(std::lround(img.top() + (y + 1) * scale)) - 1);
+                    if (b.x() < a.x() || b.y() < a.y()) {
+                        continue; // pixel smaller than a screen pixel
+                    }
+                    QCOMPARE(shot.pixelColor(a), shot.pixelColor(b));
+                    const bool dark = ((x / cell + y / cell) & 1) == 0;
+                    const QColor expected = shot.pixelColor(img.topLeft());
+                    QCOMPARE(shot.pixelColor(a) == expected, dark);
+                }
+            }
+        }
+
+        // "Green screen": one color of choice instead of the checkerboard
+        render::CanvasOptions options;
+        options.transparencyColor = QColor(0x00, 0xB1, 0x40);
+        view.setOptions(options);
+        view.setScaleCentered(8.0);
+        const QImage solidShot = view.viewport()->grab().toImage();
+        const QRect solidRect = view.imageViewRect();
+        QCOMPARE(solidShot.pixelColor(solidRect.topLeft()), QColor(0x00, 0xB1, 0x40));
+        QCOMPARE(solidShot.pixelColor(solidRect.center()), QColor(0x00, 0xB1, 0x40));
+
+        AppSettings defaults;
+        QVERIFY(!defaults.solidTransparency);
+        SettingsDialog dialog(defaults, {}, nullptr);
+        auto* solid = dialog.findChild<QRadioButton*>(QStringLiteral("transparencySolid"));
+        auto* swatch = dialog.findChild<QWidget*>(QStringLiteral("transparencyColor"));
+        auto* brightness = dialog.findChild<QWidget*>(QStringLiteral("checkerBrightness"));
+        QVERIFY(solid && swatch && brightness);
+        QVERIFY(!swatch->isEnabled());
+        QVERIFY(brightness->isEnabled());
+        solid->setChecked(true);
+        QVERIFY(dialog.settings().solidTransparency);
+        QVERIFY(swatch->isEnabled());
+        QVERIFY(!brightness->isEnabled());
+        dialog.findChild<QRadioButton*>(QStringLiteral("transparencyCheckerboard"))->setChecked(true);
+        QVERIFY(!dialog.settings().solidTransparency);
+    }
+
     void textLayoutAndTool() {
         render::CanvasView view;
         tools::TextRequest req;

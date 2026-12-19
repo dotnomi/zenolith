@@ -100,6 +100,7 @@ QWidget* windowOf(QWidget* w) { return w->window(); }
 
 } // namespace
 
+void paintAppLogo(QPainter& painter, const QRectF& rect) { paintLogo(painter, rect); }
 
 QIcon appIcon() {
     QIcon icon;

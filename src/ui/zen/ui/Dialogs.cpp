@@ -1287,19 +1287,7 @@ protected:
     void paintEvent(QPaintEvent* /*event*/) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        p.scale(56 / 16.0, 56 / 16.0);
-        QLinearGradient g(0, 0, 16, 16);
-        g.setColorAt(0, QColor(0x7C, 0x78, 0xFF));
-        g.setColorAt(1, QColor(0xC0, 0x5C, 0xE8));
-        p.setPen(Qt::NoPen);
-        p.setBrush(g);
-        p.drawRoundedRect(QRectF(0, 0, 16, 16), 4.5, 4.5);
-        p.setPen(QPen(Qt::white, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.setBrush(Qt::NoBrush);
-        p.drawPath(LineIcon::parsePath(u"M4 12c2-1 2.5-3 4-4.5S11.25 4.25 12.25 4.25"));
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0xFF, 0xE2, 0x7A));
-        p.drawEllipse(QPointF(12, 4.4), 1.5, 1.5);
+        paintAppLogo(p, QRectF(rect()));
     }
 };
 

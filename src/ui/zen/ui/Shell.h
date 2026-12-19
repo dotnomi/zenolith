@@ -22,10 +22,16 @@ namespace zen::render {
 class CanvasView;
 }
 
+class QPainter;
+class QRectF;
+
 namespace zen::ui {
 
 /// Application icon in several sizes (window, taskbar).
 [[nodiscard]] QIcon appIcon();
+
+/// Draws the application logo into rect (picks the variant that fits the size).
+void paintAppLogo(QPainter& painter, const QRectF& rect);
 
 class ActionCatalog;
 class Chip;

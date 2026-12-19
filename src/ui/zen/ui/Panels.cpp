@@ -693,14 +693,21 @@ void LayersPanel::refresh() {
     m_list->rebuildThumbnails();
     m_scroll->setFixedHeight(kVisibleLayers * LayerList::kRowHeight);
     m_scroll->setFixedWidth(m_list->sizeHint().width() + 10); // always keep room for the scroll bar
-    // Keep the active layer visible
-    if (const core::Document* doc = m_list->document()) {
-        const int row = doc->layerCount() - 1 - doc->activeLayerIndex();
-        m_scroll->ensureVisible(0, row * LayerList::kRowHeight + LayerList::kRowHeight / 2, 0, LayerList::kRowHeight);
-    }
     if (layout()) {
         layout()->activate(); // otherwise placeInParent uses the old list height
     }
+    // Bring the active layer into view, but only when it, the layer count or the image changed;
+    // otherwise keep the scroll position the user chose.
+    const core::Document* doc = m_list->document();
+    const int active = doc ? doc->activeLayerIndex() : -1;
+    const int count = doc ? doc->layerCount() : -1;
+    if (doc && (doc != m_shownDocument || active != m_shownActive || count != m_shownCount)) {
+        const int row = count - 1 - active;
+        m_scroll->ensureVisible(0, row * LayerList::kRowHeight + LayerList::kRowHeight / 2, 0, LayerList::kRowHeight);
+    }
+    m_shownDocument = doc;
+    m_shownActive = active;
+    m_shownCount = count;
     placeInParent();
 }
 

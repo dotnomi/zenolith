@@ -148,6 +148,11 @@ private:
     class LayerList* m_list;
     QScrollArea* m_scroll;
     QTimer m_thumbnailTimer;
+    // What the list showed last time: it only scrolls to the active layer when one of these changes,
+    // so toggling a layer further down does not jump back to the top.
+    const core::Document* m_shownDocument = nullptr;
+    int m_shownActive = -1;
+    int m_shownCount = -1;
 };
 
 /// Colors panel (WIN-COLORS), compact view. Expanded view and color dialog: phase 2.

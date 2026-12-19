@@ -857,6 +857,26 @@ private slots:
         QCOMPARE(panel->size(), twoLayers);
         QCoreApplication::processEvents();
         QVERIFY(scroll->verticalScrollBar()->maximum() > 0);
+        // Toggling a layer further down keeps the scroll position (the active layer is at the top)
+        trigger("LAY-14"); // Go to Top Layer
+        QCOMPARE(doc->activeLayerIndex(), 4);
+        QCoreApplication::processEvents();
+        QScrollBar* bar = scroll->verticalScrollBar();
+        bar->setValue(bar->maximum());
+        QTest::mouseClick(list, Qt::LeftButton, {}, QPoint(list->width() - 24, 4 * 52 + 24));
+        QCoreApplication::processEvents();
+        QVERIFY(!doc->layer(0).visible);
+        QCOMPARE(bar->value(), bar->maximum());
+        // A newly activated layer is still brought into view
+        bar->setValue(0);
+        trigger("LAY-17"); // Go to Bottom Layer
+        QCOMPARE(doc->activeLayerIndex(), 0);
+        QCoreApplication::processEvents();
+        QCOMPARE(bar->value(), bar->maximum());
+        trigger("LAY-14"); // Go to Top Layer
+        QCOMPARE(doc->activeLayerIndex(), 4);
+        QCoreApplication::processEvents();
+        QCOMPARE(bar->value(), 0);
         for (auto* button : panel->findChildren<IconButton*>()) {
             const QPoint top = button->mapTo(panel, QPoint(0, 0));
             if (button->isVisible() && top.y() > scroll->geometry().top()) { // layer buttons, not the title bar

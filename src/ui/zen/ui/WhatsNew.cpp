@@ -53,7 +53,7 @@ QList<ChangelogRelease> changelog(bool english) {
             release.entries.push_back({eo[u"date"].toString(), eo[u"type"].toString(), ids,
                                        eo[english ? u"title_en" : u"title_de"].toString(),
                                        eo[english ? u"text_en" : u"text_de"].toString(), release.version,
-                                       eo[u"pr"].toString()});
+                                       eo[u"commit"].toString()});
         }
         if (!release.entries.isEmpty()) {
             result.push_back(release);
@@ -130,8 +130,10 @@ QLabel* releaseBadge(const ChangelogEntry& entry, QWidget* parent) {
                              .arg(text.name(), background.name()));
     badge->setFont(Theme::font(tokens::font::sizeSmall, tokens::font::weightRegular));
     badge->setFixedHeight(18);
-    badge->setToolTip(nightly ? tx("Not released yet: included in the nightly builds")
-                              : tx("Released with version %1").arg(entry.release));
+    badge->setToolTip(!nightly                ? tx("Released with version %1").arg(entry.release)
+                      : entry.commit.isEmpty() ? tx("Not released yet: included in the nightly builds")
+                                               : tx("Not released yet: in the nightly builds since commit %1")
+                                                     .arg(entry.commit));
     return badge;
 }
 
@@ -163,7 +165,7 @@ QString changelogBadge(const ChangelogEntry& entry) {
     if (!entry.release.isEmpty()) {
         return entry.release;
     }
-    return entry.pullRequest.isEmpty() ? QStringLiteral("Nightly") : QStringLiteral("nightly-") + entry.pullRequest;
+    return entry.commit.isEmpty() ? QStringLiteral("Nightly") : QStringLiteral("Nightly-") + entry.commit;
 }
 
 QList<ChangelogDay> changelogDays(const QList<ChangelogRelease>& releases, const QString& query, const QString& kind) {

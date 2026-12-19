@@ -34,7 +34,6 @@ TYPES = {
 }
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}-[a-z0-9-]+\.md$")
 VERSION = re.compile(r"^\d{4}\.(?:[1-9]|1[0-2])\.\d+$")  # YEAR.MONTH.NUMBER (version.py)
-PULL_REQUEST = re.compile(r"(?:\(#|Merge pull request #)(\d+)")
 ID_PATTERN = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$")
 # Optional local feature inventory (not part of the repository); with it, IDs must exist there
 INVENTORY = ROOT / "docs/02-feature-inventory.md"
@@ -50,7 +49,7 @@ class Entry:
     title_de: str
     text_en: str
     text_de: str
-    pr: str = ""  # pull request number of a change that is not released yet
+    commit: str = ""  # short id of the commit on main that added a change that is not released yet
 
 
 @dataclass
@@ -99,16 +98,19 @@ def parse_entry(path: Path) -> Entry:
                  " ".join(en.split()), " ".join(de.split()))
 
 
-def pull_request(path: Path) -> str:
-    """Number of the pull request that added the file to main, if Git knows it."""
+COMMIT_ID_LENGTH = 7
+
+
+def added_in(path: Path) -> str:
+    """Short id of the commit on main (first parent: the merge commit of a pull request) that added
+    the file, if Git knows it; empty for files that are not committed yet or without Git."""
     try:
-        subject = subprocess.run(
-            ["git", "-C", str(ROOT), "log", "--first-parent", "--diff-filter=A", "--format=%s", "-1", "--",
-             str(path.relative_to(ROOT))], capture_output=True, text=True, check=True).stdout
+        commit = subprocess.run(
+            ["git", "-C", str(ROOT), "log", "--first-parent", "--diff-filter=A", "--format=%H", "-1", "--",
+             str(path.relative_to(ROOT))], capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
-    match = PULL_REQUEST.search(subject)
-    return match.group(1) if match else ""
+    return commit[:COMMIT_ID_LENGTH]
 
 
 def load() -> list[Release]:
@@ -128,7 +130,7 @@ def load() -> list[Release]:
                            if p.name != "_version.md"]
         if not release.version:
             for entry in release.entries:
-                entry.pr = pull_request(folder / entry.file)
+                entry.commit = added_in(folder / entry.file)
         releases.append(release)
     # unreleased first, then versions descending
     key = lambda r: (r.version == "", int(r.version.split(".")[2]) if r.version else 0)

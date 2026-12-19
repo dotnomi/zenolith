@@ -24,7 +24,7 @@ struct ChangelogEntry {
     QString title; ///< in the UI language
     QString text;
     QString release;     ///< version it was released with, empty = not released yet
-    QString pullRequest; ///< number of the pull request of an unreleased change, if known
+    QString commit; ///< short id of the commit that added an unreleased change, if known
 };
 
 struct ChangelogRelease {
@@ -37,7 +37,7 @@ struct ChangelogRelease {
 [[nodiscard]] QList<ChangelogRelease> changelog(bool english);
 
 /// Badge of the release an entry belongs to: the version ("2026.12.137"), or for changes that are
-/// not released yet "nightly-123" (pull request number) or "Nightly".
+/// not released yet "Nightly-2eef3d2" (commit that added it) or "Nightly".
 [[nodiscard]] QString changelogBadge(const ChangelogEntry& entry);
 
 /// All entries of one day.

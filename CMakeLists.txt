@@ -57,7 +57,8 @@ message(STATUS "Zenolith version ${ZEN_VERSION}")
 execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --absolute-git-dir
                 OUTPUT_VARIABLE git_dir OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(git_dir AND EXISTS "${git_dir}/logs/HEAD")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${git_dir}/logs/HEAD")
+    set(ZEN_GIT_HEAD_LOG "${git_dir}/logs/HEAD") # changes with every commit (changelog commit ids)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ZEN_GIT_HEAD_LOG}")
 endif()
 
 if(ZEN_BUILD_TESTS)

@@ -19,7 +19,7 @@ set(ZEN_CHANGELOG_CPP "${ZEN_UI_GENERATED}/zen/ui/ChangelogData.cpp")
 add_custom_command(
     OUTPUT "${ZEN_CHANGELOG_CPP}"
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" cpp "${ZEN_CHANGELOG_CPP}"
-    DEPENDS ${ZEN_CHANGELOG_FILES} "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py"
+    DEPENDS ${ZEN_CHANGELOG_FILES} "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" ${ZEN_GIT_HEAD_LOG}
     COMMENT "Generating changelog"
     VERBATIM)
 

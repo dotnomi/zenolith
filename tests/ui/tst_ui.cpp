@@ -465,15 +465,15 @@ private slots:
             QVERIFY(!e.title.isEmpty() && !e.text.isEmpty());
             QVERIFY(QDate::fromString(e.date, Qt::ISODate).isValid());
         }
-        // Badges: version of the release, otherwise nightly with the pull request number
+        // Badges: version of the release, otherwise nightly with the id of the commit that added it
         ChangelogEntry released{QStringLiteral("2026-12-01"), QStringLiteral("fixed"), {}, QStringLiteral("A"),
                                 QStringLiteral("Text"), QStringLiteral("2026.12.40"), QString()};
         QCOMPARE(changelogBadge(released), QStringLiteral("2026.12.40"));
         ChangelogEntry nightly = released;
         nightly.release.clear();
         QCOMPARE(changelogBadge(nightly), QStringLiteral("Nightly"));
-        nightly.pullRequest = QStringLiteral("123");
-        QCOMPARE(changelogBadge(nightly), QStringLiteral("nightly-123"));
+        nightly.commit = QStringLiteral("2eef3d2");
+        QCOMPARE(changelogBadge(nightly), QStringLiteral("Nightly-2eef3d2"));
 
         // By day, newest first; within a day new, improved, fixed, removed
         auto entry = [](const char* date, const char* kind, const char* title, const char* release) {

@@ -50,8 +50,8 @@ count of commits on `main` (`tools/scripts/version.py`). The number keeps rising
 checkout gives the same version.
 
 In **Help → What's New** every entry carries a badge: the version it was released with, or, if it
-is not released yet, `nightly-123` with the number of its pull request (taken from the merge
-commit) or just `Nightly`. On release, `changelog.py release` moves all entries of
+is not released yet, `Nightly-2eef3d2` with the id of the commit on `main` that added the entry
+(for a pull request its merge commit) or just `Nightly` while the entry is not committed yet. On release, `changelog.py release` moves all entries of
 `unreleased/` to the folder of the next version; commit that right away, so the release commit
 gets exactly that version, then start the release workflow.
 

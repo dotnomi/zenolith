@@ -42,7 +42,7 @@ jobs:
           echo "ref=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
           echo "suffix=-nightly" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.meta.outputs.ref }}
           fetch-depth: 0
@@ -55,8 +55,10 @@ jobs:
           REF: ${{ steps.meta.outputs.ref }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
           # Files that do not end up in the program or the packages: Markdown files in the top folder
-          # (README, CONTRIBUTING, …) and their images. changelog/ is part of the program.
-          DOCS_ONLY: '^([^/]+\.md|\.github/images/.+)$'
+          # (README, CONTRIBUTING, …) and everything in .github/ except the workflows (images,
+          # issue templates). changelog/ is part of the program.
+          DOCS_ONLY: '^([^/]+\.md|\.github/.+)$'
+          BUILDS_ANYWAY: '^\.github/workflows/'
         run: |
           build=true
           last=$(gh api "repos/$NIGHTLY_REPO/releases/latest" -q .tag_name 2>/dev/null || true)
@@ -67,7 +69,7 @@ jobs:
             echo "No earlier nightly build found on this branch: building."
           else
             changed=$(git diff --name-only "$last" "$REF")
-            if [[ -z $(grep -Ev "$DOCS_ONLY" <<< "$changed") ]]; then
+            if [[ -z $(grep -Ev "$DOCS_ONLY" <<< "$changed") && -z $(grep -E "$BUILDS_ANYWAY" <<< "$changed") ]]; then
               build=false
               echo "Only documentation changed since nightly-$last: no new nightly build." | tee -a "$GITHUB_STEP_SUMMARY"
               sed 's/^/  /' <<< "$changed"
@@ -91,12 +93,12 @@ jobs:
       contents: read # publishing uses NIGHTLY_REPO_TOKEN
     steps:
       # Full history: the changelog page links every change to the commit that added it
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: package-*
           merge-multiple: true
@@ -112,7 +114,6 @@ jobs:
         run: |
           python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
             --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" > "$RUNNER_TEMP/page.md"
-          cat "$RUNNER_TEMP/page.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to the nightly repository
         env:
@@ -135,3 +136,14 @@ jobs:
             --latest \
             --title "$tag ($(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "$REF"))" \
             --notes-file "$RUNNER_TEMP/page.md"
+
+      - name: Build summary
+        env:
+          NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
+          REF: ${{ needs.prepare.outputs.ref }}
+        run: |
+          tag="nightly-${REF::7}"
+          python3 tools/scripts/changelog.py summary "Published $tag" \
+            --url "https://github.com/$NIGHTLY_REPO/releases/tag/$tag" \
+            --version "$(python3 tools/scripts/version.py nightly)" \
+            --repo "$GITHUB_REPOSITORY" --sha "$REF" --dist dist >> "$GITHUB_STEP_SUMMARY"

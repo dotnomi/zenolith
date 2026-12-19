@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Release: started manually (Actions → Release → Run workflow) on the release commit. Beforehand,
-# `tools/scripts/changelog.py release` moves the entries to changelog/<version>/ and that move is
-# committed and pushed as the next commit; the version (YEAR.MONTH.NUMBER, tools/scripts/version.py)
-# follows from that commit. Creates the tag v<version>, builds all packages without a version
-# suffix and creates the release (as a draft for review by default). PPA and AUR are uploaded
-# separately.
+# Release: started manually (Actions → Release → Run workflow) after the release pull request is
+# merged. That pull request (branch release/<version>) holds only what
+# `tools/scripts/changelog.py release` did: the entries moved to changelog/<version>/. The version
+# (YEAR.MONTH.NUMBER, tools/scripts/version.py) counts the commits on main, so the pull request must be
+# the next one merged; the rule that branches are up to date before merging makes sure of that.
+# Creates the tag v<version>, builds all packages without a version suffix and creates the release
+# (as a draft for review by default). PPA and AUR are uploaded separately.
 name: Release
 
 on:
@@ -28,7 +29,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -59,9 +60,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: package-*
           merge-multiple: true
@@ -84,7 +85,6 @@ jobs:
         run: |
           python3 tools/scripts/changelog.py page "$VERSION" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" \
             --dist dist > notes.md
-          cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create release
         env:
@@ -100,3 +100,8 @@ jobs:
             --title "Zenolith $VERSION" \
             --notes-file notes.md \
             "${flags[@]}"
+          url=$(gh release view "v$VERSION" --json url -q .url)
+          title="Published v$VERSION"
+          [[ "$DRAFT" == true ]] && title="Draft release v$VERSION created"
+          python3 tools/scripts/changelog.py summary "$title" --url "$url" --version "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --dist dist >> "$GITHUB_STEP_SUMMARY"

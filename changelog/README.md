@@ -43,6 +43,14 @@ python3 tools/scripts/changelog.py notes unreleased      # preview the release n
 python3 tools/scripts/changelog.py release               # on release: unreleased/ → next version
 ```
 
+## Releasing
+
+1. Start from an up-to-date `main` and run `changelog.py release`. It moves the entries to the
+   folder of the next version.
+2. Commit that on `release/<version>` and open a pull request. Merge it before any other pull
+   request, or the version number no longer fits.
+3. Start the Release workflow (Actions → Release → Run workflow).
+
 ## Versions and badges
 
 The version is `YEAR.MONTH.NUMBER`, for example `2026.12.137`: the month of the commit and the

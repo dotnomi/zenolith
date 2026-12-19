@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/Dialogs.h>
+#include <zen/ui/Integration.h>
 
 #include <zen/core/Compositor.h>
 #include <zen/ui/PropertyForm.h>
@@ -7,6 +8,7 @@
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/FieldWidgets.h>
 
+#include <zen/core/Metadata.h>
 #include <zen/core/TiledSurface.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/LineIcon.h>
@@ -23,11 +25,17 @@
 #include <QButtonGroup>
 #include <QScrollArea>
 #include <QCheckBox>
+#include <QColorSpace>
 #include <QComboBox>
+#include <QFileInfo>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QFile>
 #include <QDoubleSpinBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QSettings>
 #include <QLineEdit>
 #include <QLocale>
 #include <QMouseEvent>
@@ -181,6 +189,7 @@ ModernDialog::ModernDialog(const QString& title, QWidget* parent)
         close->setToolTip(tx("Close"));
         close->setAccessibleName(close->toolTip());
         close->setFocusPolicy(Qt::NoFocus);
+        close->setProperty("zenKeyboardAlternative", true); // Escape closes
         connect(close, &QAbstractButton::clicked, this, &QDialog::reject);
         header->addWidget(close, 0, Qt::AlignTop);
     }
@@ -606,6 +615,7 @@ QRadioButton* addModeRows(QVBoxLayout* content, QWidget* parent, QDoubleSpinBox*
     absolute->setChecked(true);
     percent = decimalField(parent, 1, 10000);
     percent->setObjectName(QStringLiteral("percent"));
+    percent->setAccessibleName(tx("By percentage"));
     percent->setSuffix(QStringLiteral(" %"));
     percent->setValue(100);
     percent->setEnabled(false);
@@ -1339,6 +1349,7 @@ AboutDialog::AboutDialog(QWidget* parent) : ModernDialog(tx("About ") + QString:
     note->setProperty("role", QStringLiteral("secondary"));
     contentLayout()->addWidget(note);
 
+    addButton(tx("What's New"), false, kShowNews);
     addButton(tx("Close"), true, QDialog::Accepted);
 }
 
@@ -1392,7 +1403,30 @@ ColorDialog::ColorDialog(const QString& title, const QColor& color, const QVecto
     left->setSpacing(6);
     left->addWidget(new CaptionLabel(tx("New / Old"), this));
     left->addWidget(m_comparison);
+    left->addSpacing(8);
+    // Screen color picker (desktop portal) and "Less/More" as in the original
+    auto* picker = new IconButton(QStringLiteral("colorPicker"), IconButton::Variant::Ghost, this);
+    picker->setObjectName(QStringLiteral("screenColorPicker"));
+    picker->setToolTip(tx("Pick a color from the screen"));
+    picker->setAccessibleName(tx("Pick a color from the screen"));
+    connect(picker, &QAbstractButton::clicked, this, [this] {
+        pickScreenColor(this, [this](std::optional<QColor> c) {
+            if (c) {
+                QColor picked = *c;
+                picked.setAlpha(this->color().alpha());
+                setColor(picked);
+            }
+        });
+    });
+    left->addWidget(picker, 0, Qt::AlignLeft);
     left->addStretch(1);
+    m_more = new QPushButton(this);
+    m_more->setObjectName(QStringLiteral("colorDialogMore"));
+    connect(m_more, &QPushButton::clicked, this, [this] {
+        setExpanded(!isExpanded());
+        QSettings().setValue(QStringLiteral("colorDialog/expanded"), isExpanded());
+    });
+    left->addWidget(m_more);
     row->addLayout(left);
     m_editor->wheelPart()->setFixedSize(212, 196);
     row->addWidget(m_editor->wheelPart(), 0, Qt::AlignTop);
@@ -1411,14 +1445,143 @@ ColorDialog::ColorDialog(const QString& title, const QColor& color, const QVecto
     connect(m_editor, &ColorEditor::colorEdited, this, [this](const QColor& c) { m_comparison->setNew(c); });
     m_comparison->onReset = [this, color] { setColor(color); };
     m_editor->setColor(color);
+    setExpanded(QSettings().value(QStringLiteral("colorDialog/expanded"), true).toBool());
     addOkCancel();
 }
+
+void ColorDialog::setExpanded(bool expanded) {
+    m_editor->sliderPart()->setVisible(expanded);
+    m_more->setText(expanded ? tx("Less <<") : tx("More >>"));
+    adjustSize();
+}
+
+bool ColorDialog::isExpanded() const { return !m_editor->sliderPart()->isHidden(); }
 
 QColor ColorDialog::color() const { return m_editor->color(); }
 
 void ColorDialog::setColor(const QColor& color) {
     m_editor->setColor(color);
     m_comparison->setNew(m_editor->color());
+}
+
+// --- Color profile (IMG-11) ---------------------------------------------------------------------
+
+QList<QPair<QString, QByteArray>> ColorProfileDialog::builtinProfiles() {
+    auto named = [](QColorSpace space, const QString& name) {
+        space.setDescription(name);
+        return QPair<QString, QByteArray>{name, space.iccProfile()};
+    };
+    // Rec. 2020: primaries per ITU-R BT.2020, D65; transfer curve gamma 2.4 ⚠︎ (profile of the original
+    // not measured)
+    const QColorSpace rec2020(QPointF(0.3127, 0.3290), QPointF(0.708, 0.292), QPointF(0.170, 0.797),
+                              QPointF(0.131, 0.046), QColorSpace::TransferFunction::Gamma, 2.4f);
+    return {{QStringLiteral("sRGB"), QByteArray()},
+            named(QColorSpace(QColorSpace::AdobeRgb), QStringLiteral("Adobe RGB (1998)")),
+            named(QColorSpace(QColorSpace::DisplayP3), QStringLiteral("Display P3")),
+            named(rec2020, QStringLiteral("Rec. 2020")),
+            named(QColorSpace(QColorSpace::ProPhotoRgb), QStringLiteral("ProPhoto RGB"))};
+}
+
+QString ColorProfileDialog::profileName(const QByteArray& icc) {
+    if (icc.isEmpty()) {
+        return QStringLiteral("sRGB");
+    }
+    const std::vector<std::uint8_t> bytes(icc.cbegin(), icc.cend());
+    const QString name = QString::fromStdString(core::iccDescription(bytes));
+    return name.isEmpty() ? tx("(unnamed)") : name;
+}
+
+ColorProfileDialog::ColorProfileDialog(const QByteArray& current, QWidget* parent)
+    : ModernDialog(tx("Color Profile"), parent), m_current(current), m_combo(new QComboBox(this)) {
+    setObjectName(QStringLiteral("colorProfileDialog"));
+    auto* grid = new QGridLayout;
+    grid->setHorizontalSpacing(12);
+    grid->setVerticalSpacing(10);
+    grid->addWidget(new QLabel(tx("Current:"), this), 0, 0);
+    auto* currentLabel = new QLabel(profileName(current), this);
+    currentLabel->setObjectName(QStringLiteral("currentProfile"));
+    grid->addWidget(currentLabel, 0, 1, 1, 3);
+    grid->addWidget(new QLabel(tx("New:"), this), 1, 0);
+    m_combo->setObjectName(QStringLiteral("newProfile"));
+    m_combo->setAccessibleName(tx("New color profile"));
+    m_combo->setMinimumWidth(220);
+    // As in the original: the current profile first, then the other bundled ones
+    m_combo->addItem(profileName(current));
+    m_profiles << current;
+    for (const auto& [name, icc] : builtinProfiles()) {
+        if (name != profileName(current)) {
+            m_combo->addItem(name);
+            m_profiles << icc;
+        }
+    }
+    grid->addWidget(m_combo, 1, 1);
+    auto* open = new IconButton(QStringLiteral("open"), IconButton::Variant::Ghost, this);
+    open->setToolTip(tx("Load profile from file"));
+    open->setObjectName(QStringLiteral("loadProfile"));
+    auto* save = new IconButton(QStringLiteral("save"), IconButton::Variant::Ghost, this);
+    save->setToolTip(tx("Save current profile"));
+    save->setObjectName(QStringLiteral("saveProfile"));
+    grid->addWidget(open, 1, 2);
+    grid->addWidget(save, 1, 3);
+    grid->setColumnStretch(1, 1);
+    contentLayout()->addLayout(grid);
+
+    connect(open, &QAbstractButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, tx("Load Color Profile"), QString(),
+                                                          tx("Color profiles (*.icc *.icm);;All files (*)"));
+        if (path.isEmpty()) {
+            return;
+        }
+        QFile f(path);
+        const QByteArray icc = f.open(QIODevice::ReadOnly) && f.size() < 16 * 1024 * 1024 ? f.readAll() : QByteArray();
+        if (!QColorSpace::fromIccProfile(icc).isValid()) {
+            showError(this, tx("Color profile not supported"),
+                      tx("“%1” is not an RGB matrix profile.").arg(QFileInfo(path).fileName()));
+            return;
+        }
+        m_combo->addItem(profileName(icc));
+        m_profiles << icc;
+        m_combo->setCurrentIndex(m_combo->count() - 1);
+    });
+    connect(save, &QAbstractButton::clicked, this, [this] {
+        QString path = QFileDialog::getSaveFileName(this, tx("Save Color Profile"),
+                                                    profileName(m_current) + QStringLiteral(".icc"),
+                                                    tx("Color profiles (*.icc)"));
+        if (path.isEmpty()) {
+            return;
+        }
+        QFile f(path);
+        const QByteArray icc = m_current.isEmpty() ? QColorSpace(QColorSpace::SRgb).iccProfile() : m_current;
+        if (!f.open(QIODevice::WriteOnly) || f.write(icc) != icc.size()) {
+            showError(this, tx("Color profile could not be saved"), QFileInfo(path).fileName());
+        }
+    });
+    m_convert = addButton(tx("Convert"), false, kKeepOpen);
+    m_convert->setObjectName(QStringLiteral("convertProfile"));
+    m_assign = addButton(tx("Assign"), false, kKeepOpen);
+    m_assign->setObjectName(QStringLiteral("assignProfile"));
+    addButton(tx("Cancel"), false, QDialog::Rejected);
+    connect(m_convert, &QPushButton::clicked, this, [this] {
+        m_choice = Choice::Convert;
+        accept();
+    });
+    connect(m_assign, &QPushButton::clicked, this, [this] {
+        m_choice = Choice::Assign;
+        accept();
+    });
+    connect(m_combo, &QComboBox::currentIndexChanged, this, [this] { updateButtons(); });
+    updateButtons();
+}
+
+QByteArray ColorProfileDialog::chosenProfile() const { return m_profiles.value(m_combo->currentIndex()); }
+
+void ColorProfileDialog::selectProfile(const QString& name) { m_combo->setCurrentIndex(m_combo->findText(name)); }
+
+void ColorProfileDialog::updateButtons() {
+    // As in the original, only enabled when a different profile is chosen
+    const bool other = m_combo->currentIndex() > 0;
+    m_convert->setEnabled(other);
+    m_assign->setEnabled(other);
 }
 
 } // namespace zen::ui

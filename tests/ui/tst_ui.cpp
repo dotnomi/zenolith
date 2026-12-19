@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // UI tests (offscreen): icons, actions, main window, dialogs.
 #include <zen/core/ImageOperations.h>
+#include <zen/core/LayerOperations.h>
 #include <zen/core/SelectionOperations.h>
 #include <zen/io/FileAccess.h>
 #include <zen/io/FileTypeRegistry.h>
@@ -10,6 +11,7 @@
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/ColorEditor.h>
 #include <zen/ui/Dialogs.h>
+#include <zen/ui/DisplayProfile.h>
 #include <zen/ui/EffectDialog.h>
 #include <zen/ui/Integration.h>
 #include <zen/ui/BuildInfo.h>
@@ -21,20 +23,27 @@
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/MainWindow.h>
 #include <zen/ui/Panels.h>
+#include <zen/ui/Recovery.h>
+#include <zen/ui/WhatsNew.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 
 #include <QAbstractButton>
+#include <QAccessible>
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QColorSpace>
 #include <QComboBox>
 #include <QRegularExpression>
 #include <QImageReader>
 #include <QSlider>
 #include <QStandardPaths>
+#include <QDate>
 #include <QProcess>
 #include <QTimer>
 #include <QDir>
@@ -47,6 +56,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScreen>
+#include <QScopeGuard>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTemporaryDir>
@@ -55,6 +66,8 @@
 #include <QUrl>
 #include <QDropEvent>
 #include <QElapsedTimer>
+#include <QScrollArea>
+#include <QFileDialog>
 #include <QFile>
 #include <QPrinter>
 #include <thread>
@@ -93,6 +106,7 @@ class TestUi : public QObject {
     Q_OBJECT
 
     QTemporaryDir m_config;
+    QTemporaryDir m_recovery; ///< crash recovery files of the test windows
 
 private slots:
     void initTestCase() {
@@ -102,6 +116,9 @@ private slots:
         QVERIFY(m_config.isValid());
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_config.path());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_config.path());
+        QVERIFY(m_recovery.isValid());
+        qputenv("ZEN_RECOVERY_DIR", m_recovery.path().toUtf8());
+        installAccessibleNameFallback(); // like main.cpp
     }
 
     // --- Icons --------------------------------------------------------------------------------
@@ -231,6 +248,59 @@ private slots:
         image->hide();
     }
 
+    void headerTabsAndOverflowingOptions() {
+        // Images in their own bar right of the command bar (whole tabs only, current one visible), the
+        // tool options below across the full width: too long → scroll instead of squeezing
+        QTemporaryDir tmp;
+        QStringList files;
+        for (int i = 0; i < 8; ++i) {
+            QImage img(40, 30, QImage::Format_ARGB32);
+            img.fill(QColor::fromHsv(i * 40, 200, 200));
+            files << tmp.filePath(QStringLiteral("image%1.png").arg(i));
+            QVERIFY(img.save(files.back()));
+        }
+        MainWindow w({true});
+        w.resize(1000, 700);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.openFiles(files);
+        QTest::qWait(100);
+        auto* tabs = w.findChild<ImageTabBar*>();
+        QVERIFY(tabs);
+        QCOMPARE(tabs->count(), 8); // the untouched start image is replaced
+        auto* tabScroll = tabs->findChild<QScrollArea*>();
+        const int step = tokens::metrics::imageTabWidth + 6;
+        QCOMPARE((tabScroll->width() + 6) % step, 0); // whole tabs only
+        QVERIFY((tabScroll->width() + 6) / step <= ImageTabBar::kVisibleTabs);
+        ImageTab* current = tabs->tab(tabs->currentIndex());
+        const QRect shown(tabScroll->viewport()->mapToGlobal(QPoint(0, 0)), tabScroll->viewport()->size());
+        QVERIFY(shown.contains(QRect(current->mapToGlobal(QPoint(0, 0)), current->size())));
+        // Tabs sit next to the command bar, not next to the tool options
+        auto* strip = w.findChild<OverflowStrip*>();
+        QVERIFY(strip);
+        QVERIFY(tabs->mapTo(&w, QPoint(0, tabs->height())).y() <= strip->mapTo(&w, QPoint(0, 0)).y());
+
+        w.setTool(QStringLiteral("shapes")); // Shapes: long options bar
+        QTest::qWait(50);
+        auto* options = w.findChild<OptionsBar*>();
+        QVERIFY(options);
+        QVERIFY(options->width() >= options->sizeHint().width()); // not squeezed
+        QVERIFY(strip->overflowing());
+        auto* right = strip->findChild<QWidget*>(QStringLiteral("overflowRight"));
+        QVERIFY(right && right->isVisible());
+        QEvent enter(QEvent::Enter);
+        QCoreApplication::sendEvent(right, &enter);
+        QTRY_VERIFY(strip->offset() > 0); // hovering scrolls the bar
+        QEvent leave(QEvent::Leave);
+        QCoreApplication::sendEvent(right, &leave);
+        auto* left = strip->findChild<QWidget*>(QStringLiteral("overflowLeft"));
+        QTRY_VERIFY(left->isVisible());
+        for (int i = 0; i < 8; ++i) {
+            w.document()->history().setClean();
+            w.actions().action(QStringLiteral("FILE-09"))->trigger(); // close without prompting
+        }
+    }
+
     void zoomActions() {
         MainWindow w({true});
         w.resize(1280, 800);
@@ -316,6 +386,116 @@ private slots:
         QTest::keyClick(w.canvas(), Qt::Key_Y, Qt::ControlModifier);
         QCOMPARE(doc->layerCount(), 1);
         doc->history().setClean();
+    }
+
+    void crashRecovery() {
+        // SHELL-13: the backup of a crashed session is offered on the next start.
+        QTemporaryDir dir;
+        const auto registry = io::FileTypeRegistry::createDefault();
+        const io::FileType& pdn = *registry.byId("pdn");
+        auto source = core::Document::createBlank({40, 30}, core::ColorBgra::fromRgba(200, 10, 20));
+        {
+            RecoveryStore crashed(dir.path());
+            QVERIFY(crashed.isActive());
+            QVERIFY(crashed.save(1, *source, pdn, QStringLiteral("/tmp/image.png"), QStringLiteral("png"),
+                                 QStringLiteral("image.png")));
+            RecoveryStore running(dir.path());
+            QVERIFY2(running.orphans().isEmpty(), "session still running, must not be offered");
+            QCOMPARE(QFileInfo(dir.filePath(QDir(dir.path()).entryList({QStringLiteral("*.pdn")}).value(0)))
+                         .permissions() & (QFile::ReadGroup | QFile::ReadOther),
+                     QFileDevice::Permissions());
+        } // without finish(): like a crash, the backup stays behind
+
+        RecoveryStore next(dir.path());
+        const QList<RecoveryEntry> orphans = next.orphans();
+        QCOMPARE(orphans.size(), 1);
+        QCOMPARE(orphans[0].originalPath, QStringLiteral("/tmp/image.png"));
+        QCOMPARE(orphans[0].typeId, QStringLiteral("png"));
+        QCOMPARE(orphans[0].name, QStringLiteral("image.png"));
+
+        QTemporaryDir own;
+        qputenv("ZEN_RECOVERY_DIR", own.path().toUtf8());
+        {
+            MainWindow w({false});
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            QVERIFY(w.restoreImage(orphans[0]));
+            QCOMPARE(w.imageCount(), 1); // replaces the untouched start image
+            QCOMPARE(w.document()->size(), (core::Size{40, 30}));
+            QCOMPARE(w.document()->layer(0).surface.pixel(5, 5), core::ColorBgra::fromRgba(200, 10, 20));
+            QVERIFY(w.document()->isModified());
+            QCOMPARE(w.documentName(), QStringLiteral("image.png"));
+            RecoveryStore::discard(orphans[0]);
+            QVERIFY(next.orphans().isEmpty());
+
+            // The window backs up by itself and cleans up on a normal exit.
+            w.autosaveNow();
+            QCOMPARE(QDir(own.path()).entryList({QStringLiteral("*.pdn")}).size(), 1);
+            w.document()->history().setClean();
+            QVERIFY(w.close());
+            QCOMPARE(QDir(own.path()).entryList(QDir::Files).size(), 0);
+        }
+        qputenv("ZEN_RECOVERY_DIR", m_recovery.path().toUtf8());
+    }
+
+    void whatsNewDialog() {
+        // HELP-NEWS: the changelog from changelog/ is built in, in both languages.
+        const QList<ChangelogRelease> de = changelog(false);
+        const QList<ChangelogRelease> en = changelog(true);
+        QVERIFY(!de.isEmpty());
+        QCOMPARE(de.size(), en.size());
+        QVERIFY(!de.front().entries.isEmpty());
+        QVERIFY(de.front().entries.front().title != en.front().entries.front().title);
+        for (const ChangelogEntry& e : de.front().entries) {
+            QVERIFY(!e.title.isEmpty() && !e.text.isEmpty());
+            QVERIFY(QDate::fromString(e.date, Qt::ISODate).isValid());
+        }
+        WhatsNewDialog dialog(nullptr);
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        QVERIFY(dialog.findChild<QWidget*>(QStringLiteral("whatsNewList")));
+        const QString dir = qEnvironmentVariable("ZEN_SCREENSHOT_DIR");
+        if (!dir.isEmpty()) {
+            dialog.grab().save(dir + QStringLiteral("/dialog-whats-new.png"));
+        }
+        MainWindow w({false});
+        QVERIFY(w.actions().action(QStringLiteral("HELP-NEWS")));
+    }
+
+    void crashRecoveryStaleLock() {
+        // Real crash: the lock file stays behind, its process no longer runs.
+        QTemporaryDir dir;
+        const auto registry = io::FileTypeRegistry::createDefault();
+        auto source = core::Document::createBlank({8, 8}, core::ColorBgra::fromRgba(1, 2, 3));
+        QProcess gone;
+        gone.start(QStringLiteral("true"), {});
+        QVERIFY(gone.waitForStarted());
+        const qint64 deadPid = gone.processId();
+        QVERIFY(gone.waitForFinished());
+        {
+            RecoveryStore live(dir.path());
+            QVERIFY(live.save(1, *source, *registry.byId("pdn"), {}, QStringLiteral("pdn"), QStringLiteral("Untitled")));
+            const QDir d(dir.path());
+            const QString session = d.entryList({QStringLiteral("*.lock")}).value(0).chopped(5);
+            QFile lock(d.filePath(session + QStringLiteral(".lock")));
+            QVERIFY(lock.open(QIODevice::ReadOnly));
+            QByteArray content = lock.readAll();
+            content = QByteArray::number(deadPid) + content.mid(content.indexOf('\n'));
+            const QString fake = QStringLiteral("%1-1").arg(deadPid);
+            QFile stale(d.filePath(fake + QStringLiteral(".lock")));
+            QVERIFY(stale.open(QIODevice::WriteOnly));
+            stale.write(content);
+            stale.close();
+            QVERIFY(QFile::copy(d.filePath(session + QStringLiteral("-1.pdn")), d.filePath(fake + QStringLiteral("-1.pdn"))));
+            QVERIFY(QFile::copy(d.filePath(session + QStringLiteral("-1.ini")), d.filePath(fake + QStringLiteral("-1.ini"))));
+            live.finish();
+        }
+        RecoveryStore next(dir.path());
+        const QList<RecoveryEntry> orphans = next.orphans();
+        QCOMPARE(orphans.size(), 1);
+        QCOMPARE(orphans[0].name, QStringLiteral("Untitled"));
+        QVERIFY(orphans[0].originalPath.isEmpty());
+        QVERIFY2(!QFileInfo::exists(dir.filePath(QStringLiteral("%1-1.lock").arg(deadPid))), "orphaned lock cleaned up");
     }
 
     void openFileUpdatesWindow() {
@@ -448,13 +628,24 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         QTest::qWait(50);
         auto* colors = w.findChild<ColorsPanel*>();
-        auto* detach = w.actions().action(QStringLiteral("WIN-DETACH"));
-        QVERIFY(detach && detach->isCheckable());
-        QVERIFY(!detach->isChecked()); // offscreen: docked by default
-        QVERIFY(!colors->isWindow());
+        QVERIFY(!colors->isWindow()); // default: docked
+        // When docked, the panel follows resizing (bottom-left corner)
+        auto* workspace = w.findChild<render::CanvasView*>()->parentWidget();
+        const int gap = workspace->height() - colors->geometry().bottom();
+        w.resize(1180, 700);
+        QTest::qWait(20);
+        QCOMPARE(workspace->height() - colors->geometry().bottom(), gap);
+        // … and cannot be moved while docked
+        const QPoint docked = colors->pos();
+        QTest::mousePress(colors, Qt::LeftButton, {}, QPoint(40, 10));
+        QTest::mouseMove(colors, QPoint(140, 60));
+        QTest::mouseRelease(colors, Qt::LeftButton, {}, QPoint(140, 60));
+        QCOMPARE(colors->pos(), docked);
         const QPoint globalBefore = colors->mapToGlobal(QPoint(0, 0));
 
-        detach->trigger();
+        auto* pin = colors->findChild<QAbstractButton*>(QStringLiteral("panelPin"));
+        QVERIFY(pin && !pin->isChecked());
+        pin->click();
         QVERIFY(colors->isDetached() && colors->isWindow() && colors->isVisible());
         QCOMPARE(colors->pos(), globalBefore); // appears at the same spot
         QVERIFY(colors->windowFlags().testFlag(Qt::Tool));
@@ -485,16 +676,32 @@ private slots:
         QCOMPARE(colors->geometry().top(), area.top() + 20);
         colors->setExpanded(false);
 
-        // Close and reopen via F8
+        QCOMPARE(QSettings().value(QStringLiteral("panels/WIN-COLORS/detached")).toBool(), true);
+        pin->click(); // the pin docks it again: docked at the fixed spot
+        QVERIFY(!colors->isWindow() && colors->isVisible());
+        QCOMPARE(colors->pos(), docked);
+        QCOMPARE(QSettings().value(QStringLiteral("panels/WIN-COLORS/detached")).toBool(), false);
+
+        // Hiding and showing again (F8) docks a floating panel
+        pin->click();
+        QVERIFY(colors->isWindow());
         w.actions().action(QStringLiteral("WIN-COLORS"))->trigger();
         QVERIFY(!colors->isVisible());
         w.actions().action(QStringLiteral("WIN-COLORS"))->trigger();
-        QVERIFY(colors->isVisible() && colors->isWindow());
+        QVERIFY(colors->isVisible() && !colors->isWindow());
+        QCOMPARE(colors->pos(), docked);
 
-        detach->trigger(); // dock again
-        QVERIFY(!colors->isWindow() && colors->isVisible());
-        QVERIFY(w.findChild<render::CanvasView*>()->parentWidget()->rect().contains(colors->geometry()));
-        QCOMPARE(QSettings().value(QStringLiteral("panels/detached")).toBool(), false);
+        // "Reset Panel Positions": all shown and docked
+        auto* layers = w.findChild<LayersPanel*>();
+        layers->findChild<QAbstractButton*>(QStringLiteral("panelPin"))->click();
+        w.actions().action(QStringLiteral("WIN-HIST"))->trigger(); // hide
+        w.actions().action(QStringLiteral("WIN-RESET"))->trigger();
+        for (const char* id : {"WIN-TOOLS", "WIN-HIST", "WIN-LAYERS", "WIN-COLORS"}) {
+            QVERIFY(w.actions().action(QString::fromLatin1(id))->isChecked());
+        }
+        QVERIFY(!layers->isWindow() && layers->isVisible());
+        QVERIFY(w.findChild<HistoryPanel*>()->isVisible());
+        QVERIFY(w.findChild<QAbstractButton*>(QStringLiteral("resetPanels")));
     }
 
     void multipleImages() {
@@ -638,6 +845,25 @@ private slots:
         QCOMPARE(doc->history().count(), history + 1);
         QCOMPARE(doc->history().item(doc->history().position() - 1).name(), std::string("Layer Visibility"));
         maybeSaveShot(w, QStringLiteral("mainwindow-layers"));
+        // Fixed height: three layers plus buttons, no row behind the buttons, scrolling from four layers
+        auto* scroll = panel->findChild<QScrollArea*>();
+        QVERIFY(scroll);
+        const QSize twoLayers = panel->size();
+        QCOMPARE(scroll->height(), LayersPanel::kVisibleLayers * 52);
+        for (int i = 0; i < 3; ++i) {
+            trigger("LAY-01");
+        }
+        QCOMPARE(doc->layerCount(), 5);
+        QCOMPARE(panel->size(), twoLayers);
+        QCoreApplication::processEvents();
+        QVERIFY(scroll->verticalScrollBar()->maximum() > 0);
+        for (auto* button : panel->findChildren<IconButton*>()) {
+            const QPoint top = button->mapTo(panel, QPoint(0, 0));
+            if (button->isVisible() && top.y() > scroll->geometry().top()) { // layer buttons, not the title bar
+                QVERIFY2(top.y() >= scroll->geometry().bottom(), "button overlaps the layer list");
+                QVERIFY(top.y() + button->height() <= panel->height());
+            }
+        }
         doc->history().setClean();
     }
 
@@ -799,6 +1025,66 @@ private slots:
                        QImage::Format_ARGB32);
             img.copy().save(QDir(dir).filePath(QStringLiteral("shapes-catalog.png")));
         }
+    }
+
+    void saveExtensionFollowsChosenFormat() {
+        // System dialogs do not swap the extension when the format changes: Zenolith adjusts it afterwards
+        const QList<SaveFileFilter> f{{QStringLiteral("Paint.NET Image (*.pdn)"), {QStringLiteral("pdn")}},
+                                      {QStringLiteral("JPEG (*.jpg *.jpeg)"), {QStringLiteral("jpg"), QStringLiteral("jpeg")}},
+                                      {QStringLiteral("DirectDraw Surface (DDS) (*.dds)"), {QStringLiteral("dds")}}};
+        QCOMPARE(adjustSaveExtension(QStringLiteral("/a/Untitled.pdn"), f, 2, 0), QStringLiteral("/a/Untitled.dds"));
+        QCOMPARE(adjustSaveExtension(QStringLiteral("/a/Photo.jpeg"), f, 1, 0), QStringLiteral("/a/Photo.jpeg"));
+        QCOMPARE(adjustSaveExtension(QStringLiteral("/a/Photo.JPG"), f, 1, 0), QStringLiteral("/a/Photo.JPG"));
+        QCOMPARE(adjustSaveExtension(QStringLiteral("/a/v1.2"), f, 0, 0), QStringLiteral("/a/v1.2.pdn"));
+        // Type not changed, but another known extension typed: that one wins
+        QCOMPARE(adjustSaveExtension(QStringLiteral("/a/Image.dds"), f, 0, 0), QStringLiteral("/a/Image.dds"));
+        QCOMPARE(adjustSaveExtension(QStringLiteral("/a/Image.dds"), f, 1, 0), QStringLiteral("/a/Image.jpg"));
+    }
+
+    void portalSaveFileRoundTrip() {
+        // Runs only with a fake portal in its own D-Bus session (local helper script),
+        // so that no real dialog opens: checks the signatures and result of the portal call.
+        if (qEnvironmentVariableIsEmpty("ZENOLITH_FAKE_PORTAL")) {
+            QSKIP("only with ZENOLITH_FAKE_PORTAL");
+        }
+        const QList<SaveFileFilter> f{{QStringLiteral("Paint.NET Image (*.pdn)"), {QStringLiteral("pdn")}},
+                                      {QStringLiteral("JPEG (*.jpg *.jpeg)"), {QStringLiteral("jpg"), QStringLiteral("jpeg")}},
+                                      {QStringLiteral("DirectDraw Surface (DDS) (*.dds)"), {QStringLiteral("dds")}}};
+        const auto choice = portalSaveFile(nullptr, QStringLiteral("Save As"), QDir::tempPath(),
+                                           QStringLiteral("Untitled.pdn"), f, 0);
+        QVERIFY(choice.has_value());
+        QCOMPARE(choice->path, QStringLiteral("/tmp/zz/Untitled.pdn"));
+        QCOMPARE(choice->filterIndex, 2); // the fake portal picks DDS
+        QCOMPARE(adjustSaveExtension(choice->path, f, choice->filterIndex, 0), QStringLiteral("/tmp/zz/Untitled.dds"));
+    }
+
+    void effectPreviewLiveWhileDragging() {
+        // Slider moved every 5 ms (like dragging): the preview must already follow along,
+        // not only once nothing changes anymore.
+        auto doc = core::Document::createBlank({400, 300}, core::ColorBgra{40, 80, 200, 255});
+        const effects::Effect* hs = effects::EffectRegistry::builtin().byId("hue-saturation");
+        QVERIFY(hs);
+        EffectDialog dlg(*hs, *doc, effects::PropertyValues::defaults(hs->schema()), {}, nullptr);
+        dlg.show();
+        QVERIFY(dlg.waitForPreview());
+        const core::ColorBgra start = doc->layer(0).surface.pixel(10, 10);
+        int updatesWhileDragging = 0;
+        core::ColorBgra last = start;
+        QElapsedTimer timer;
+        timer.start();
+        for (int step = 0; timer.elapsed() < 600; ++step) {
+            dlg.setNumber(QStringLiteral("hue"), -180 + (step * 7) % 360);
+            QTest::qWait(5);
+            const core::ColorBgra now = doc->layer(0).surface.pixel(10, 10);
+            if (!(now == last)) {
+                ++updatesWhileDragging;
+                last = now;
+            }
+        }
+        QVERIFY2(updatesWhileDragging >= 3, qPrintable(QString::number(updatesWhileDragging)));
+        QVERIFY(dlg.waitForPreview()); // at the end the last value is shown
+        dlg.reject();
+        QCOMPARE(doc->layer(0).surface.pixel(10, 10), start);
     }
 
     void effectDialogPreviewAndCommit() {
@@ -1034,6 +1320,391 @@ private slots:
         QCOMPARE(edited, QColor(0, 0, 255));
     }
 
+    void colorDialogLessMore() {
+        // DLG-COLOR: "Less/More" hides the sliders and is remembered; screen color picker present.
+        {
+            ColorDialog d(QStringLiteral("Primary Color"), Qt::red, defaultPalette(), nullptr);
+            d.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&d));
+            QVERIFY(d.findChild<QAbstractButton*>(QStringLiteral("screenColorPicker")));
+            QVERIFY(d.isExpanded());
+            const int wide = d.width();
+            d.findChild<QPushButton*>(QStringLiteral("colorDialogMore"))->click();
+            QVERIFY(!d.isExpanded());
+            QTRY_VERIFY(d.width() < wide);
+            QCOMPARE(d.color(), QColor(Qt::red));
+        }
+        ColorDialog again(QStringLiteral("Primary Color"), Qt::red, defaultPalette(), nullptr);
+        QVERIFY(!again.isExpanded());
+        again.findChild<QPushButton*>(QStringLiteral("colorDialogMore"))->click();
+        QVERIFY(again.isExpanded());
+    }
+
+    /// Interactive controls without an accessible name (screen readers, AT-SPI).
+    static QStringList unnamedControls(QWidget* root) {
+        QStringList out;
+        for (QWidget* w : root->findChildren<QWidget*>()) {
+            const bool interactive = qobject_cast<QAbstractButton*>(w) || qobject_cast<QAbstractSlider*>(w) ||
+                                     qobject_cast<QLineEdit*>(w) || qobject_cast<QComboBox*>(w) ||
+                                     qobject_cast<QAbstractSpinBox*>(w) ||
+                                     (w->focusPolicy() & Qt::TabFocus && !qobject_cast<QAbstractScrollArea*>(w) &&
+                                      w->metaObject() != &QWidget::staticMetaObject);
+            if (!interactive || qobject_cast<QScrollBar*>(w) || !w->isVisibleTo(root) || qobject_cast<QLineEdit*>(w->parentWidget()) ||
+                qobject_cast<QAbstractSpinBox*>(w->parentWidget()) || qobject_cast<QComboBox*>(w->parentWidget())) {
+                continue;
+            }
+            QAccessibleInterface* a = QAccessible::queryAccessibleInterface(w);
+            if (!a || a->text(QAccessible::Name).trimmed().isEmpty()) {
+                out << QStringLiteral("%1 \"%2\" in %3")
+                           .arg(QString::fromLatin1(w->metaObject()->className()), w->objectName(),
+                                w->parentWidget() ? QString::fromLatin1(w->parentWidget()->metaObject()->className())
+                                                  : QString());
+            }
+        }
+        out.removeDuplicates();
+        return out;
+    }
+
+    /// Controls that cannot be reached with Tab (keyboard operation).
+    static QStringList unreachableControls(QWidget* root) {
+        QStringList out;
+        for (QWidget* w : root->findChildren<QWidget*>()) {
+            const bool interactive = qobject_cast<QAbstractButton*>(w) || qobject_cast<QAbstractSlider*>(w) ||
+                                     qobject_cast<QLineEdit*>(w) || qobject_cast<QComboBox*>(w) ||
+                                     qobject_cast<QAbstractSpinBox*>(w);
+            if (!interactive || qobject_cast<QScrollBar*>(w) || !w->isVisibleTo(root) || !w->isEnabled() || (w->focusPolicy() & Qt::TabFocus) ||
+                w->property("zenKeyboardAlternative").toBool() || qobject_cast<QLineEdit*>(w->parentWidget()) ||
+                qobject_cast<QAbstractSpinBox*>(w->parentWidget()) || qobject_cast<QComboBox*>(w->parentWidget())) {
+                continue;
+            }
+            out << QStringLiteral("%1 \"%2\" (%3) in %4")
+                       .arg(QString::fromLatin1(w->metaObject()->className()), w->objectName(), w->accessibleName(),
+                            w->parentWidget() ? QString::fromLatin1(w->parentWidget()->metaObject()->className())
+                                              : QString());
+        }
+        out.removeDuplicates();
+        return out;
+    }
+
+    void dialogsKeyboardAndNames() {
+        // Phase 7, accessibility: every dialog is keyboard-operable (all controls reachable
+        // with Tab, Escape cancels) and names its controls for screen readers.
+        auto doc = core::Document::createBlank({80, 60});
+        const auto files = io::FileTypeRegistry::createDefault();
+        QStringList problems;
+        auto check = [&problems](ModernDialog& d, const QString& name) {
+            d.show();
+            QCoreApplication::processEvents();
+            for (const QString& p : unnamedControls(&d)) {
+                problems << name + QStringLiteral(": no name: ") + p;
+            }
+            for (const QString& p : unreachableControls(&d)) {
+                problems << name + QStringLiteral(": not reachable with Tab: ") + p;
+            }
+            QTest::keyClick(&d, Qt::Key_Escape);
+            if (d.isVisible()) {
+                problems << name + QStringLiteral(": Escape does not close");
+                d.close();
+            }
+        };
+        { NewImageDialog d({800, 600}, 96, nullptr); check(d, QStringLiteral("New")); }
+        { ResizeImageDialog d({800, 600}, 96, nullptr); check(d, QStringLiteral("Resize")); }
+        { CanvasSizeDialog d({800, 600}, 96, core::ColorBgra::black(), core::ColorBgra::white(), nullptr);
+          check(d, QStringLiteral("Canvas Size")); }
+        { LayerPropertiesDialog d(*doc, 0, nullptr); check(d, QStringLiteral("Layer Properties")); }
+        { ColorProfileDialog d(QByteArray(), nullptr); check(d, QStringLiteral("Color Profile")); }
+        { RotateZoomDialog d(*doc, nullptr); check(d, QStringLiteral("Rotate / Zoom")); }
+        { ColorDialog d(QStringLiteral("Color"), Qt::red, defaultPalette(), nullptr); check(d, QStringLiteral("Color")); }
+        { AboutDialog d(nullptr); check(d, QStringLiteral("About")); }
+        { WhatsNewDialog d(nullptr); check(d, QStringLiteral("What's New")); }
+        { SettingsDialog d(AppSettings::load(), {}, nullptr); check(d, QStringLiteral("Settings")); }
+        for (const char* id : {"jpeg", "png", "webp", "tiff", "bmp", "tga", "dds", "gif"}) {
+            if (const io::FileType* type = files.byId(id)) {
+                SaveOptionsDialog d(*type, *doc, {}, nullptr);
+                check(d, QStringLiteral("Save ") + QLatin1String(id));
+            }
+        }
+        for (const auto& effect : effects::EffectRegistry::builtin().all()) {
+            if (effect->schema().empty()) {
+                continue;
+            }
+            EffectDialog d(*effect, *doc, effects::PropertyValues::defaults(effect->schema()), {}, nullptr);
+            check(d, QString::fromStdString(effect->info().name));
+        }
+        problems.removeDuplicates();
+        if (!problems.isEmpty()) {
+            qWarning().noquote() << problems.join(QLatin1Char('\n'));
+        }
+        QCOMPARE(problems.size(), 0);
+    }
+
+    void accessibleNames() {
+        // Phase 7, accessibility: all controls in the main window (with every tool's options bar)
+        // and in the dialogs have a name for screen readers.
+        MainWindow w({false});
+        w.resize(1400, 900);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QStringList missing = unnamedControls(&w);
+        const auto registry = zen::tools::ToolRegistry::createDefault();
+        for (const auto& tool : registry.all()) {
+            w.setTool(QString::fromStdString(tool->info().id));
+            missing << unnamedControls(&w);
+        }
+        auto check = [&missing](QWidget* dialog) {
+            dialog->show();
+            missing << unnamedControls(dialog);
+            dialog->close();
+        };
+        ColorDialog color(QStringLiteral("Primary Color"), Qt::red, defaultPalette(), nullptr);
+        check(&color);
+        SettingsDialog settings(AppSettings::load(), {}, nullptr);
+        settings.show();
+        for (int page = 0; page < settings.pageCount(); ++page) {
+            settings.setPage(page);
+            missing << unnamedControls(&settings);
+        }
+        settings.close();
+        missing.removeDuplicates();
+        if (!missing.isEmpty()) {
+            qWarning().noquote() << missing.join(QLatin1Char('\n'));
+        }
+        QCOMPARE(missing.size(), 0);
+    }
+
+    void displayProfileFromSystem() {
+        // Display profile (colord); forced here via $ZEN_DISPLAY_ICC: Display P3.
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("display.icc"));
+        QColorSpace p3(QColorSpace::DisplayP3);
+        p3.setDescription(QStringLiteral("Test P3"));
+        {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(p3.iccProfile());
+        }
+        {
+            // Real query (no assertion, depends on the machine): must not hang or crash.
+            QElapsedTimer timer;
+            timer.start();
+            const DisplayProfile system = displayProfileFor(QGuiApplication::primaryScreen());
+            qInfo().noquote() << "colord:" << (system.description.isEmpty() ? QStringLiteral("(no profile)") : system.description)
+                              << system.file << system.problem << timer.elapsed() << "ms";
+            QVERIFY(timer.elapsed() < 3000);
+        }
+        qputenv("ZEN_DISPLAY_ICC", file.toUtf8());
+        const DisplayProfile profile = displayProfileFor(nullptr);
+        QVERIFY(profile.fromSystem());
+        QCOMPARE(profile.description, QStringLiteral("Test P3"));
+        QVERIFY(profile.space.isValid());
+        {
+            MainWindow w({false});
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            QTRY_VERIFY(w.canvas()->displayColorSpace() != QColorSpace(QColorSpace::SRgb));
+        }
+        // Pure sRGB red is less saturated on a P3 display: the view converts,
+        // also for images without an embedded profile.
+        auto doc = core::Document::createBlank({8, 8});
+        doc->layer(0).surface.setPixel(1, 1, core::ColorBgra::fromRgba(255, 0, 0));
+        render::TileCache cache;
+        cache.setDocument(doc.get());
+        QCOMPARE(cache.tile(0, 0, 0).pixelColor(1, 1), QColor(255, 0, 0));
+        cache.setColorManagement(true, profile.space);
+        const QColor shown = cache.tile(0, 0, 0).pixelColor(1, 1);
+        QVERIFY2(shown.red() < 250 && shown.green() > 20, qPrintable(shown.name()));
+        cache.setColorManagement(false, profile.space);
+        QCOMPARE(cache.tile(0, 0, 0).pixelColor(1, 1), QColor(255, 0, 0));
+        QFile::resize(file, 10); // broken file: sRGB with a notice
+        const DisplayProfile broken = displayProfileFor(nullptr);
+        QVERIFY(!broken.fromSystem());
+        QVERIFY(!broken.problem.isEmpty());
+        qunsetenv("ZEN_DISPLAY_ICC");
+    }
+
+    void menusMatchOriginal() {
+        // Parity audit: menus like the original 5.2 in German (read off under Wine).
+        // "|" = separator, ">" = submenu. View deliberately ends with two Linux additions.
+        installLanguage(QStringLiteral("de"));
+        const auto restore = qScopeGuard([] { installLanguage(QStringLiteral("en")); });
+        MainWindow w({false});
+        auto items = [&w](const QString& title) {
+            QStringList out;
+            for (QMenuBar* bar : w.findChildren<QMenuBar*>()) {
+                for (QAction* top : bar->actions()) {
+                    if (top->text().remove(u'&') != title || !top->menu()) {
+                        continue;
+                    }
+                    for (QAction* a : top->menu()->actions()) {
+                        QString text = a->isSeparator() ? QStringLiteral("|") : a->text().remove(u'&');
+                        text.replace(QStringLiteral(" …"), QStringLiteral("…"));
+                        out << (a->menu() ? QStringLiteral(">") + text : text);
+                    }
+                }
+            }
+            return out.join(QStringLiteral("; "));
+        };
+        QCOMPARE(items(QStringLiteral("Datei")),
+                 QStringLiteral("Neu…; Öffnen…; >Zuletzt geöffnete Dateien; >Erfassen; |; Speichern; Speichern unter…; "
+                                "Alles speichern; |; Drucken…; |; Schließen; |; Beenden"));
+        QCOMPARE(items(QStringLiteral("Bearbeiten")),
+                 QStringLiteral("Rückgängig; Wiederholen; |; Ausschneiden; Kopieren; Reduziert kopieren; Einfügen; "
+                                "In neue Ebene einfügen; In neues Bild einfügen; |; Auswahl kopieren; >Auswahl einfügen; |; "
+                                "Auswahl löschen; Auswahl füllen; Auswahl umkehren; Alles auswählen; Auswahl aufheben"));
+        QVERIFY(items(QStringLiteral("Ansicht"))
+                    .startsWith(QStringLiteral("Vergrößern; Verkleinern; Ganzes Bild; Auf Auswahl zoomen; Originalgröße; |; "
+                                               "Pixel-Raster; Lineale; |; Pixel; Zoll; Zentimeter")));
+        QCOMPARE(items(QStringLiteral("Bild")),
+                 QStringLiteral("Auf Markierung zuschneiden; Größe ändern…; Leinwandgröße…; |; Horizontal spiegeln; "
+                                "Vertikal spiegeln; |; Um 90° im Uhrzeigersinn drehen; "
+                                "Um 90° entgegen dem Uhrzeigersinn drehen; Um 180° drehen; |; Farbprofil…; |; Zusammenfassen"));
+        QCOMPARE(items(QStringLiteral("Ebenen")),
+                 QStringLiteral("Neue Ebene hinzufügen; Ebene löschen; Ebene verdoppeln; Ebene nach unten zusammenführen; "
+                                "Ebenen-Sichtbarkeit umschalten; |; Aus Datei importieren…; |; Horizontal spiegeln; "
+                                "Vertikal spiegeln; Um 180° rotieren; Drehen / Zoomen…; |; Gehe zur obersten Ebene; "
+                                "Gehe zu Ebene oben; Gehe zu Ebene unten; Gehe zur untersten Ebene; |; "
+                                "Ebene nach ganz oben verschieben; Ebene aufwärts verschieben; Ebene nach unten verschieben; "
+                                "Ebene nach ganz unten verschieben; |; Ebenen-Eigenschaften…"));
+        QCOMPARE(items(QStringLiteral("Korrekturen")),
+                 QStringLiteral("Alpha umkehren; Auto-Tonwertkorrektur; Belichtung…; Farben umkehren; Farbton / Sättigung…; "
+                                "Helligkeit / Kontrast…; Kurven…; Lichter / Schatten…; Schwarzweiß; Sepia…; "
+                                "Temperatur / Tönung…; Tontrennung…; Tonwertkorrektur…"));
+        // Open Recent: empty "(None)" (German UI here)
+        bool recentChecked = false;
+        for (QMenuBar* bar : w.findChildren<QMenuBar*>()) {
+            for (QAction* top : bar->actions()) {
+                if (top->text().remove(u'&') != QStringLiteral("Datei")) {
+                    continue;
+                }
+                for (QAction* a : top->menu()->actions()) {
+                    if (a->menu() && a->text().remove(u'&') == QStringLiteral("Zuletzt geöffnete Dateien")) {
+                        w.actions().action(QStringLiteral("FILE-03-CLEAR"))->trigger();
+                        emit a->menu()->aboutToShow();
+                        QCOMPARE(a->menu()->actions().size(), 1);
+                        QCOMPARE(a->menu()->actions().first()->text(), QStringLiteral("(Keine)"));
+                        recentChecked = true;
+                    }
+                }
+            }
+        }
+        QVERIFY(recentChecked);
+        // Shortcuts of the Layers menu
+        const auto key = [&w](const char* id) { return w.actions().action(QString::fromLatin1(id))->shortcut().toString(); };
+        QCOMPARE(key("LAY-12"), QStringLiteral("Ctrl+,"));
+        QCOMPARE(key("LAY-14"), QStringLiteral("Ctrl+Alt+PgUp"));
+        QCOMPARE(key("LAY-16"), QStringLiteral("Alt+PgDown"));
+        QCOMPARE(key("LAY-19"), QStringLiteral("Ctrl+Alt+Shift+PgDown"));
+        QCOMPARE(key("FILE-07"), QStringLiteral("Ctrl+Alt+S"));
+    }
+
+    void layerMenuCommands() {
+        MainWindow w({false});
+        core::Document* d = w.document();
+        QVERIFY(d);
+        core::addNewLayer(*d);
+        core::addNewLayer(*d);
+        QCOMPARE(d->activeLayerIndex(), 2);
+        auto run = [&w](const char* id) { w.actions().action(QString::fromLatin1(id))->trigger(); };
+        run("LAY-17");
+        QCOMPARE(d->activeLayerIndex(), 0);
+        run("LAY-15");
+        QCOMPARE(d->activeLayerIndex(), 1);
+        const int steps = d->history().count();
+        run("LAY-14");
+        QCOMPARE(d->activeLayerIndex(), 2);
+        QCOMPARE(d->history().count(), steps); // "Go to" creates no steps
+        run("LAY-12");
+        QVERIFY(!d->layer(2).visible);
+        QCOMPARE(d->history().item(d->history().position() - 1).name(), std::string("Layer Visibility"));
+        run("LAY-19");
+        QCOMPARE(d->layer(0).name, std::string("Layer 3"));
+        QVERIFY(!w.actions().action(QStringLiteral("LAY-16"))->isEnabled()); // at the very bottom
+    }
+
+    void colorProfileDialog() {
+        // IMG-11: list as in the original (current first), buttons enabled only for a different profile
+        ColorProfileDialog d(QByteArray(), nullptr);
+        auto* combo = d.findChild<QComboBox*>(QStringLiteral("newProfile"));
+        QStringList names;
+        for (int i = 0; i < combo->count(); ++i) {
+            names << combo->itemText(i);
+        }
+        QCOMPARE(names, (QStringList{QStringLiteral("sRGB"), QStringLiteral("Adobe RGB (1998)"), QStringLiteral("Display P3"),
+                                     QStringLiteral("Rec. 2020"), QStringLiteral("ProPhoto RGB")}));
+        auto* assign = d.findChild<QPushButton*>(QStringLiteral("assignProfile"));
+        QVERIFY(!assign->isEnabled());
+        d.selectProfile(QStringLiteral("Display P3"));
+        QVERIFY(assign->isEnabled());
+        QVERIFY(QColorSpace::fromIccProfile(d.chosenProfile()).isValid());
+        QCOMPARE(ColorProfileDialog::profileName(d.chosenProfile()), QStringLiteral("Display P3"));
+        for (const auto& [name, icc] : ColorProfileDialog::builtinProfiles()) {
+            QVERIFY2(icc.isEmpty() || QColorSpace::fromIccProfile(icc).isValid(), qPrintable(name));
+        }
+        // With an embedded profile: it comes first, sRGB is offered
+        ColorProfileDialog p3(d.chosenProfile(), nullptr);
+        auto* combo2 = p3.findChild<QComboBox*>(QStringLiteral("newProfile"));
+        QCOMPARE(combo2->itemText(0), QStringLiteral("Display P3"));
+        QCOMPARE(combo2->itemText(1), QStringLiteral("sRGB"));
+        QCOMPARE(p3.findChild<QLabel*>(QStringLiteral("currentProfile"))->text(), QStringLiteral("Display P3"));
+    }
+
+    void menuDump() {
+        // Parity audit: menu tree as text (only with ZEN_DUMP_MENUS=1)
+        if (!qEnvironmentVariableIsSet("ZEN_DUMP_MENUS")) {
+            QSKIP("ZEN_DUMP_MENUS not set");
+        }
+        MainWindow w({false});
+        std::function<void(QMenu*, int)> dump = [&](QMenu* menu, int depth) {
+            for (QAction* a : menu->actions()) {
+                if (a->isSeparator()) {
+                    qInfo().noquote() << QString(depth * 2, u' ') + QStringLiteral("----");
+                    continue;
+                }
+                qInfo().noquote() << QString(depth * 2, u' ') + a->text().remove(u'&') + QStringLiteral("   ") +
+                                         a->shortcut().toString() + (a->isCheckable() ? QStringLiteral(" [x]") : QString());
+                if (a->menu()) {
+                    dump(a->menu(), depth + 1);
+                }
+            }
+        };
+        for (QMenu* m : w.findChildren<QMenu*>(Qt::FindDirectChildrenOnly)) {
+            qInfo().noquote() << QStringLiteral("== ") + m->title().remove(u'&');
+            dump(m, 1);
+        }
+        for (QMenuBar* bar : w.findChildren<QMenuBar*>()) {
+            for (QAction* a : bar->actions()) {
+                if (a->menu()) {
+                    qInfo().noquote() << QStringLiteral("== ") + a->text().remove(u'&');
+                    dump(a->menu(), 1);
+                }
+            }
+        }
+    }
+
+    void paletteSurvivesRestart() {
+        // EDIT-17: the current palette survives a restart.
+        QVector<QColor> colors(96, QColor(10, 20, 30));
+        colors[5] = QColor(200, 100, 50, 128);
+        {
+            MainWindow w({false});
+            w.findChild<ColorsPanel*>()->setPalette(colors);
+        }
+        {
+            MainWindow w({false});
+            QCOMPARE(w.findChild<ColorsPanel*>()->palette(), colors);
+            w.actions().action(QStringLiteral("EDIT-17-RESET"))->trigger();
+        }
+        MainWindow w({false});
+        const auto rgba = [](const QVector<QColor>& list) {
+            QList<QRgb> out;
+            for (const QColor& c : list) {
+                out << c.rgba();
+            }
+            return out;
+        };
+        QCOMPARE(rgba(w.findChild<ColorsPanel*>()->palette()), rgba(defaultPalette()));
+    }
+
     void colorsPanelExpandedAndPalette() {
         MainWindow w({true});
         w.resize(1280, 800);
@@ -1041,8 +1712,34 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         auto* colors = w.findChild<ColorsPanel*>();
         const QSize compact = colors->size();
+        // Compact: color wheel and only the top two palette rows
+        auto* palette = colors->findChild<PaletteGrid*>();
+        QCOMPARE(palette->visibleRows(), 2);
+        QVERIFY(colors->findChild<ColorWheel*>()->isVisible());
+        // … and with a transparency bar
+        GradientSlider* alpha = nullptr;
+        for (auto* g : colors->findChildren<GradientSlider*>()) {
+            if (g->accessibleName() == tx("Transparency") && g->isVisible()) {
+                alpha = g;
+            }
+        }
+        QVERIFY(alpha);
+        emit alpha->valueEdited(128);
+        QCOMPARE(colors->primaryColor().alpha(), 128);
+        colors->setColors(Qt::black, Qt::white);
+        QTest::qWait(50);
+        maybeSaveShot(*colors, QStringLiteral("colors-compact"));
+
+        // Swapping really swaps (previously both colors became equal)
+        colors->setColors(QColor(10, 20, 30), QColor(200, 210, 220));
+        colors->swapColors();
+        QCOMPARE(colors->primaryColor(), QColor(200, 210, 220));
+        QCOMPARE(colors->secondaryColor(), QColor(10, 20, 30));
+        colors->setColors(Qt::black, Qt::white);
+
         colors->setExpanded(true);
         QVERIFY(colors->isExpanded());
+        QCOMPARE(palette->visibleRows(), 0);
         QVERIFY(colors->size().width() > compact.width() && colors->size().height() > compact.height());
         auto* wheel = colors->findChild<ColorWheel*>();
         QVERIFY(wheel && wheel->isVisible());
@@ -1068,6 +1765,7 @@ private slots:
         QCOMPARE(colors->palette(), defaultPalette());
         QTest::qWait(50);
         maybeSaveShot(w, QStringLiteral("colors-expanded"));
+        maybeSaveShot(*colors, QStringLiteral("colors-expanded-panel"));
         colors->setExpanded(false);
         QCOMPARE(colors->size(), compact);
     }
@@ -1549,6 +2247,11 @@ private slots:
         QVERIFY(text.contains(QStringLiteral("TryExec=") + exe));
         QVERIFY(text.contains(QStringLiteral("MimeType=image/x-pdn;")));
         QVERIFY(text.contains(QStringLiteral("X-Zenolith-Portable=true")));
+        // Under X11 the window class is named like the program; only then does the taskbar match the
+        // window to the entry (otherwise the generic application icon appears).
+        QVERIFY2(text.contains(QStringLiteral("StartupWMClass=") + QString::fromUtf8(build::kTechnicalName) +
+                               QStringLiteral("\n")),
+                 qPrintable(text));
         for (const QString& file : {QStringLiteral("/mime/packages/%1.xml"), QStringLiteral("/thumbnailers/%1.thumbnailer"),
                                     QStringLiteral("/icons/hicolor/scalable/apps/%1.svg")}) {
             QVERIFY2(QFile::exists(home.path() + file.arg(id)), qPrintable(file));

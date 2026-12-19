@@ -29,7 +29,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(ZEN_BUILD_TESTS "Build the tests" ON)
-option(ZEN_BUILD_TOOLS "Build the developer tools (zen-golden)" ON)
+option(ZEN_BUILD_TOOLS "Build the zen-golden test tool (image comparison)" ON)
 option(ZEN_WARNINGS_AS_ERRORS "Treat warnings as errors (CI)" OFF)
 set(ZEN_SANITIZE "" CACHE STRING "Sanitizers, e.g. address;undefined")
 

@@ -184,4 +184,8 @@ protected:
 /// Round color swatch with rounded corners (primary/secondary color, palette).
 void paintSwatch(class QPainter& p, const QRectF& rect, const QColor& color, qreal radius);
 
+/// Accessibility: buttons, sliders and input fields without their own name get their tooltip
+/// (without shortcut) as accessible name for screen readers (AT-SPI). Once at startup.
+void installAccessibleNameFallback();
+
 } // namespace zen::ui

@@ -97,7 +97,8 @@ bool flipImage(Document& document, FlipDirection direction) {
                                                             : Affine{1, 0, 0, -1, 0, double(s.height)};
     const Selection sel = transformSelection(document.selection(), t, Rect::fromSize(s));
     remapAll(document, s, direction == FlipDirection::Horizontal ? Remap::FlipHorizontal : Remap::FlipVertical, sel,
-             direction == FlipDirection::Horizontal ? "Flip Horizontal" : "Flip Vertical",
+             // History names as in the original 5.2
+             direction == FlipDirection::Horizontal ? "Flip Horizontal (Image)" : "Flip Vertical (Image)",
              direction == FlipDirection::Horizontal ? "flipH" : "flipV");
     return true;
 }
@@ -115,7 +116,7 @@ bool rotateImage(Document& document, int quarterTurnsClockwise) {
     const char* icon = "";
     switch (turns) {
     case 1: t = {0, 1, -1, 0, h, 0}; name = "Rotate 90° Clockwise"; icon = "rotateCW"; break;
-    case 2: t = {-1, 0, 0, -1, w, h}; name = "Rotate 180°"; icon = "rotate180"; break;
+    case 2: t = {-1, 0, 0, -1, w, h}; name = "Rotate 180° (Image)"; icon = "rotate180"; break;
     default: t = {0, -1, 1, 0, 0, w}; name = "Rotate 90° Counter-clockwise"; icon = "rotateCCW"; break;
     }
     const Size newSize = turns % 2 ? Size{s.height, s.width} : s;
@@ -177,43 +178,6 @@ bool resizeCanvas(Document& document, Size size, Anchor anchor, std::optional<Co
         document, size,
         [&](const ImageBuffer& b, int index) { return placed(b, size, offset, index == 0 ? fill : std::nullopt); },
         sel, "Canvas Size", "canvasSize");
-    return true;
-}
-
-bool autoCrop(Document& document) {
-    const std::vector<ColorBgra> flat = flatten(document);
-    const Size s = document.size();
-    const ColorBgra border = flat.front();
-    int minX = s.width;
-    int minY = s.height;
-    int maxX = -1;
-    int maxY = -1;
-    for (int y = 0; y < s.height; ++y) {
-        const ColorBgra* row = flat.data() + std::size_t(y) * std::size_t(s.width);
-        for (int x = 0; x < s.width; ++x) {
-            const ColorBgra c = row[x];
-            // Fully transparent pixels count as equal regardless of their color.
-            const bool same = c == border || (c.a == 0 && border.a == 0);
-            if (!same) {
-                minX = std::min(minX, x);
-                maxX = std::max(maxX, x);
-                minY = std::min(minY, y);
-                maxY = std::max(maxY, y);
-            }
-        }
-    }
-    if (maxX < 0) {
-        return false;
-    }
-    const Rect content{minX, minY, maxX - minX + 1, maxY - minY + 1};
-    if (content == document.bounds()) {
-        return false;
-    }
-    const Selection sel = document.selection().translated(-content.x, -content.y).clipped(Rect::fromSize(content.size()));
-    transformAll(
-        document, content.size(),
-        [&](const ImageBuffer& b, int) { return placed(b, content.size(), {-content.x, -content.y}, std::nullopt); }, sel,
-        "Auto Crop", "autoCrop");
     return true;
 }
 
@@ -305,17 +269,33 @@ bool mergeLayerDown(Document& document) {
     return true;
 }
 
-bool moveLayer(Document& document, int delta) {
+namespace {
+
+bool moveActiveLayer(Document& document, int target, const char* name) {
     const int index = document.activeLayerIndex();
-    const int target = index + delta;
-    if (delta == 0 || target < 0 || target >= document.layerCount()) {
+    if (target == index || target < 0 || target >= document.layerCount()) {
         return false;
     }
     std::vector<Layer> layers = document.layers();
-    std::swap(layers[std::size_t(index)], layers[std::size_t(target)]);
-    pushLayers(document, delta > 0 ? "Move Layer Up" : "Move Layer Down",
-               delta > 0 ? "arrowUp" : "arrowDown", std::move(layers), target);
+    Layer moved = std::move(layers[std::size_t(index)]);
+    layers.erase(layers.begin() + index);
+    layers.insert(layers.begin() + target, std::move(moved));
+    pushLayers(document, name, target > index ? "arrowUp" : "arrowDown", std::move(layers), target);
     return true;
+}
+
+} // namespace
+
+// History names as in the original 5.2 ("Move Layer Up" ⚠︎ taken from the menu text)
+bool moveLayer(Document& document, int delta) {
+    return moveActiveLayer(document, document.activeLayerIndex() + delta,
+                           delta > 0 ? "Move Layer Up" : "Move Layer Down");
+}
+
+bool moveLayerTo(Document& document, int target) {
+    return moveActiveLayer(document, target,
+                           target > document.activeLayerIndex() ? "Move Layer to Top"
+                                                                : "Move Layer to Bottom");
 }
 
 bool flipLayer(Document& document, FlipDirection direction) {
@@ -325,8 +305,17 @@ bool flipLayer(Document& document, FlipDirection direction) {
     layer = copyProperties(layer, remapSurface(layer.surface, direction == FlipDirection::Horizontal
                                                                   ? Remap::FlipHorizontal
                                                                   : Remap::FlipVertical));
-    pushLayers(document, direction == FlipDirection::Horizontal ? "Flip Layer Horizontal" : "Flip Layer Vertical",
+    pushLayers(document, direction == FlipDirection::Horizontal ? "Flip Horizontal" : "Flip Vertical",
                direction == FlipDirection::Horizontal ? "flipH" : "flipV", std::move(layers), index);
+    return true;
+}
+
+bool rotateLayer180(Document& document) {
+    std::vector<Layer> layers = document.layers();
+    const int index = document.activeLayerIndex();
+    Layer& layer = layers[std::size_t(index)];
+    layer = copyProperties(layer, remapSurface(layer.surface, Remap::Rotate180));
+    pushLayers(document, "Rotate 180°", "rotate180", std::move(layers), index);
     return true;
 }
 

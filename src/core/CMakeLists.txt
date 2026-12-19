@@ -15,6 +15,7 @@ add_library(zen_core STATIC
     zen/core/Quantize.cpp zen/core/Quantize.h
     zen/core/Raster.cpp zen/core/Raster.h
     zen/core/Gradient.cpp zen/core/Gradient.h
+    zen/core/Hatch.cpp zen/core/Hatch.h
     zen/core/RotateZoom.cpp zen/core/RotateZoom.h
     zen/core/Shapes.cpp zen/core/Shapes.h
     zen/core/Stroke.cpp zen/core/Stroke.h

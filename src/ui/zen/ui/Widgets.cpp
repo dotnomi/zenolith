@@ -5,9 +5,15 @@
 #include <zen/ui/Theme.h>
 #include <zen/ui/Translate.h>
 
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
 #include <QAction>
+#include <QApplication>
+#include <QComboBox>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
@@ -524,6 +530,54 @@ void paintSwatch(QPainter& p, const QRectF& rect, const QColor& color, qreal rad
     p.setBrush(color);
     p.drawRoundedRect(rect, radius, radius);
     p.restore();
+}
+
+namespace {
+
+class AccessibleNameFallback : public QObject {
+public:
+    using QObject::QObject;
+
+    static void apply(QWidget* w) {
+        if (!(qobject_cast<QAbstractButton*>(w) || qobject_cast<QAbstractSlider*>(w) ||
+              qobject_cast<QAbstractSpinBox*>(w) || qobject_cast<QLineEdit*>(w) || qobject_cast<QComboBox*>(w))) {
+            return;
+        }
+        const QString tip = w->toolTip();
+        if (tip.isEmpty() || (!w->accessibleName().isEmpty() && !w->property(kAuto).toBool())) {
+            return;
+        }
+        QString name = tip.section(QStringLiteral(" · "), 0, 0);
+        name.remove(u'&');
+        w->setAccessibleName(name.trimmed());
+        w->setProperty(kAuto, true);
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event->type() == QEvent::ToolTipChange || event->type() == QEvent::Polish) {
+            if (auto* w = qobject_cast<QWidget*>(watched)) {
+                apply(w);
+            }
+        }
+        return false;
+    }
+
+private:
+    static constexpr const char* kAuto = "zenAccessibleNameFromToolTip";
+};
+
+} // namespace
+
+void installAccessibleNameFallback() {
+    static AccessibleNameFallback* filter = nullptr;
+    if (!filter && qApp) {
+        filter = new AccessibleNameFallback(qApp);
+        qApp->installEventFilter(filter);
+        for (QWidget* w : QApplication::allWidgets()) {
+            AccessibleNameFallback::apply(w);
+        }
+    }
 }
 
 } // namespace zen::ui

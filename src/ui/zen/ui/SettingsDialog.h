@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <zen/ui/DisplayProfile.h>
+
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/Settings.h>
 
@@ -27,6 +29,8 @@ public:
         std::function<QString()> currentTool;
         /// Description of the color profile in the active image; empty = no profile.
         std::function<QString()> imageProfile;
+        /// Color profile of the display (colord).
+        std::function<DisplayProfile()> displayProfile;
     };
 
     SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget* parent);

@@ -10,6 +10,7 @@
 #include <QTextLayout>
 #include <QMouseEvent>
 #include <QPainter>
+#include <numbers>
 #include <QPainterPath>
 #include <QScrollBar>
 #include <QTabletEvent>
@@ -51,6 +52,41 @@ tools::PointerButton toButton(Qt::MouseButtons b) {
         return tools::PointerButton::Middle;
     }
     return tools::PointerButton::None;
+}
+
+/// Rotate cursor: two-thirds circle with arrowheads at both ends; the open gap points in
+/// direction `gapDegrees` (mathematical, 0° = right, counterclockwise).
+QCursor rotateCursor(double gapDegrees) {
+    QPixmap pm(32, 32);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QPointF c(16, 16);
+    constexpr double radius = 8.5;
+    const double startDeg = gapDegrees + 60; // the arc runs 240° counterclockwise
+    auto rad = [](double deg) { return deg * std::numbers::pi / 180.0; };
+    auto onCircle = [&](double deg) { return c + QPointF(std::cos(rad(deg)), -std::sin(rad(deg))) * radius; };
+    // Arrowhead at the arc end, the tip points tangentially into the gap
+    auto head = [&](double deg, double sign) {
+        const QPointF end = onCircle(deg);
+        const QPointF tangent = QPointF(std::sin(rad(deg)), std::cos(rad(deg))) * sign; // clockwise for +1
+        const QPointF normal(std::cos(rad(deg)), -std::sin(rad(deg)));
+        return QPolygonF{end + normal * 4.2, end + tangent * 5.0, end - normal * 4.2};
+    };
+    const QPolygonF first = head(startDeg, 1.0);          // start: the gap lies clockwise
+    const QPolygonF second = head(startDeg + 240, -1.0);  // end: the gap lies counterclockwise
+    const QRectF circle(c.x() - radius, c.y() - radius, 2 * radius, 2 * radius);
+    for (int pass = 0; pass < 2; ++pass) {
+        const QColor color = pass == 0 ? Qt::white : Qt::black;
+        p.setPen(QPen(color, pass == 0 ? 4.2 : 1.7, Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawArc(circle, int(startDeg * 16), 240 * 16);
+        p.setPen(QPen(color, pass == 0 ? 2.4 : 0.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(color);
+        p.drawPolygon(first);
+        p.drawPolygon(second);
+    }
+    return QCursor(pm, 16, 16);
 }
 
 /// Magnifier cursor with plus or minus (own graphic, double outline for any background).
@@ -198,9 +234,15 @@ void CanvasView::setColors(const CanvasColors& colors) {
 
 void CanvasView::setOptions(const CanvasOptions& options) {
     m_options = options;
-    m_cache.setColorManagement(options.colorManagement, QColorSpace(QColorSpace::SRgb)); // screen ⚠︎ assumed to be sRGB
+    m_cache.setColorManagement(options.colorManagement, m_display);
     rebuildBrushes();
     updateScrollBars();
+    viewport()->update();
+}
+
+void CanvasView::setDisplayColorSpace(const QColorSpace& space) {
+    m_display = space.isValid() ? space : QColorSpace(QColorSpace::SRgb);
+    m_cache.setColorManagement(m_options.colorManagement, m_display);
     viewport()->update();
 }
 
@@ -427,6 +469,9 @@ void CanvasView::setPrimaryColor(core::ColorBgra color) {
     if (color != m_primary) {
         m_primary = color;
         emit primaryColorChanged(color);
+        if (m_tool && m_document) {
+            m_tool->settingsChanged(*this); // editable fills, shapes and texts recolor
+        }
     }
 }
 
@@ -434,6 +479,9 @@ void CanvasView::setSecondaryColor(core::ColorBgra color) {
     if (color != m_secondary) {
         m_secondary = color;
         emit secondaryColorChanged(color);
+        if (m_tool && m_document) {
+            m_tool->settingsChanged(*this); // editable fills, shapes and texts recolor
+        }
     }
 }
 
@@ -601,8 +649,18 @@ void CanvasView::applyCursor(tools::CursorShape shape) {
     case tools::CursorShape::SizeBDiag:
         viewport()->setCursor(Qt::SizeBDiagCursor);
         break;
-    case tools::CursorShape::Rotate:
-        viewport()->setCursor(Qt::ClosedHandCursor);
+    // The gap points inward toward the selection (seen from the pointer at the corner)
+    case tools::CursorShape::RotateNE:
+        viewport()->setCursor(rotateCursor(225));
+        break;
+    case tools::CursorShape::RotateNW:
+        viewport()->setCursor(rotateCursor(315));
+        break;
+    case tools::CursorShape::RotateSW:
+        viewport()->setCursor(rotateCursor(45));
+        break;
+    case tools::CursorShape::RotateSE:
+        viewport()->setCursor(rotateCursor(135));
         break;
     case tools::CursorShape::Text:
         viewport()->setCursor(Qt::IBeamCursor);
@@ -622,6 +680,7 @@ void CanvasView::onDocumentChanged(const core::DocumentChange& change) {
         m_cache.clear();
         break;
     case core::DocumentChange::Kind::Metadata:
+        m_cache.setDocument(m_document); // the color profile may have changed (IMG-11)
         break;
     case core::DocumentChange::Kind::Selection:
         rebuildSelectionPath();

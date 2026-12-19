@@ -35,9 +35,6 @@ enum class Anchor { TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bot
 /// nullopt = transparent. The other layers stay transparent there.
 bool resizeCanvas(Document& document, Size size, Anchor anchor, std::optional<ColorBgra> fill);
 
-/// Image ▸ Auto Crop (IMG-02): removes a solid-colored border
-/// (color of the top-left pixel in the flattened image) ⚠︎ verify the behavior against the original.
-bool autoCrop(Document& document);
 
 // --- Layers -----------------------------------------------------------------------------------
 
@@ -54,8 +51,12 @@ bool duplicateLayer(Document& document);
 bool mergeLayerDown(Document& document);
 /// LAY-10/11: move the active layer one step up (+1) or down (−1).
 bool moveLayer(Document& document, int delta);
-/// LAY-06/07: flip the active layer.
+/// LAY-18/19: move the active layer to position `target` (0 = bottom).
+bool moveLayerTo(Document& document, int target);
+/// LAY-06/07: flip the active layer ("Flip Horizontal" / "Flip Vertical").
 bool flipLayer(Document& document, FlipDirection direction);
+/// LAY-13: rotate the active layer by 180° ("Rotate 180°").
+bool rotateLayer180(Document& document);
 
 struct LayerProperties {
     std::string name;

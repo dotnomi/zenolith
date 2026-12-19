@@ -14,5 +14,7 @@ namespace zen::ui {
 /// afterwards; like in the original, changing it at runtime requires a restart.
 /// Returns the number of loaded translations (0 for English).
 int installLanguage(const QString& code);
+/// Code of the installed language ("en" while no translation is loaded).
+[[nodiscard]] QString currentLanguage();
 
 } // namespace zen::ui

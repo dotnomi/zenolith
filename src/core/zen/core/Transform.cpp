@@ -169,17 +169,43 @@ TiledSurface remapSurface(const TiledSurface& src, Remap op) {
 
 namespace {
 
+/// sRGB transfer curve: 8 bit → linear (0 … 255) and back.
+const std::array<double, 256>& srgbToLinearTable() {
+    static const std::array<double, 256> table = [] {
+        std::array<double, 256> t{};
+        for (int i = 0; i < 256; ++i) {
+            const double c = i / 255.0;
+            t[std::size_t(i)] = 255.0 * (c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4));
+        }
+        return t;
+    }();
+    return table;
+}
+
+double linearToSrgb(double v) {
+    const double c = std::clamp(v / 255.0, 0.0, 1.0);
+    return 255.0 * (c <= 0.0031308 ? c * 12.92 : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055);
+}
+
 struct Premul {
     double b = 0;
     double g = 0;
     double r = 0;
     double a = 0;
+    bool linear = false;
 
     void add(ColorBgra c, double w) {
         const double wa = w * c.a;
-        b += c.b * wa;
-        g += c.g * wa;
-        r += c.r * wa;
+        if (linear) {
+            const auto& lin = srgbToLinearTable();
+            b += lin[c.b] * wa;
+            g += lin[c.g] * wa;
+            r += lin[c.r] * wa;
+        } else {
+            b += c.b * wa;
+            g += c.g * wa;
+            r += c.r * wa;
+        }
         a += wa;
     }
 
@@ -189,7 +215,10 @@ struct Premul {
         if (alpha < 0.5) {
             return ColorBgra::transparent();
         }
-        auto channel = [&](double v) { return static_cast<std::uint8_t>(std::clamp(std::lround(v / a), 0L, 255L)); };
+        auto channel = [&](double v) {
+            const double value = linear ? linearToSrgb(v / a) : v / a;
+            return static_cast<std::uint8_t>(std::clamp(std::lround(value), 0L, 255L));
+        };
         return {channel(b), channel(g), channel(r), static_cast<std::uint8_t>(std::lround(alpha))};
     }
 };
@@ -216,7 +245,7 @@ double cubicWeight(double t) {
 
 } // namespace
 
-ColorBgra sample(const ImageBuffer& src, double x, double y, Interpolation mode) {
+ColorBgra sample(const ImageBuffer& src, double x, double y, Interpolation mode, bool gammaCorrect) {
     switch (mode) {
     case Interpolation::NearestNeighbor:
         return pixelOrTransparent(src, int(std::floor(x)), int(std::floor(y)));
@@ -228,6 +257,7 @@ ColorBgra sample(const ImageBuffer& src, double x, double y, Interpolation mode)
         const double fx = u - x0;
         const double fy = v - y0;
         Premul acc;
+        acc.linear = gammaCorrect;
         acc.add(pixelOrTransparent(src, x0, y0), (1 - fx) * (1 - fy));
         acc.add(pixelOrTransparent(src, x0 + 1, y0), fx * (1 - fy));
         acc.add(pixelOrTransparent(src, x0, y0 + 1), (1 - fx) * fy);
@@ -251,6 +281,7 @@ ColorBgra sample(const ImageBuffer& src, double x, double y, Interpolation mode)
             wy[std::size_t(i)] = cubicWeight(fy - (i - 1));
         }
         Premul acc;
+        acc.linear = gammaCorrect;
         for (int j = 0; j < 4; ++j) {
             for (int i = 0; i < 4; ++i) {
                 acc.add(pixelOrTransparent(src, x0 + i - 1, y0 + j - 1), wx[std::size_t(i)] * wy[std::size_t(j)]);
@@ -290,7 +321,7 @@ Rect mappedBounds(const Rect& rect, const Affine& t) {
 }
 
 Rect drawTransformed(TiledSurface& dst, const Rect& clip, const ImageBuffer& src, Point origin, const Affine& t,
-                     Interpolation mode) {
+                     Interpolation mode, bool gammaCorrect) {
     const Rect srcRect{origin.x, origin.y, src.width(), src.height()};
     const Rect area = mappedBounds(srcRect, t).intersected(clip).intersected(dst.bounds());
     if (area.isEmpty()) {
@@ -316,7 +347,7 @@ Rect drawTransformed(TiledSurface& dst, const Rect& clip, const ImageBuffer& src
         dst.readRect(row, line.data(), area.width);
         for (int x = area.left(); x < area.right(); ++x) {
             const PointF p = inv.map({x + 0.5, y + 0.5});
-            over[std::size_t(x - area.x)] = sample(src, p.x - origin.x, p.y - origin.y, mode);
+            over[std::size_t(x - area.x)] = sample(src, p.x - origin.x, p.y - origin.y, mode, gammaCorrect);
         }
         blendNormal(line.data(), over.data(), area.width, 255);
         dst.writeRect(row, line.data(), area.width);

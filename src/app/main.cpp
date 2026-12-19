@@ -11,6 +11,7 @@
 #include <zen/ui/Settings.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Widgets.h>
 #include <zen/ui/Translate.h>
 
 #include <QApplication>
@@ -123,6 +124,7 @@ int main(int argc, char* argv[]) {
         scheme, scheme == zen::ui::ColorScheme::Standard ? zen::ui::querySystemAppearance() : zen::ui::SystemAppearance{});
     zen::ui::Theme::setSystemTitleBar(parser.isSet(systemTitleBarOption));
     zen::ui::Theme::apply(resolved.kind, resolved.accent);
+    zen::ui::installAccessibleNameFallback();
 
     zen::ui::MainWindow::Options options;
     options.clientSideDecorations = !zen::ui::Theme::systemTitleBar();
@@ -147,6 +149,9 @@ int main(int argc, char* argv[]) {
     }
     if (parser.isSet(screenshotOption)) {
         scheduleScreenshot(window, parser.value(screenshotOption));
+    } else {
+        // SHELL-13: offer the recovered images after a crash
+        QTimer::singleShot(0, &window, [&window] { window.offerRecovery(); });
     }
     return QApplication::exec();
 }

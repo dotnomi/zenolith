@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <zen/ui/DisplayProfile.h>
+
 #include <zen/ui/Settings.h>
 
 #include <QDBusVariant>
@@ -17,6 +19,8 @@
 #include <memory>
 #include <vector>
 
+class QTimer;
+
 namespace zen::render {
 class CanvasView;
 }
@@ -28,6 +32,8 @@ class Effect;
 namespace zen::ui {
 
 class ActionCatalog;
+class RecoveryStore;
+struct RecoveryEntry;
 class ColorsPanel;
 class CommandBar;
 class FloatingPanel;
@@ -108,8 +114,21 @@ public:
     void applySettings(const AppSettings& settings, bool applyTheme = true);
     [[nodiscard]] const AppSettings& appSettings() const { return m_appSettings; }
     void showSettings(int page = 0);
-    /// Floating panels as separate windows (WIN-DETACH) or in the workspace.
-    void setPanelsDetached(bool detached);
+    /// Detach a floating panel as a separate window (pin) or dock it again.
+    void setPanelDetached(const QString& key, bool detached);
+    /// WIN-RESET: show all panels and dock them at their fixed position.
+    void resetPanels();
+    /// SHELL-13: offer images of a crashed session (at startup).
+    void offerRecovery();
+    /// SHELL-13: open an image from a backup (as unsaved, target = original file).
+    bool restoreImage(const RecoveryEntry& entry);
+    /// SHELL-13: write pending backups immediately (otherwise after kAutosaveDelayMs).
+    void autosaveNow();
+    /// Re-read the display profile from colord (startup, screen change, profile change).
+    void updateDisplayProfile();
+    [[nodiscard]] const DisplayProfile& displayProfile() const { return m_displayProfile; }
+    [[nodiscard]] RecoveryStore* recovery() const { return m_recovery.get(); }
+    static constexpr int kAutosaveDelayMs = 60'000;
 
 private slots:
     /// xdg-desktop-portal: the system appearance has changed (LNX-05).
@@ -135,7 +154,10 @@ private:
         double viewScale = 0; ///< 0 = never shown yet
         QPointF viewCenter;
         int listenerId = 0;
+        int recoveryKey = 0;          ///< SHELL-13
+        bool recoveryPending = false; ///< changed since the last backup
     };
+    void scheduleAutosave(OpenImage& image);
     void addDocument(std::unique_ptr<core::Document> document, const QString& path, const QString& typeId);
     void closeImage(int index);
     /// Asks about unsaved changes (and switches to that image to do so).
@@ -168,8 +190,9 @@ private:
     [[nodiscard]] QList<std::pair<QString, FloatingPanel*>> panels() const;
     void loadPanelOffsets();
     void savePanelOffsets() const;
-    static bool panelsDetachedByDefault();
-    void openPalette();
+    void loadPalette(const QString& path);
+    void showPaletteMenu(const QPoint& globalPos);
+    void showColorProfileDialog();
     void savePaletteAs();
     static QString paletteFolder();
     void updateTitle();
@@ -209,12 +232,18 @@ private:
     std::map<QString, io::PropertyValues> m_saveOptions;
     core::Size m_lastNewSize{800, 600};
     QString m_toolId;
+    QString m_previousToolId;
+    DisplayProfile m_displayProfile; ///< display profile (colord) ///< Color Picker "Switch to previous tool"
     int m_unit = 0; ///< MeasurementUnit
     bool m_resizeCursor = false;
     bool m_shown = false;
     bool m_followingMove = false;
     QHash<QString, QPoint> m_panelOffsets;
     AppSettings m_appSettings; ///< undocked panels: offset to the main window
+
+    std::unique_ptr<RecoveryStore> m_recovery;
+    QTimer* m_autosaveTimer = nullptr;
+    int m_nextRecoveryKey = 1;
 };
 
 } // namespace zen::ui

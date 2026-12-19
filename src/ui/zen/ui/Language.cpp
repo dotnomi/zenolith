@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QHash>
+#include <QLibraryInfo>
 #include <QLocale>
 #include <QSet>
 #include <QTranslator>
@@ -100,13 +101,20 @@ QString systemLanguage() {
     return availableLanguages().contains(code) ? code : QStringLiteral("en");
 }
 
+namespace {
+QString g_language = QStringLiteral("en");
+}
+
+QString currentLanguage() { return g_language; }
+
 int installLanguage(const QString& code) {
-    static TsTranslator* installed = nullptr;
-    if (installed) {
-        QCoreApplication::removeTranslator(installed);
-        delete installed;
-        installed = nullptr;
+    static QList<QTranslator*> installed; // Zenolith translation and Qt's own texts
+    g_language = QStringLiteral("en");
+    for (QTranslator* t : std::as_const(installed)) {
+        QCoreApplication::removeTranslator(t);
+        delete t;
     }
+    installed.clear();
     core::setTranslator([](const char* text) { return tx(text).toStdString(); });
     if (code == QLatin1String("en") || !availableLanguages().contains(code)) {
         return 0; // English is the source language
@@ -117,7 +125,18 @@ int installLanguage(const QString& code) {
         return 0;
     }
     QCoreApplication::installTranslator(translator);
-    installed = translator;
+    installed.append(translator);
+    // Qt's own texts (file dialog, prompts) in the same language, if installed or bundled
+    auto* qtBase = new QTranslator;
+    const QString qtName = QStringLiteral("qtbase_") + code;
+    if (qtBase->load(qtName, QLibraryInfo::path(QLibraryInfo::TranslationsPath)) ||
+        qtBase->load(qtName, QCoreApplication::applicationDirPath() + QStringLiteral("/../share/qt6/translations"))) {
+        QCoreApplication::installTranslator(qtBase);
+        installed.append(qtBase);
+    } else {
+        delete qtBase;
+    }
+    g_language = code;
     return translator->count();
 }
 

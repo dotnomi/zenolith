@@ -3,6 +3,8 @@
 #include <zen/core/Shapes.h>
 #include <zen/ui/Settings.h>
 
+#include <zen/core/Hatch.h>
+
 #include <zen/ui/Language.h>
 
 #include <QDBusArgument>
@@ -38,6 +40,7 @@ bool readBool(const QSettings& s, const QString& key, bool fallback) { return s.
 void writeToolSettings(QSettings& s, const tools::ToolSettings& t) {
     s.setValue(QStringLiteral("brushWidth"), t.brushWidth);
     s.setValue(QStringLiteral("hardness"), t.hardness);
+    s.setValue(QStringLiteral("brushSpacing"), t.brushSpacing);
     s.setValue(QStringLiteral("antialias"), t.antialias);
     s.setValue(QStringLiteral("blend"), int(t.blend));
     s.setValue(QStringLiteral("blendMode"), int(t.blendMode));
@@ -67,6 +70,13 @@ void writeToolSettings(QSettings& s, const tools::ToolSettings& t) {
     s.setValue(QStringLiteral("textRenderMode"), int(t.text.renderMode));
     s.setValue(QStringLiteral("recolorSampleSecondary"), t.recolorSampleSecondary);
     s.setValue(QStringLiteral("tolerancePremultiplied"), t.tolerancePremultiplied);
+    s.setValue(QStringLiteral("fillHatch"), t.fillHatch);
+    s.setValue(QStringLiteral("pickerAfter"), int(t.pickerAfter));
+    s.setValue(QStringLiteral("selectionSize"), int(t.selectionSize));
+    s.setValue(QStringLiteral("selectionWidth"), t.selectionWidth);
+    s.setValue(QStringLiteral("selectionHeight"), t.selectionHeight);
+    s.setValue(QStringLiteral("moveGammaCorrect"), t.moveGammaCorrect);
+    s.setValue(QStringLiteral("pressure"), t.pressure);
 }
 
 tools::ToolSettings readToolSettings(const QSettings& s) {
@@ -74,6 +84,7 @@ tools::ToolSettings readToolSettings(const QSettings& s) {
     tools::ToolSettings t;
     t.brushWidth = readInt(s, QStringLiteral("brushWidth"), d.brushWidth, 1, 2000);
     t.hardness = readInt(s, QStringLiteral("hardness"), d.hardness, 0, 100);
+    t.brushSpacing = readInt(s, QStringLiteral("brushSpacing"), d.brushSpacing, 1, 100);
     t.antialias = readBool(s, QStringLiteral("antialias"), d.antialias);
     t.blend = readEnum(s, QStringLiteral("blend"), d.blend, 3);
     t.blendMode = readEnum(s, QStringLiteral("blendMode"), d.blendMode, core::kBlendModeCount);
@@ -105,6 +116,14 @@ tools::ToolSettings readToolSettings(const QSettings& s) {
     t.text.renderMode = readEnum(s, QStringLiteral("textRenderMode"), d.text.renderMode, 3);
     t.recolorSampleSecondary = readBool(s, QStringLiteral("recolorSampleSecondary"), d.recolorSampleSecondary);
     t.tolerancePremultiplied = readBool(s, QStringLiteral("tolerancePremultiplied"), d.tolerancePremultiplied);
+    t.fillHatch = std::clamp(s.value(QStringLiteral("fillHatch"), d.fillHatch).toInt(), 0, core::kHatchCount);
+    t.pickerAfter = tools::PickerAfter(std::clamp(s.value(QStringLiteral("pickerAfter"), int(d.pickerAfter)).toInt(), 0, 2));
+    t.selectionSize =
+        tools::SelectionSize(std::clamp(s.value(QStringLiteral("selectionSize"), int(d.selectionSize)).toInt(), 0, 2));
+    t.selectionWidth = readInt(s, QStringLiteral("selectionWidth"), d.selectionWidth, 1, 65535);
+    t.selectionHeight = readInt(s, QStringLiteral("selectionHeight"), d.selectionHeight, 1, 65535);
+    t.moveGammaCorrect = s.value(QStringLiteral("moveGammaCorrect"), d.moveGammaCorrect).toBool();
+    t.pressure = s.value(QStringLiteral("pressure"), d.pressure).toBool();
     return t;
 }
 

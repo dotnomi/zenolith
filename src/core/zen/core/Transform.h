@@ -74,8 +74,10 @@ enum class Remap : std::uint8_t { FlipHorizontal, FlipVertical, Rotate90, Rotate
 enum class Interpolation : std::uint8_t { NearestNeighbor, Bilinear, Bicubic };
 
 /// Color at a position in the buffer; pixel centers lie at (i + 0.5, j + 0.5).
-/// Everything outside is transparent. Bilinear and bicubic compute premultiplied.
-[[nodiscard]] ColorBgra sample(const ImageBuffer& src, double x, double y, Interpolation mode);
+/// Everything outside is transparent. Bilinear and bicubic compute premultiplied, with
+/// `gammaCorrect` in linear light (gamma mode "Gamma corrected" of the Move tool).
+[[nodiscard]] ColorBgra sample(const ImageBuffer& src, double x, double y, Interpolation mode,
+                               bool gammaCorrect = false);
 
 /// Integer bounding box of a transformed rectangle.
 [[nodiscard]] Rect mappedBounds(const Rect& rect, const Affine& t);
@@ -83,7 +85,7 @@ enum class Interpolation : std::uint8_t { NearestNeighbor, Bilinear, Bicubic };
 /// Draws `src` (located at `origin` in the image before the transform), transformed by `t`, over `dst`,
 /// limited to `clip`. Returns the changed area.
 Rect drawTransformed(TiledSurface& dst, const Rect& clip, const ImageBuffer& src, Point origin, const Affine& t,
-                     Interpolation mode);
+                     Interpolation mode, bool gammaCorrect = false);
 
 /// Transformed selection (pixel centers), clipped to `clip`.
 [[nodiscard]] Selection transformSelection(const Selection& selection, const Affine& t, const Rect& clip);

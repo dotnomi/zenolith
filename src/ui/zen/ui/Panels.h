@@ -21,9 +21,10 @@ namespace zen::ui {
 class ActionCatalog;
 class IconButton;
 
-/// Floating panel above the canvas (SHELL-07: overlay widget).
-/// Semi-transparent, draggable, snaps to the nearest corner and fades out when the mouse
-/// leaves it.
+/// Floating panel over the canvas (SHELL-07). On Wayland an overlay widget instead of a separate window.
+/// Semi-transparent, fades out when the mouse leaves it. When docked it sits fixed at its corner
+/// of the workspace and moves along on resize; the pin button next to the X detaches it as a
+/// separate, freely movable window.
 class FloatingPanel : public QWidget {
     Q_OBJECT
 
@@ -55,6 +56,8 @@ public:
 
 signals:
     void closeRequested();
+    /// Pin button: true = detach as a separate window, false = dock again.
+    void detachRequested(bool detach);
     void geometryChangedByUser();
 
 protected:
@@ -73,6 +76,7 @@ private:
     QString m_title;
     QVBoxLayout* m_body;
     IconButton* m_close = nullptr;
+    IconButton* m_pin = nullptr;
     Corner m_corner = Corner::TopLeft;
     QPoint m_margin{16, 16};
     bool m_dragging = false;
@@ -125,6 +129,8 @@ class LayersPanel : public FloatingPanel {
     Q_OBJECT
 
 public:
+    static constexpr int kVisibleLayers = 3; ///< fixed height of the panel in layers
+
     LayersPanel(ActionCatalog& actions, QWidget* parent);
     void setDocument(core::Document* document);
     void refresh();
@@ -154,7 +160,7 @@ public:
     [[nodiscard]] QColor primaryColor() const;
     [[nodiscard]] QColor secondaryColor() const;
     /// Sets both colors; reports actual changes only.
-    void setColors(const QColor& primary, const QColor& secondary);
+    void setColors(QColor primary, QColor secondary);
     void swapColors();
     /// Opens the color dialog (DLG-COLOR) for the primary or secondary color.
     void editColor(bool primary);
@@ -173,6 +179,8 @@ signals:
     void secondaryColorChanged(const QColor& color);
     void expandedChanged(bool expanded);
     void paletteChanged();
+    /// Open the palette menu (button below the color swatches) at this screen position.
+    void paletteMenuRequested(const QPoint& globalPos);
 
 private:
     void layoutContent();
@@ -180,6 +188,8 @@ private:
 
     class SwatchPair* m_swatches;
     class PaletteGrid* m_palette;
+    QWidget* m_paletteTools;      ///< palette buttons (add color, palette menu)
+    class IconButton* m_addColor; ///< "Add color to palette": next click into the palette
     class ColorEditor* m_editor;
     QGridLayout* m_grid;
 };

@@ -13,9 +13,12 @@
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/Dialogs.h>
+#include <zen/ui/DisplayProfile.h>
 #include <zen/ui/EffectDialog.h>
 #include <zen/ui/Integration.h>
 #include <zen/ui/Panels.h>
+#include <zen/ui/Recovery.h>
+#include <zen/ui/WhatsNew.h>
 #include <zen/ui/SettingsDialog.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
@@ -24,15 +27,19 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QColorSpace>
+#include <QColorTransform>
 #include <QDropEvent>
 #include <QDragEnterEvent>
 #include <QClipboard>
 #include <QDBusConnection>
+#include <QLocale>
 #include <QMimeData>
 #include <QCloseEvent>
 #include <QFile>
 #include <QFileDialog>
 #include <QDir>
+#include <QMenu>
 #include <QUrl>
 #include <QStandardPaths>
 #include <QDesktopServices>
@@ -203,6 +210,11 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     setObjectName(QStringLiteral("mainWindow"));
     setWindowTitle(QString::fromUtf8(build::kProjectName));
     setMinimumSize(720, 480);
+    // SHELL-13: regularly back up images with unsaved changes.
+    m_recovery = std::make_unique<RecoveryStore>();
+    m_autosaveTimer = new QTimer(this);
+    m_autosaveTimer->setSingleShot(true);
+    connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::autosaveNow);
     if (m_options.clientSideDecorations) {
         setWindowFlag(Qt::FramelessWindowHint);
         setAttribute(Qt::WA_Hover);
@@ -213,20 +225,23 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     root->setSpacing(0);
     root->addWidget(m_titleBar);
 
-    auto* header = new QHBoxLayout;
-    header->setContentsMargins(0, 0, 10, 0);
-    header->setSpacing(10);
-    auto* bars = new QVBoxLayout;
-    bars->setSpacing(1);
-    bars->setContentsMargins(0, 0, 0, 3);
-    bars->addWidget(m_commandBar);
+    // At the top the command bar with the images to its right (own room for up to six), below it
+    // the tool options across the full width; if they do not fit, the bar scrolls instead of squeezing.
+    // Fixed height: whether images are open or not, the canvas below does not jump
+    auto* commandArea = new QWidget(this);
+    commandArea->setFixedHeight(std::max(m::toolbarHeight, m::imageTabHeight) + 2);
+    auto* commandRow = new QHBoxLayout(commandArea);
+    commandRow->setContentsMargins(0, 1, 10, 1);
+    commandRow->setSpacing(10);
+    commandRow->addWidget(m_commandBar, 0, Qt::AlignVCenter);
+    commandRow->addStretch(1);
+    commandRow->addWidget(m_tabs, 0, Qt::AlignVCenter);
+    root->addWidget(commandArea);
     auto* optionsRow = new QHBoxLayout;
-    optionsRow->setContentsMargins(8, 0, 0, 0);
-    optionsRow->addWidget(m_optionsBar);
-    bars->addLayout(optionsRow);
-    header->addLayout(bars, 1);
-    header->addWidget(m_tabs, 0, Qt::AlignTop);
-    root->addLayout(header);
+    optionsRow->setContentsMargins(8, 0, 10, 3);
+    m_optionsBar->setPaintsBackground(false);
+    optionsRow->addWidget(new OverflowStrip(m_optionsBar, this));
+    root->addLayout(optionsRow);
     root->addWidget(m_workspace, 1);
     root->addWidget(m_statusBar);
     updateFrameMargins();
@@ -274,10 +289,35 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     // Colors: the Colors panel and the canvas (Color Picker) keep each other up to date.
     canvas->setPrimaryColor(toBgra(m_colorsPanel->primaryColor()));
     canvas->setSecondaryColor(toBgra(m_colorsPanel->secondaryColor()));
+    // EDIT-17: remember the current palette across restarts (as in the original)
+    {
+        const QStringList saved = QSettings().value(QStringLiteral("palette/current")).toStringList();
+        QVector<QColor> colors;
+        for (const QString& name : saved) {
+            const QColor c = QColor::fromString(name);
+            if (c.isValid()) {
+                colors << c;
+            }
+        }
+        if (!colors.isEmpty()) {
+            m_colorsPanel->setPalette(colors);
+        }
+    }
+    connect(m_colorsPanel, &ColorsPanel::paletteMenuRequested, this, &MainWindow::showPaletteMenu);
+    connect(m_colorsPanel, &ColorsPanel::paletteChanged, this, [this] {
+        QStringList names;
+        for (const QColor& c : m_colorsPanel->palette()) {
+            names << c.name(QColor::HexArgb);
+        }
+        QSettings().setValue(QStringLiteral("palette/current"), names);
+    });
     connect(m_colorsPanel, &ColorsPanel::primaryColorChanged, canvas,
             [canvas](const QColor& c) { canvas->setPrimaryColor(toBgra(c)); });
     connect(m_colorsPanel, &ColorsPanel::secondaryColorChanged, canvas,
             [canvas](const QColor& c) { canvas->setSecondaryColor(toBgra(c)); });
+    connect(
+        canvas, &render::CanvasView::toolRequested, this,
+        [this](const QString& id) { setTool(id.isEmpty() ? m_previousToolId : id); }, Qt::QueuedConnection);
     connect(canvas, &render::CanvasView::primaryColorChanged, m_colorsPanel, [this](core::ColorBgra c) {
         m_colorsPanel->setColors(toQColor(c), m_colorsPanel->secondaryColor());
     });
@@ -395,6 +435,7 @@ void MainWindow::showSettings(int page) {
     hooks.apply = [this](const AppSettings& s) { applySettings(s, true); };
     hooks.currentToolSettings = [this] { return canvas()->settings(); };
     hooks.currentTool = [this] { return m_toolId; };
+    hooks.displayProfile = [this] { return m_displayProfile; };
     hooks.imageProfile = [this] {
         const core::Document* doc = document();
         if (!doc || doc->metadata().iccProfile.empty()) {
@@ -501,7 +542,6 @@ void MainWindow::bindActions() {
         const core::Rect b = m_document->selection().bounds();
         canvas()->zoomToRect({double(b.x), double(b.y), double(b.width), double(b.height)});
     });
-    a.bind(QStringLiteral("EDIT-17-OPEN"), [this] { openPalette(); });
     a.bind(QStringLiteral("EDIT-17-SAVE"), [this] { savePaletteAs(); });
     a.bind(QStringLiteral("EDIT-17-RESET"), [this] { m_colorsPanel->setPalette(defaultPalette()); });
     a.bind(QStringLiteral("EDIT-17-FOLDER"), [] {
@@ -537,7 +577,7 @@ void MainWindow::bindActions() {
             core::flattenDocument(*m_document);
         }
     });
-    // Image menu (IMG-02 … IMG-09)
+    // Image menu (IMG-03 … IMG-11)
     auto imageOp = [this](auto&& op) {
         return [this, op] {
             if (m_document && op(*m_document)) {
@@ -545,7 +585,6 @@ void MainWindow::bindActions() {
             }
         };
     };
-    a.bind(QStringLiteral("IMG-02"), imageOp([](core::Document& d) { return core::autoCrop(d); }));
     a.bind(QStringLiteral("IMG-03"), [this] { showResizeDialog(); });
     a.bind(QStringLiteral("IMG-04"), [this] { showCanvasSizeDialog(); });
     a.bind(QStringLiteral("IMG-05"),
@@ -599,6 +638,29 @@ void MainWindow::bindActions() {
     });
     a.bind(QStringLiteral("LAY-10"), layerOp([](core::Document& d) { core::moveLayer(d, 1); }));
     a.bind(QStringLiteral("LAY-11"), layerOp([](core::Document& d) { core::moveLayer(d, -1); }));
+    a.bind(QStringLiteral("LAY-18"), layerOp([](core::Document& d) { core::moveLayerTo(d, d.layerCount() - 1); }));
+    a.bind(QStringLiteral("LAY-19"), layerOp([](core::Document& d) { core::moveLayerTo(d, 0); }));
+    a.bind(QStringLiteral("LAY-13"), layerOp([](core::Document& d) { core::rotateLayer180(d); }));
+    a.bind(QStringLiteral("LAY-12"), layerOp([](core::Document& d) {
+        // Like the eye icon: history step "Layer Visibility"
+        core::LayerProperties p = core::layerProperties(d.layer(d.activeLayerIndex()));
+        p.visible = !p.visible;
+        core::commitLayerProperties(d, d.activeLayerIndex(), p);
+    }));
+    // Go to layer: only changes the active layer (no history step)
+    auto goToLayer = [this](auto&& target) {
+        return [this, target] {
+            if (m_document) {
+                const int index = std::clamp(target(*m_document), 0, m_document->layerCount() - 1);
+                m_document->setActiveLayerIndex(index);
+            }
+        };
+    };
+    a.bind(QStringLiteral("LAY-14"), goToLayer([](const core::Document& d) { return d.layerCount() - 1; }));
+    a.bind(QStringLiteral("LAY-15"), goToLayer([](const core::Document& d) { return d.activeLayerIndex() + 1; }));
+    a.bind(QStringLiteral("LAY-16"), goToLayer([](const core::Document& d) { return d.activeLayerIndex() - 1; }));
+    a.bind(QStringLiteral("LAY-17"), goToLayer([](const core::Document&) { return 0; }));
+    a.bind(QStringLiteral("IMG-11"), [this] { showColorProfileDialog(); });
     connect(m_layersPanel, &LayersPanel::layerActivated, this, [this](int i) {
         if (m_document && i != m_document->activeLayerIndex()) {
             m_document->setActiveLayerIndex(i);
@@ -636,9 +698,9 @@ void MainWindow::bindActions() {
         a.action(sid)->setChecked(true);
         a.bind(sid, [this, sid, p] { togglePanel(sid, p, m_actions->action(sid)->isChecked()); });
         connect(p, &FloatingPanel::closeRequested, this, [this, sid, p] { togglePanel(sid, p, false); });
+        connect(p, &FloatingPanel::detachRequested, this, [this, sid](bool on) { setPanelDetached(sid, on); });
     }
-    a.bind(QStringLiteral("WIN-DETACH"),
-           [this] { setPanelsDetached(m_actions->action(QStringLiteral("WIN-DETACH"))->isChecked()); });
+    a.bind(QStringLiteral("WIN-RESET"), [this] { resetPanels(); });
     for (const auto& [id, panel] : panels) {
         const QString key = QString::fromLatin1(id);
         connect(panel, &FloatingPanel::geometryChangedByUser, this, [this, key, p = panel] {
@@ -649,8 +711,11 @@ void MainWindow::bindActions() {
     }
     a.bind(QStringLiteral("DLG-ABOUT"), [this] {
         AboutDialog dialog(this);
-        dialog.exec();
+        if (dialog.exec() == AboutDialog::kShowNews) {
+            WhatsNewDialog(this).exec();
+        }
     });
+    a.bind(QStringLiteral("HELP-NEWS"), [this] { WhatsNewDialog(this).exec(); });
 }
 
 QList<std::pair<QString, FloatingPanel*>> MainWindow::panels() const {
@@ -660,14 +725,18 @@ QList<std::pair<QString, FloatingPanel*>> MainWindow::panels() const {
             {QStringLiteral("WIN-COLORS"), m_colorsPanel}};
 }
 
-void MainWindow::setPanelsDetached(bool detached) {
-    m_actions->action(QStringLiteral("WIN-DETACH"))->setChecked(detached);
-    for (const auto& [key, panel] : panels()) {
-        if (panel->isDetached() == detached) {
-            continue;
-        }
+void MainWindow::setPanelDetached(const QString& key, bool detached) {
+    FloatingPanel* panel = nullptr;
+    for (const auto& [k, p] : panels()) {
+        panel = k == key ? p : panel;
+    }
+    if (!panel) {
+        return;
+    }
+    if (panel->isDetached() != detached) {
         panel->setDetached(detached);
-        // Remembered position relative to the main window (no effect on Wayland).
+        // Detached: at the last chosen spot relative to the main window (no effect on Wayland),
+        // otherwise where it was docked.
         if (detached && m_panelOffsets.contains(key)) {
             panel->move(pos() + m_panelOffsets.value(key));
         } else if (detached) {
@@ -675,14 +744,17 @@ void MainWindow::setPanelsDetached(bool detached) {
         }
     }
     m_workspace->updatePanelShadows();
-    QSettings().setValue(QStringLiteral("panels/detached"), detached);
+    QSettings().setValue(QStringLiteral("panels/%1/detached").arg(key), detached);
 }
 
-bool MainWindow::panelsDetachedByDefault() {
-    // Separate windows as in the original where the window system allows positions (X11).
-    // On Wayland the compositor places the windows, so they are docked there.
-    return QSettings().value(QStringLiteral("panels/detached"), QGuiApplication::platformName() == QStringLiteral("xcb"))
-        .toBool();
+void MainWindow::resetPanels() {
+    m_panelOffsets.clear();
+    QSettings settings;
+    for (const auto& [key, panel] : panels()) {
+        settings.remove(QStringLiteral("panels/%1/offset").arg(key));
+        setPanelDetached(key, false);
+        togglePanel(key, panel, true);
+    }
 }
 
 void MainWindow::loadPanelOffsets() {
@@ -720,6 +792,9 @@ void MainWindow::moveEvent(QMoveEvent* event) {
 
 void MainWindow::togglePanel(const QString& actionId, FloatingPanel* panel, bool visible) {
     m_actions->action(actionId)->setChecked(visible);
+    if (visible && panel->isDetached()) {
+        setPanelDetached(actionId, false); // showing it brings the panel to its fixed position
+    }
     panel->setVisible(visible);
     if (visible) {
         panel->placeInParent();
@@ -732,6 +807,9 @@ void MainWindow::setTool(const QString& id) {
     tools::Tool* tool = m_tools.byId(id.toStdString());
     if (!tool) {
         return;
+    }
+    if (id != m_toolId && !m_toolId.isEmpty()) {
+        m_previousToolId = m_toolId;
     }
     m_toolId = id;
     canvas()->setTool(tool);
@@ -754,15 +832,19 @@ void MainWindow::addDocument(std::unique_ptr<core::Document> document, const QSt
     image->document = std::move(document);
     image->path = path;
     image->typeId = typeId;
+    image->recoveryKey = m_nextRecoveryKey++;
     core::Document* d = image->document.get();
-    image->listenerId = d->addListener([this, d](const core::DocumentChange& c) {
+    OpenImage* raw = image.get();
+    image->listenerId = d->addListener([this, d, raw](const core::DocumentChange& c) {
+        scheduleAutosave(*raw);
         if (d == m_document) {
             onDocumentChanged(c);
         } else if (ImageTab* tab = m_tabs->tab(indexOf(d))) {
             tab->scheduleThumbnailUpdate();
         }
     });
-    d->history().setListener([this, d] {
+    d->history().setListener([this, d, raw] {
+        scheduleAutosave(*raw);
         if (d == m_document) {
             onHistoryChanged();
         } else {
@@ -831,12 +913,107 @@ void MainWindow::closeImage(int index) {
     m_tabs->removeTab(index);
     image->document->removeListener(image->listenerId);
     image->document->history().setListener({});
+    if (m_recovery) {
+        m_recovery->remove(image->recoveryKey);
+    }
     m_tabs->setCurrentIndex(currentImageIndex());
     m_tabs->setVisible(!m_images.empty());
     updateActionStates();
 }
 
 void MainWindow::closeDocument() { closeImage(currentImageIndex()); }
+
+// --- Crash recovery (SHELL-13) -----------------------------------------------------------------
+
+void MainWindow::scheduleAutosave(OpenImage& image) {
+    image.recoveryPending = true;
+    if (m_recovery && m_recovery->isActive() && !m_autosaveTimer->isActive()) {
+        m_autosaveTimer->start(kAutosaveDelayMs);
+    }
+}
+
+void MainWindow::autosaveNow() {
+    const io::FileType* pdn = m_fileTypes.byId("pdn");
+    if (!m_recovery || !m_recovery->isActive() || !pdn) {
+        return;
+    }
+    if (QGuiApplication::mouseButtons() != Qt::NoButton) {
+        m_autosaveTimer->start(2000); // not in the middle of a brush stroke
+        return;
+    }
+    bool retry = false;
+    for (const auto& image : m_images) {
+        if (!image->recoveryPending) {
+            continue;
+        }
+        image->recoveryPending = false;
+        if (!image->document->isModified()) {
+            m_recovery->remove(image->recoveryKey); // back to the saved state
+        } else if (!m_recovery->save(image->recoveryKey, *image->document, *pdn, image->path, image->typeId,
+                                     imageName(*image))) {
+            image->recoveryPending = retry = true;
+        }
+    }
+    if (retry) {
+        m_autosaveTimer->start(kAutosaveDelayMs);
+    }
+}
+
+bool MainWindow::restoreImage(const RecoveryEntry& entry) {
+    const io::FileType* pdn = m_fileTypes.byId("pdn");
+    try {
+        auto document = pdn->load(io::readFile(toFsPath(entry.file)));
+        document->history().setDirty(); // unsaved: Save writes to the original file
+        const bool replacePristine = m_images.size() == 1 && m_images.front()->path.isEmpty() &&
+                                     !m_images.front()->document->isModified() &&
+                                     m_images.front()->document->history().count() == 0;
+        const QString typeId = entry.typeId.isEmpty() ? QStringLiteral("pdn") : entry.typeId;
+        addDocument(std::move(document), entry.originalPath, typeId);
+        if (replacePristine) {
+            closeImage(0);
+        }
+        scheduleAutosave(*m_current);
+        return true;
+    } catch (const std::exception& e) {
+        showError(this, tx("Image could not be recovered"),
+                  QStringLiteral("“%1”: %2").arg(entry.name, tx(e.what())));
+        return false;
+    }
+}
+
+void MainWindow::offerRecovery() {
+    if (!m_recovery) {
+        return;
+    }
+    const QList<RecoveryEntry> entries = m_recovery->orphans();
+    if (entries.isEmpty()) {
+        return;
+    }
+    QStringList lines;
+    for (const RecoveryEntry& e : entries) {
+        const QString when = QLocale().toString(e.savedAt.toLocalTime(), QLocale::ShortFormat);
+        lines << (e.originalPath.isEmpty() ? tx("• %1 (never saved), as of %2").arg(e.name, when)
+                                           : tx("• %1, as of %2\n   %3").arg(e.name, when, e.originalPath));
+    }
+    const QString intro = entries.size() == 1
+                              ? tx("%1 did not shut down properly. This image had unsaved changes and can be recovered:")
+                              : tx("%1 did not shut down properly. These images had unsaved changes and can be recovered:");
+    const int choice = showMessage(this, tx("Recover images?"),
+                                   intro.arg(QString::fromUtf8(build::kProjectName)) + QStringLiteral("\n\n") +
+                                       lines.join(u'\n'),
+                                   {tx("Restore"), tx("Discard"), tx("Later")}, 0);
+    if (choice == 0) {
+        for (const RecoveryEntry& e : entries) {
+            restoreImage(e);
+        }
+        autosaveNow(); // back up in this session first, then remove the old files
+    }
+    if (choice == 0 || choice == 1) {
+        for (const RecoveryEntry& e : entries) {
+            RecoveryStore::discard(e);
+        }
+    }
+}
 
 // --- Clipboard --------------------------------------------------------------------------------
 
@@ -1080,12 +1257,25 @@ QString MainWindow::paletteFolder() {
     return dir;
 }
 
-void MainWindow::openPalette() {
-    const QString path = QFileDialog::getOpenFileName(this, tx("Open Palette"), paletteFolder(),
-                                                      tx("Palettes (*.txt);;All Files (*)"));
-    if (path.isEmpty()) {
-        return;
+void MainWindow::showPaletteMenu(const QPoint& globalPos) {
+    // As in the original: saved palettes from the palette folder, then the three commands
+    QMenu menu(this);
+    const QFileInfoList files =
+        QDir(paletteFolder()).entryInfoList({QStringLiteral("*.txt")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
+    for (const QFileInfo& file : files) {
+        menu.addAction(file.completeBaseName(), this, [this, path = file.absoluteFilePath()] { loadPalette(path); });
     }
+    if (!files.isEmpty()) {
+        menu.addSeparator();
+    }
+    menu.addAction(m_actions->action(QStringLiteral("EDIT-17-SAVE")));
+    menu.addAction(m_actions->action(QStringLiteral("EDIT-17-FOLDER")));
+    menu.addSeparator();
+    menu.addAction(m_actions->action(QStringLiteral("EDIT-17-RESET")));
+    menu.exec(globalPos);
+}
+
+void MainWindow::loadPalette(const QString& path) {
     try {
         QVector<QColor> colors;
         for (const core::ColorBgra c : io::readPaletteFile(toFsPath(path))) {
@@ -1118,6 +1308,52 @@ void MainWindow::savePaletteAs() {
         showError(this, tx("The palette could not be saved"),
                   QStringLiteral("“%1”: %2").arg(QFileInfo(path).fileName(), tx(e.what())));
     }
+}
+
+void MainWindow::showColorProfileDialog() {
+    if (!m_document) {
+        return;
+    }
+    canvas()->commitTool();
+    const auto& icc = m_document->metadata().iccProfile;
+    const QByteArray current(reinterpret_cast<const char*>(icc.data()), qsizetype(icc.size()));
+    ColorProfileDialog dialog(current, this);
+    if (dialog.exec() != QDialog::Accepted || dialog.choice() == ColorProfileDialog::Choice::Cancel) {
+        return;
+    }
+    const QByteArray chosen = dialog.chosenProfile();
+    std::vector<std::uint8_t> bytes(chosen.cbegin(), chosen.cend());
+    if (dialog.choice() == ColorProfileDialog::Choice::Assign) {
+        core::assignColorProfile(*m_document, std::move(bytes));
+        return;
+    }
+    // Convert: transform the pixels of all layers from the old to the new profile (tile by tile)
+    const QColorSpace from = current.isEmpty() ? QColorSpace(QColorSpace::SRgb) : QColorSpace::fromIccProfile(current);
+    const QColorSpace to = chosen.isEmpty() ? QColorSpace(QColorSpace::SRgb) : QColorSpace::fromIccProfile(chosen);
+    if (!from.isValid() || !to.isValid()) {
+        showError(this, tx("Color Profile"), tx("This color profile cannot be converted (RGB matrix profiles only)."));
+        return;
+    }
+    const QColorTransform transform = from.transformationToColorSpace(to);
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    std::vector<core::Layer> layers = m_document->layers();
+    for (core::Layer& layer : layers) {
+        core::TiledSurface& surface = layer.surface;
+        for (int ty = 0; ty < surface.tilesY(); ++ty) {
+            for (int tx = 0; tx < surface.tilesX(); ++tx) {
+                if (surface.isTileEmpty(tx, ty)) {
+                    continue; // transparent stays transparent
+                }
+                core::TileData& tile = surface.mutableTile(tx, ty);
+                QImage img(reinterpret_cast<uchar*>(tile.data()), core::kTileSize, core::kTileSize,
+                           core::kTileSize * 4, QImage::Format_ARGB32);
+                img.applyColorTransform(transform);
+            }
+        }
+        surface.shareUniformTiles();
+    }
+    QApplication::restoreOverrideCursor();
+    core::convertColorProfile(*m_document, std::move(bytes), std::move(layers));
 }
 
 void MainWindow::showResizeDialog() {
@@ -1402,7 +1638,7 @@ void MainWindow::updateActionStates() {
         a.setAvailable(QString::fromLatin1(id), hasSelection);
     }
     a.setAvailable(QStringLiteral("IMG-10"), hasDoc && m_document->layerCount() > 1);
-    for (const char* id : {"IMG-02", "IMG-03", "IMG-04", "IMG-05", "IMG-06", "IMG-07", "IMG-08", "IMG-09", "LAY-01",
+    for (const char* id : {"IMG-03", "IMG-11", "IMG-04", "IMG-05", "IMG-06", "IMG-07", "IMG-08", "IMG-09", "LAY-01",
                            "LAY-03", "LAY-05", "LAY-06", "LAY-07", "LAY-08", "LAY-09"}) {
         a.setAvailable(QString::fromLatin1(id), hasDoc);
     }
@@ -1412,6 +1648,14 @@ void MainWindow::updateActionStates() {
     a.setAvailable(QStringLiteral("LAY-04"), hasDoc && active > 0);
     a.setAvailable(QStringLiteral("LAY-10"), hasDoc && active < layers - 1);
     a.setAvailable(QStringLiteral("LAY-11"), hasDoc && active > 0);
+    for (const char* id : {"LAY-14", "LAY-15", "LAY-18"}) {
+        a.setAvailable(QString::fromLatin1(id), hasDoc && active < layers - 1);
+    }
+    for (const char* id : {"LAY-16", "LAY-17", "LAY-19"}) {
+        a.setAvailable(QString::fromLatin1(id), hasDoc && active > 0);
+    }
+    a.setAvailable(QStringLiteral("LAY-12"), hasDoc);
+    a.setAvailable(QStringLiteral("LAY-13"), hasDoc);
 }
 
 // --- Files ------------------------------------------------------------------------------------
@@ -1517,39 +1761,69 @@ bool MainWindow::saveAs() {
     if (!m_document) {
         return false;
     }
-    QStringList filters;
     const io::FileType* current =
         m_current->typeId.isEmpty() ? nullptr : m_fileTypes.byId(m_current->typeId.toStdString());
     if (!current || !current->info().canSave) {
         current = m_fileTypes.byId("pdn");
     }
+    QStringList filters;
+    QList<SaveFileFilter> portalFilters;
+    std::vector<const io::FileType*> types;
+    int initial = 0;
     for (const auto& type : m_fileTypes.all()) {
         if (type->info().canSave) {
+            if (type.get() == current) {
+                initial = int(types.size());
+            }
+            types.push_back(type.get());
             filters << saveFilter(*type);
+            SaveFileFilter f{saveFilter(*type), {}};
+            for (const auto& e : type->info().extensions) {
+                f.extensions << QString::fromStdString(e);
+            }
+            portalFilters << f;
         }
     }
-    QString selected = saveFilter(*current);
+    QString selected = filters[initial];
     QString suggestion = m_current->path;
     if (suggestion.isEmpty()) {
         suggestion = tx("Untitled.") + QString::fromStdString(current->info().extensions.front());
     }
-    QString path = QFileDialog::getSaveFileName(this, tx("Save As"), suggestion,
-                                                filters.join(QStringLiteral(";;")), &selected);
+    // System dialog via the desktop portal: pinned places, network drives and desktop search
+    // stay usable, the format names appear in full. Without a portal: Qt's dialog.
+    QString path;
+    int chosen = initial;
+    const QFileInfo suggestionInfo(suggestion);
+    // Suggest the name without extension: the portal dialog does not swap it when the format changes, so
+    // ".pdn" would remain at the top although DDS is selected. The selected format's extension is added afterwards.
+    if (const auto choice = portalSaveFile(this, tx("Save As"),
+                                           suggestionInfo.isAbsolute() ? suggestionInfo.absolutePath() : QString(),
+                                           suggestionInfo.completeBaseName(), portalFilters, initial)) {
+        path = choice->path;
+        chosen = choice->filterIndex;
+    } else {
+        path = QFileDialog::getSaveFileName(this, tx("Save As"), suggestion,
+                                            filters.join(QStringLiteral(";;")), &selected);
+        chosen = std::max(0, int(filters.indexOf(selected)));
+    }
     if (path.isEmpty()) {
         return false;
     }
+    // Format changed in the dialog but the name still has the old extension: match it to the selected format
+    const QString adjusted = adjustSaveExtension(path, portalFilters, chosen, initial);
+    // The dialog only checked the name without extension: confirm overwriting the real file ourselves
+    if (adjusted != path) {
+        path = adjusted;
+        if (QFileInfo::exists(path) &&
+            showMessage(this, tx("Confirm Save As"),
+                        tx("\"%1\" already exists. Do you want to replace it?").arg(QFileInfo(path).fileName()),
+                        {tx("Replace"), tx("Cancel")}) != 0) {
+            return false;
+        }
+    }
     const io::FileType* type = m_fileTypes.byPath(toFsPath(path));
     if (!type || !type->info().canSave) {
-        // No known extension: use the format of the selected filter and append its default extension.
-        for (const auto& candidate : m_fileTypes.all()) {
-            if (saveFilter(*candidate) == selected) {
-                type = candidate.get();
-            }
-        }
-        if (!type) {
-            type = current;
-        }
-        path += QStringLiteral(".") + QString::fromStdString(type->info().extensions.front());
+        type = types[std::size_t(chosen)];
     }
     return saveTo(path, *type, true);
 }
@@ -1580,6 +1854,10 @@ bool MainWindow::saveTo(const QString& path, const io::FileType& type, bool askO
         return false;
     }
     m_document->history().setClean();
+    if (m_recovery) {
+        m_recovery->remove(m_current->recoveryKey);
+    }
+    m_current->recoveryPending = false;
     m_current->path = QFileInfo(path).absoluteFilePath();
     m_current->typeId = typeId;
     m_current->optionsChosen = true;
@@ -1593,6 +1871,9 @@ bool MainWindow::saveTo(const QString& path, const io::FileType& type, bool askO
 void MainWindow::closeEvent(QCloseEvent* event) {
     if (closeAll()) {
         savePanelOffsets();
+        if (m_recovery) {
+            m_recovery->finish(); // normal exit: do not offer recovery
+        }
         event->accept();
     } else {
         event->ignore();
@@ -1606,14 +1887,31 @@ void MainWindow::showEvent(QShowEvent* event) {
         // Only now does the canvas know its real size.
         QTimer::singleShot(0, this, [this] {
             loadPanelOffsets();
-            if (panelsDetachedByDefault()) {
-                setPanelsDetached(true);
+            QSettings settings;
+            settings.remove(QStringLiteral("panels/detached")); // old, global setting
+            for (const auto& [key, panel] : panels()) {
+                if (panel->isVisible() && settings.value(QStringLiteral("panels/%1/detached").arg(key)).toBool()) {
+                    setPanelDetached(key, true);
+                }
             }
             canvas()->setFocus(Qt::OtherFocusReason);
             canvas()->fitIfLarger();
             m_workspace->updatePanelShadows();
         });
+        // Display profile (colord): at startup, when moving to another screen and
+        // when a different profile is assigned in the system.
+        updateDisplayProfile();
+        if (QWindow* handle = windowHandle()) {
+            connect(handle, &QWindow::screenChanged, this, [this] { updateDisplayProfile(); });
+        }
+        auto* watcher = new DisplayProfileWatcher(this);
+        connect(watcher, &DisplayProfileWatcher::changed, this, [this] { updateDisplayProfile(); });
     }
+}
+
+void MainWindow::updateDisplayProfile() {
+    m_displayProfile = displayProfileFor(windowHandle() ? windowHandle()->screen() : screen());
+    canvas()->setDisplayColorSpace(m_displayProfile.space);
 }
 
 void MainWindow::changeEvent(QEvent* event) {

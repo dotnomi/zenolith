@@ -122,7 +122,8 @@ void StrokeRasterizer::cover(int x, int y, std::uint8_t coverage) {
     const TilePtr& original = m_before[static_cast<std::size_t>(index)];
     const ColorBgra base = original ? original->row(ly)[lx] : ColorBgra::transparent();
     surface.mutableTile(tx, ty).row(ly)[lx] =
-        m_painter ? m_painter(x, y, base, coverage) : applyPaint(base, m_color, coverage, m_blend, m_mode);
+        m_painter ? m_painter(x, y, base, coverage)
+                  : applyPaint(base, m_fill.hatch ? m_fill.at(x, y) : m_color, coverage, m_blend, m_mode);
 }
 
 ColorBgra StrokeRasterizer::beforePixel(int x, int y) const {
@@ -295,12 +296,16 @@ void StrokeRasterizer::revert() {
 
 // --- Fill -------------------------------------------------------------------------------------
 
+namespace {
+/// Premultiplied channels (tolerance alpha mode "Premultiplied").
+ColorBgra premul(ColorBgra c) {
+    return ColorBgra{std::uint8_t((c.b * c.a + 127) / 255), std::uint8_t((c.g * c.a + 127) / 255),
+                     std::uint8_t((c.r * c.a + 127) / 255), c.a};
+}
+} // namespace
+
 ColorBgra recolorPixel(ColorBgra base, ColorBgra sample, ColorBgra replacement, double tolerance,
                        bool premultiplied, std::uint8_t coverage) {
-    const auto premul = [](ColorBgra c) {
-        return ColorBgra{std::uint8_t((c.b * c.a + 127) / 255), std::uint8_t((c.g * c.a + 127) / 255),
-                         std::uint8_t((c.r * c.a + 127) / 255), c.a};
-    };
     const bool similar = premultiplied ? colorsSimilar(premul(base), premul(sample), tolerance)
                                        : colorsSimilar(base, sample, tolerance);
     if (!similar || coverage == 0) {
@@ -320,22 +325,23 @@ bool colorsSimilar(ColorBgra a, ColorBgra b, double tolerance) {
 }
 
 std::vector<std::uint8_t> floodMask(const std::vector<ColorBgra>& pixels, Size size, Point seed, double tolerance,
-                                    FloodMode mode) {
+                                    FloodMode mode, bool premultiplied) {
     std::vector<std::uint8_t> mask(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height), 0);
     if (!Rect::fromSize(size).contains(seed)) {
         return mask;
     }
     const auto at = [&](int x, int y) { return static_cast<std::size_t>(y) * static_cast<std::size_t>(size.width) + static_cast<std::size_t>(x); };
-    const ColorBgra target = pixels[at(seed.x, seed.y)];
+    const ColorBgra target = premultiplied ? premul(pixels[at(seed.x, seed.y)]) : pixels[at(seed.x, seed.y)];
+    const auto similar = [&](ColorBgra c) { return colorsSimilar(premultiplied ? premul(c) : c, target, tolerance); };
     if (mode == FloodMode::Global) {
         for (std::size_t i = 0; i < pixels.size(); ++i) {
-            mask[i] = colorsSimilar(pixels[i], target, tolerance) ? 1 : 0;
+            mask[i] = similar(pixels[i]) ? 1 : 0;
         }
         return mask;
     }
     // Scanline flood fill with a stack (no recursion, also for large images).
     std::vector<Point> stack{seed};
-    auto matches = [&](int x, int y) { return !mask[at(x, y)] && colorsSimilar(pixels[at(x, y)], target, tolerance); };
+    auto matches = [&](int x, int y) { return !mask[at(x, y)] && similar(pixels[at(x, y)]); };
     while (!stack.empty()) {
         const Point p = stack.back();
         stack.pop_back();
@@ -371,7 +377,7 @@ std::vector<std::uint8_t> floodMask(const std::vector<ColorBgra>& pixels, Size s
 }
 
 Rect fillMask(TiledSurface& surface, const std::vector<std::uint8_t>& mask, ColorBgra color, PaintBlend blend,
-              BlendMode mode) {
+              BlendMode mode, const PaintFill& fill) {
     Rect dirty;
     const int w = surface.width();
     for (int ty = 0; ty < surface.tilesY(); ++ty) {
@@ -391,7 +397,8 @@ Rect fillMask(TiledSurface& surface, const std::vector<std::uint8_t>& mask, Colo
                 ColorBgra* out = tile.row(y - r.top());
                 for (int x = r.left(); x < r.right(); ++x) {
                     if (row[x]) {
-                        out[x - r.left()] = applyPaint(out[x - r.left()], color, 255, blend, mode);
+                        out[x - r.left()] =
+                            applyPaint(out[x - r.left()], fill.hatch ? fill.at(x, y) : color, 255, blend, mode);
                     }
                 }
             }

@@ -56,6 +56,7 @@ public:
         m_before = doc->layer(m_layer).surface.snapshot();
         m_stepBefore = m_before;
         m_color = e.button == PointerButton::Right ? ctx.secondaryColor() : ctx.primaryColor();
+        m_otherColor = e.button == PointerButton::Right ? ctx.primaryColor() : ctx.secondaryColor();
         m_origin = {e.docX, e.docY};
         m_points.fill(m_origin);
         m_style = styleFromSettings(ctx);
@@ -136,8 +137,9 @@ private:
         core::StrokeStyle stroke;
         core::PaintBlend blend = core::PaintBlend::Normal;
         core::BlendMode mode = core::BlendMode::Normal;
+        int hatch = 0; ///< OPT-04
         friend bool operator==(const Style& a, const Style& b) {
-            return a.curve == b.curve && a.stroke.width == b.stroke.width && a.stroke.startCap == b.stroke.startCap &&
+            return a.hatch == b.hatch && a.curve == b.curve && a.stroke.width == b.stroke.width && a.stroke.startCap == b.stroke.startCap &&
                    a.stroke.endCap == b.stroke.endCap && a.stroke.dash == b.stroke.dash &&
                    a.stroke.antialias == b.stroke.antialias && a.blend == b.blend && a.mode == b.mode;
         }
@@ -154,6 +156,7 @@ private:
         st.stroke.antialias = s.antialias;
         st.blend = s.blend;
         st.mode = s.blendMode;
+        st.hatch = s.fillHatch;
         return st;
     }
 
@@ -198,6 +201,7 @@ private:
             }
         }
         core::StrokeRasterizer raster(*doc, m_layer, m_color, m_style.blend, m_style.mode);
+        raster.setFill({m_style.hatch, m_color, m_otherColor});
         const std::vector<core::PointF> pts(m_points.begin(), m_points.end());
         core::strokePolyline(raster, core::flattenCurve(m_style.curve, pts), m_style.stroke);
         const core::Rect dirty = raster.takeDirtyRect();
@@ -257,6 +261,7 @@ private:
     int m_hot = -1;
     int m_layer = 0;
     core::ColorBgra m_color;
+    core::ColorBgra m_otherColor; ///< background of the hatch
     core::PointF m_origin;
     std::array<core::PointF, 4> m_points{};
     Style m_style;

@@ -187,6 +187,7 @@ void PropertyForm::build() {
     QHash<QString, QVBoxLayout*> pages;
     if (!tabs.empty()) {
         tabWidget = new QTabWidget(this);
+        tabWidget->setAccessibleName(tx("Pages"));
         for (const QString& t : tabs) {
             auto* page = new QWidget(tabWidget);
             auto* l = new QVBoxLayout(page);

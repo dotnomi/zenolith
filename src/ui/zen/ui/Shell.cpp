@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/Shell.h>
 
+#include <zen/core/Hatch.h>
+
 #include <zen/core/Compositor.h>
 #include <zen/tools/ToolRegistry.h>
 #include <zen/tools/ZoomLevels.h>
@@ -159,6 +161,14 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
         windows->addButton(spec->icon, a);
     }
     right->addWidget(windows);
+    // Show all panels again and dock them at their fixed position
+    auto* resetPanels = new IconButton(QStringLiteral("reset"), IconButton::Variant::Ghost, m_rightGroup);
+    resetPanels->setObjectName(QStringLiteral("resetPanels"));
+    resetPanels->setButtonSize(30);
+    resetPanels->setIconSize(15);
+    resetPanels->setAction(actions.action(QStringLiteral("WIN-RESET")));
+    right->addSpacing(2);
+    right->addWidget(resetPanels);
     right->addSpacing(10);
 
     auto* settings = new IconButton(QStringLiteral("settings"), IconButton::Variant::Ghost, m_rightGroup);
@@ -473,6 +483,18 @@ void OptionsBar::addOption(tools::ToolOption option) {
         m_options->addWidget(slider, 0, Qt::AlignVCenter);
         break;
     }
+    case tools::ToolOption::Spacing: {
+        // As in the original 1–100 % ⚠︎ limits not re-measured
+        auto* slider = new OptionSlider(tx("Spacing"), 1, 100, QStringLiteral(" %"), this);
+        slider->setValue(s.brushSpacing);
+        slider->setObjectName(QStringLiteral("optionSpacing"));
+        connect(slider, &OptionSlider::valueChanged, this, [this](int v) {
+            m_settings->brushSpacing = v;
+            emit settingsChanged();
+        });
+        m_options->addWidget(slider, 0, Qt::AlignVCenter);
+        break;
+    }
     case tools::ToolOption::Antialias:
         addChoice(QString(), QStringLiteral("antialias"), {tx("Antialiasing"), tx("Antialiasing off")},
                   s.antialias ? 0 : 1, [this](int i) { m_settings->antialias = i == 0; });
@@ -506,11 +528,11 @@ void OptionsBar::addOption(tools::ToolOption option) {
                   });
         break;
     case tools::ToolOption::PickerSize: {
-        // sample sizes ⚠︎ verify against the original
-        static const QList<int> sizes = {1, 3, 5, 7, 9, 11, 21, 31, 51};
+        // Sampling sizes as in the original 5.2
+        static const QList<int> sizes = {1, 3, 5, 11, 31, 51};
         QStringList labels;
         for (int n : sizes) {
-            labels << (n == 1 ? tx("1 pixel") : QStringLiteral("%1 × %1").arg(n));
+            labels << (n == 1 ? tx("Single Pixel") : tx("%1 × %1 Pixels").arg(n));
         }
         addChoice(tx("Sampling size"), QString(), labels, std::max(0, int(sizes.indexOf(s.pickerSize))),
                   [this](int i) { m_settings->pickerSize = sizes.value(i, 1); });
@@ -554,6 +576,94 @@ void OptionsBar::addOption(tools::ToolOption option) {
         m_options->addWidget(new Divider(this), 0, Qt::AlignVCenter);
         break;
     }
+    case tools::ToolOption::FillPattern: {
+        // OPT-04 fill: solid color and the original's 53 hatch patterns, each with a preview
+        auto* chip = new Chip(this);
+        chip->setObjectName(QStringLiteral("optionFill"));
+        chip->setLabel(tx("Fill"));
+        chip->setValue(tx(core::hatchName(s.fillHatch)));
+        chip->setToolTip(tx("Fill"));
+        m_options->addWidget(chip, 0, Qt::AlignVCenter);
+        connect(chip, &QAbstractButton::clicked, this, [this, chip] {
+            QMenu menu(this);
+            const QColor ink = themed(&ThemeColors::textPrimary);
+            for (int h = 0; h <= core::kHatchCount; ++h) {
+                QImage icon(16, 16, QImage::Format_ARGB32);
+                for (int y = 0; y < 16; ++y) {
+                    for (int x = 0; x < 16; ++x) {
+                        QColor c = ink;
+                        c.setAlpha(h == 0 ? 255 : core::hatchCoverage(h, x, y));
+                        icon.setPixelColor(x, y, c);
+                    }
+                }
+                QAction* a = menu.addAction(QIcon(QPixmap::fromImage(icon)), tx(core::hatchName(h)));
+                a->setCheckable(true);
+                a->setChecked(h == m_settings->fillHatch);
+                connect(a, &QAction::triggered, this, [this, chip, h] {
+                    m_settings->fillHatch = h;
+                    chip->setValue(tx(core::hatchName(h)));
+                    emit settingsChanged();
+                });
+            }
+            menu.exec(chip->mapToGlobal(QPoint(0, chip->height() + 4)));
+        });
+        break;
+    }
+    case tools::ToolOption::SelectionSize: {
+        // As in the original 5.2: Any Size / Fixed Ratio / Fixed Size, plus width ⇄ height
+        auto* width = new OptionSpin(tx("Width"), 1, 65535, QString(), this);
+        auto* height = new OptionSpin(tx("Height"), 1, 65535, QString(), this);
+        auto* swap = new IconButton(QStringLiteral("swap"), IconButton::Variant::Ghost, this);
+        swap->setToolTip(tx("Swap width and height"));
+        width->setObjectName(QStringLiteral("optionSelectionWidth"));
+        height->setObjectName(QStringLiteral("optionSelectionHeight"));
+        swap->setObjectName(QStringLiteral("optionSelectionSwap"));
+        width->setValue(s.selectionWidth);
+        height->setValue(s.selectionHeight);
+        const auto showFields = [width, height, swap](bool on) {
+            width->setVisible(on);
+            height->setVisible(on);
+            swap->setVisible(on);
+        };
+        addChoice(QString(), QString(), {tx("Any Size"), tx("Fixed Ratio"), tx("Fixed Size")},
+                  int(s.selectionSize), [this, showFields](int i) {
+                      m_settings->selectionSize = tools::SelectionSize(i);
+                      showFields(i != 0);
+                  });
+        m_options->itemAt(m_options->count() - 1)->widget()->setObjectName(QStringLiteral("optionSelectionSize"));
+        m_options->addWidget(width, 0, Qt::AlignVCenter);
+        m_options->addWidget(swap, 0, Qt::AlignVCenter);
+        m_options->addWidget(height, 0, Qt::AlignVCenter);
+        showFields(s.selectionSize != tools::SelectionSize::Any);
+        connect(width, &OptionSpin::valueChanged, this, [this](int v) {
+            m_settings->selectionWidth = v;
+            emit settingsChanged();
+        });
+        connect(height, &OptionSpin::valueChanged, this, [this](int v) {
+            m_settings->selectionHeight = v;
+            emit settingsChanged();
+        });
+        connect(swap, &QAbstractButton::clicked, this, [width, height] {
+            const int w = width->value();
+            width->setValue(height->value());
+            height->setValue(w);
+        });
+        break;
+    }
+    case tools::ToolOption::GammaMode:
+        addChoice(tx("Gamma Mode"), QString(), {tx("Gamma Corrected"), tx("Ignore Gamma")},
+                  s.moveGammaCorrect ? 0 : 1, [this](int i) { m_settings->moveGammaCorrect = i == 0; });
+        break;
+    case tools::ToolOption::Pressure:
+        // ⚠︎ Wording: the original only shows icons (pen with/without cross)
+        addChoice(tx("Pen pressure"), QString(), {tx("On"), tx("Off")},
+                  s.pressure ? 0 : 1, [this](int i) { m_settings->pressure = i == 0; });
+        break;
+    case tools::ToolOption::PickerAfter:
+        addChoice(tx("After Click"), QString(),
+                  {tx("Do not switch tool"), tx("Switch to previous tool"), tx("Switch to Pencil tool")},
+                  int(s.pickerAfter), [this](int i) { m_settings->pickerAfter = tools::PickerAfter(i); });
+        break;
     case tools::ToolOption::ToleranceAlphaMode:
         addChoice(QString(), QString(), {tx("Premultiplied"), tx("Straight", "alpha")},
                   s.tolerancePremultiplied ? 0 : 1,
@@ -773,7 +883,7 @@ void OptionsBar::addOption(tools::ToolOption option) {
 }
 
 void OptionsBar::paintEvent(QPaintEvent* /*event*/) {
-    if (m_embedded) {
+    if (m_embedded || !m_paintsBackground) {
         return;
     }
     QPainter p(this);
@@ -853,7 +963,8 @@ void ImageTab::paintEvent(QPaintEvent* /*event*/) {
     }
     p.drawRoundedRect(r, 10, 10);
 
-    const QRectF thumbArea(8, 8, width() - 16, 38);
+    // Compact: preview on the left, name on the right, close at the right edge
+    const QRectF thumbArea(6, 6, 44, height() - 12);
     QPainterPath clip;
     clip.addRoundedRect(thumbArea, 6, 6);
     p.save();
@@ -874,22 +985,25 @@ void ImageTab::paintEvent(QPaintEvent* /*event*/) {
     p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(thumbArea, 6, 6);
 
-    p.setFont(Theme::font(tokens::font::sizeCaption, tokens::font::weightMedium));
+    p.setFont(Theme::font(tokens::font::sizeSmall, tokens::font::weightMedium));
     p.setPen(themed(&ThemeColors::textPrimary));
+    const QRectF text(thumbArea.right() + 8, 0, closeCenter().x() - 9 - thumbArea.right() - 8, height());
     const QString title = p.fontMetrics().elidedText(m_name + (m_modified ? QStringLiteral(" •") : QString()),
-                                                     Qt::ElideMiddle, width() - 10);
-    p.drawText(QRectF(5, height() - 24, width() - 10, 20), Qt::AlignCenter, title);
+                                                     Qt::ElideMiddle, int(text.width()));
+    p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, title);
 
-    // close button at the top right
-    const QPointF c(width() - 9, 9);
-    p.setPen(QPen(themed(&ThemeColors::borderSubtle), 1));
-    p.setBrush(themed(&ThemeColors::bgElevated));
-    p.drawEllipse(c, 8, 8);
+    // Close button on the right, highlighted under the mouse
+    const QPointF c = closeCenter();
+    if (underMouse()) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(themed(&ThemeColors::bgControlHover));
+        p.drawEllipse(c, 9, 9);
+    }
     paintIcon(p, QStringLiteral("close"), QRectF(c.x() - 5, c.y() - 5, 10, 10), themed(&ThemeColors::textSecondary));
 }
 
 void ImageTab::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton && QLineF(event->position(), QPointF(width() - 9, 9)).length() <= 9) {
+    if (event->button() == Qt::LeftButton && QLineF(event->position(), closeCenter()).length() <= 10) {
         emit closeRequested();
         return;
     }
@@ -938,13 +1052,23 @@ ImageTabBar::ImageTabBar(QWidget* parent)
     layout->addWidget(m_right, 0, Qt::AlignVCenter);
     connect(m_left, &QAbstractButton::clicked, this, [this] {
         m_scroll->horizontalScrollBar()->setValue(m_scroll->horizontalScrollBar()->value() - m::imageTabWidth - 6);
+        m_scrollTarget = m_scroll->horizontalScrollBar()->value();
         updateArrows();
     });
     connect(m_right, &QAbstractButton::clicked, this, [this] {
         m_scroll->horizontalScrollBar()->setValue(m_scroll->horizontalScrollBar()->value() + m::imageTabWidth + 6);
+        m_scrollTarget = m_scroll->horizontalScrollBar()->value();
         updateArrows();
     });
-    connect(m_scroll->horizontalScrollBar(), &QScrollBar::rangeChanged, this, &ImageTabBar::updateArrows);
+    connect(m_scroll->horizontalScrollBar(), &QScrollBar::rangeChanged, this, [this](int, int max) {
+        if (m_scrollTarget >= 0) {
+            m_scroll->horizontalScrollBar()->setValue(std::min(m_scrollTarget, max));
+        }
+        updateArrows();
+    });
+    // Own minimum width, otherwise the layout would adopt the fixed width of the scroll area and the
+    // bar could not shrink in a narrow window
+    setMinimumWidth(minimumSizeHint().width());
     updateArrows();
 }
 
@@ -961,16 +1085,37 @@ int ImageTabBar::addTab(const core::Document* document, const QString& name, boo
         }
     });
     connect(tab, &ImageTab::closeRequested, this, [this, tab] { emit closeRequested(int(m_tabs.indexOf(tab))); });
-    const int visible = std::min(count(), kVisibleTabs);
-    m_scroll->setFixedWidth(visible * m::imageTabWidth + (visible - 1) * 6);
-    updateArrows();
+    freeze();
+    updateWidth();
     return count() - 1;
+}
+
+/// While tabs are added or removed, width, position and scrolling change in several steps.
+/// Do not show intermediate states (the bar would flicker): repaint only once everything is in place.
+void ImageTabBar::freeze() {
+    if (m_frozen) {
+        return;
+    }
+    m_frozen = true;
+    setUpdatesEnabled(false);
+    QTimer::singleShot(0, this, [this] {
+        if (QWidget* top = window(); top && top->layout()) {
+            top->layout()->activate(); // header row distributes the new width
+        }
+        m_row->activate();
+        fitToWidth();
+        ensureVisible(m_current);
+        m_frozen = false;
+        setUpdatesEnabled(true);
+        update();
+    });
 }
 
 void ImageTabBar::removeTab(int index) {
     if (index < 0 || index >= count()) {
         return;
     }
+    freeze();
     ImageTab* tab = m_tabs.takeAt(index);
     tab->deleteLater();
     if (m_current == index) {
@@ -978,9 +1123,21 @@ void ImageTabBar::removeTab(int index) {
     } else if (m_current > index) {
         --m_current;
     }
+    updateWidth();
+}
+
+QSize ImageTabBar::sizeHint() const {
     const int visible = std::max(1, std::min(count(), kVisibleTabs));
-    m_scroll->setFixedWidth(visible * m::imageTabWidth + (visible - 1) * 6);
-    updateArrows();
+    const int arrows = count() > kVisibleTabs ? 2 * (22 + 2) : 0;
+    return {visible * m::imageTabWidth + (visible - 1) * 6 + arrows, m::imageTabHeight};
+}
+
+QSize ImageTabBar::minimumSizeHint() const { return {m::imageTabWidth + 2 * (22 + 2), m::imageTabHeight}; }
+
+/// Up to six tabs side by side; if the window is narrower, the bar shrinks and scrolls.
+void ImageTabBar::updateWidth() {
+    updateGeometry(); // report the new preferred width
+    fitToWidth();     // and fit to the current width right away
 }
 
 void ImageTabBar::setCurrentIndex(int index) {
@@ -998,16 +1155,34 @@ void ImageTabBar::updateTab(int index, const QString& name, bool modified) {
 }
 
 void ImageTabBar::ensureVisible(int index) {
-    if (ImageTab* t = tab(index)) {
-        QTimer::singleShot(0, this, [this, t] {
-            m_scroll->ensureWidgetVisible(t, 0, 0);
-            updateArrows();
-        });
+    // Compute in whole tab steps instead of widget positions: those are not set yet right after
+    // adding or resizing. Reapply on every range change.
+    if (index < 0 || index >= count()) {
+        return;
     }
+    QScrollBar* bar = m_scroll->horizontalScrollBar();
+    const int step = m::imageTabWidth + 6;
+    const int visible = std::max(1, (m_scroll->maximumWidth() + 6) / step);
+    int first = (bar->value() + step / 2) / step;
+    first = std::clamp(first, std::max(0, index - visible + 1), index);
+    first = std::clamp(first, 0, std::max(0, count() - visible));
+    m_scrollTarget = first * step;
+    bar->setValue(std::min(m_scrollTarget, bar->maximum()));
+    updateArrows();
 }
 
 void ImageTabBar::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
+    fitToWidth();
+}
+
+/// Show whole tabs only: trim the visible area to a multiple of the tab width (at most six).
+void ImageTabBar::fitToWidth() {
+    const int arrows = count() > 1 ? 2 * (22 + 2) : 0;
+    const int fit = std::max(1, (width() - arrows + 6) / (m::imageTabWidth + 6));
+    const int visible = std::max(1, std::min({count(), kVisibleTabs, fit}));
+    m_scroll->setFixedWidth(visible * m::imageTabWidth + (visible - 1) * 6);
+    ensureVisible(m_current);
     updateArrows();
 }
 
@@ -1018,6 +1193,102 @@ void ImageTabBar::updateArrows() {
     m_right->setVisible(overflow);
     m_left->setEnabled(bar->value() > 0);
     m_right->setEnabled(bar->value() < bar->maximum());
+}
+
+// --- OverflowStrip ----------------------------------------------------------------------------
+
+OverflowStrip::OverflowStrip(QWidget* content, QWidget* parent)
+    : QWidget(parent), m_content(content), m_scroll(new QScrollArea(this)),
+      m_left(new IconButton(QStringLiteral("chevronLeft"), IconButton::Variant::Ghost, this)),
+      m_right(new IconButton(QStringLiteral("chevronRight"), IconButton::Variant::Ghost, this)) {
+    setObjectName(QStringLiteral("overflowStrip"));
+    setFixedHeight(content->height() > 0 ? content->height() : content->sizeHint().height());
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    m_scroll->setWidget(content);
+    m_scroll->setWidgetResizable(true);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->viewport()->setAutoFillBackground(false);
+    m_scroll->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; }"));
+    m_scroll->viewport()->installEventFilter(this);
+    content->installEventFilter(this);
+    for (IconButton* b : {m_left, m_right}) {
+        b->setButtonSize(28);
+        b->setIconSize(14);
+        b->setAttribute(Qt::WA_Hover);
+        b->setFocusPolicy(Qt::NoFocus); // Enter/Space belong to the canvas or the options
+        b->installEventFilter(this);
+    }
+    m_left->setObjectName(QStringLiteral("overflowLeft"));
+    m_right->setObjectName(QStringLiteral("overflowRight"));
+    m_left->setToolTip(tx("More options to the left"));
+    m_right->setToolTip(tx("More options to the right"));
+    layout->addWidget(m_left, 0, Qt::AlignVCenter);
+    layout->addWidget(m_scroll, 1);
+    layout->addWidget(m_right, 0, Qt::AlignVCenter);
+    connect(m_left, &QAbstractButton::clicked, this, [this] { scrollBy(-200); });
+    connect(m_right, &QAbstractButton::clicked, this, [this] { scrollBy(200); });
+    m_hover.setInterval(16);
+    connect(&m_hover, &QTimer::timeout, this, [this] { scrollBy(m_hoverStep); });
+    connect(m_scroll->horizontalScrollBar(), &QScrollBar::rangeChanged, this, &OverflowStrip::updateArrows);
+    connect(m_scroll->horizontalScrollBar(), &QScrollBar::valueChanged, this, &OverflowStrip::updateArrows);
+    updateArrows();
+}
+
+int OverflowStrip::offset() const { return m_scroll->horizontalScrollBar()->value(); }
+
+bool OverflowStrip::overflowing() const { return m_scroll->horizontalScrollBar()->maximum() > 0; }
+
+void OverflowStrip::scrollBy(int dx) {
+    QScrollBar* bar = m_scroll->horizontalScrollBar();
+    bar->setValue(std::clamp(bar->value() + dx, 0, bar->maximum()));
+    if (bar->value() == 0 || bar->value() == bar->maximum()) {
+        m_hover.stop();
+    }
+}
+
+void OverflowStrip::updateArrows() {
+    // Never squeeze the content: minimum width = preferred width, scrolling handles the rest
+    m_content->setMinimumWidth(m_content->sizeHint().width());
+    const QScrollBar* bar = m_scroll->horizontalScrollBar();
+    const bool overflow = bar->maximum() > 0;
+    m_left->setVisible(overflow && bar->value() > 0);
+    m_right->setVisible(overflow && bar->value() < bar->maximum());
+}
+
+bool OverflowStrip::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_left || watched == m_right) {
+        if (event->type() == QEvent::Enter) {
+            m_hoverStep = watched == m_left ? -6 : 6;
+            m_hover.start();
+        } else if (event->type() == QEvent::Leave || event->type() == QEvent::Hide) {
+            m_hover.stop();
+        }
+    } else if (event->type() == QEvent::Wheel && overflowing()) {
+        const auto* wheel = static_cast<QWheelEvent*>(event);
+        const QPoint d = wheel->angleDelta();
+        scrollBy(-(std::abs(d.x()) > std::abs(d.y()) ? d.x() : d.y()) / 2);
+        return true;
+    } else if (watched == m_content && event->type() == QEvent::LayoutRequest) {
+        QTimer::singleShot(0, this, &OverflowStrip::updateArrows);
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void OverflowStrip::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    updateArrows();
+}
+
+void OverflowStrip::paintEvent(QPaintEvent* /*event*/) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(themed(&ThemeColors::bgSubtle));
+    p.drawRoundedRect(QRectF(rect()), 10, 10);
 }
 
 // --- StatusBar --------------------------------------------------------------------------------

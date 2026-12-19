@@ -103,6 +103,8 @@ public:
 
     [[nodiscard]] QWidget* wheelPart() const { return m_wheelPart; }
     [[nodiscard]] QWidget* sliderPart() const { return m_sliderPart; }
+    /// Vertical transparency bar next to the brightness bar (for views without `sliderPart`).
+    void setAlphaBarVisible(bool visible);
 
     void setColor(const QColor& color);
     [[nodiscard]] QColor color() const { return m_exact; }
@@ -124,6 +126,7 @@ private:
     QWidget* m_sliderPart;
     ColorWheel* m_wheel;
     GradientSlider* m_valueBar;
+    GradientSlider* m_alphaBar;
     QLineEdit* m_hex;
     std::array<GradientSlider*, ChannelCount> m_sliders{};
     std::array<QSpinBox*, ChannelCount> m_spins{};
@@ -139,6 +142,9 @@ public:
     explicit PaletteGrid(QWidget* parent = nullptr);
     void setColors(const QVector<QColor>& colors);
     [[nodiscard]] const QVector<QColor>& colors() const { return m_colors; }
+    /// Show only the first `rows` rows (0 = all), e.g. in the compact colors panel.
+    void setVisibleRows(int rows);
+    [[nodiscard]] int visibleRows() const { return m_visibleRows; }
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
 
@@ -152,7 +158,9 @@ protected:
 
 private:
     [[nodiscard]] int indexAt(QPointF pos) const;
+    [[nodiscard]] int shownCount() const;
     QVector<QColor> m_colors;
+    int m_visibleRows = 0;
 };
 
 /// Draw a color over a checkerboard (for semi-transparent colors).

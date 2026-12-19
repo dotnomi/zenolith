@@ -2,6 +2,7 @@
 #pragma once
 
 #include <zen/core/Document.h>
+#include <zen/core/Hatch.h>
 #include <zen/core/Selection.h>
 
 #include <cstdint>
@@ -61,6 +62,8 @@ public:
     void revert();
     [[nodiscard]] int layerIndex() const { return m_layerIndex; }
     void setPixelPainter(PixelPainter painter) { m_painter = std::move(painter); }
+    /// OPT-04: pattern instead of the solid color from the constructor.
+    void setFill(const PaintFill& fill) { m_fill = fill; }
     /// Pixel of the layer before the stroke (outside: transparent).
     [[nodiscard]] ColorBgra beforePixel(int x, int y) const;
 
@@ -73,6 +76,7 @@ private:
     PaintBlend m_blend;
     BlendMode m_mode;
     PixelPainter m_painter;
+    PaintFill m_fill; ///< hatch 0 = m_color
     Selection m_selection; ///< paint only inside the selection (empty = everywhere)
     std::vector<TilePtr> m_before;
     std::unordered_map<int, std::vector<std::uint8_t>> m_coverage; ///< per tile
@@ -101,12 +105,13 @@ enum class FloodMode : std::uint8_t { Contiguous, Global };
 
 /// Area of similar color starting at `seed` in `pixels` (width × height, row by row).
 /// Result: mask with 1 for selected pixels.
+/// `premultiplied`: tolerance alpha mode "Premultiplied" (Paint Bucket).
 [[nodiscard]] std::vector<std::uint8_t> floodMask(const std::vector<ColorBgra>& pixels, Size size, Point seed,
-                                                  double tolerance, FloodMode mode);
+                                                  double tolerance, FloodMode mode, bool premultiplied = false);
 
 /// Fills the mask on a layer with color. Returns the changed area.
 Rect fillMask(TiledSurface& surface, const std::vector<std::uint8_t>& mask, ColorBgra color, PaintBlend blend,
-              BlendMode mode = BlendMode::Normal);
+              BlendMode mode = BlendMode::Normal, const PaintFill& fill = {});
 
 /// Average color of a square (side length `size`, odd) around (x, y).
 /// `pixels` is the whole image or the layer (row by row).

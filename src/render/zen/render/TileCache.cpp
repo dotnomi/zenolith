@@ -33,15 +33,18 @@ void TileCache::setColorManagement(bool enabled, const QColorSpace& display) {
 void TileCache::updateTransform() {
     m_transform.reset();
     m_profileUnsupported = false;
-    if (!m_document || m_document->metadata().iccProfile.empty()) {
+    if (!m_document) {
         return;
     }
-    const auto& icc = m_document->metadata().iccProfile;
-    const QColorSpace source =
-        QColorSpace::fromIccProfile(QByteArray(reinterpret_cast<const char*>(icc.data()), qsizetype(icc.size())));
-    if (!source.isValid()) {
-        m_profileUnsupported = true;
-        return;
+    // Images without a profile count as sRGB, as in the original.
+    QColorSpace source(QColorSpace::SRgb);
+    if (const auto& icc = m_document->metadata().iccProfile; !icc.empty()) {
+        source =
+            QColorSpace::fromIccProfile(QByteArray(reinterpret_cast<const char*>(icc.data()), qsizetype(icc.size())));
+        if (!source.isValid()) {
+            m_profileUnsupported = true;
+            source = QColorSpace(QColorSpace::SRgb);
+        }
     }
     if (m_colorManagement && source != m_display) {
         m_transform = source.transformationToColorSpace(m_display);

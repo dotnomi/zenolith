@@ -12,6 +12,6 @@ Translator& translator() {
 
 void setTranslator(Translator t) { translator() = std::move(t); }
 
-std::string tr(const char* text) { return translator() ? translator()(text) : std::string(text); }
+std::string tr(const char* german) { return translator() ? translator()(german) : std::string(german); }
 
 } // namespace zen::core

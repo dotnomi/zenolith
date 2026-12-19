@@ -14,6 +14,52 @@ void LayerStackHistoryItem::undo(Document& document) { document.replaceLayers(m_
 
 void LayerStackHistoryItem::redo(Document& document) { document.replaceLayers(m_after, m_activeAfter); }
 
+ColorProfileHistoryItem::ColorProfileHistoryItem(std::string name, std::vector<std::uint8_t> iccBefore,
+                                                 std::vector<std::uint8_t> iccAfter, std::vector<Layer> layersBefore,
+                                                 std::vector<Layer> layersAfter, int active)
+    : m_name(std::move(name)), m_iccBefore(std::move(iccBefore)), m_iccAfter(std::move(iccAfter)),
+      m_layersBefore(std::move(layersBefore)), m_layersAfter(std::move(layersAfter)), m_active(active) {}
+
+void ColorProfileHistoryItem::apply(Document& document, const std::vector<std::uint8_t>& icc,
+                                    const std::vector<Layer>& layers) {
+    ImageMetadata metadata = document.metadata();
+    metadata.iccProfile = icc;
+    document.setMetadata(std::move(metadata));
+    if (!layers.empty()) {
+        document.replaceLayers(layers, m_active);
+    }
+    document.notifyChanged({DocumentChange::Kind::Metadata, document.bounds(), -1});
+}
+
+void ColorProfileHistoryItem::undo(Document& document) { apply(document, m_iccBefore, m_layersBefore); }
+void ColorProfileHistoryItem::redo(Document& document) { apply(document, m_iccAfter, m_layersAfter); }
+
+std::size_t ColorProfileHistoryItem::memoryUsage() const {
+    std::size_t bytes = m_iccBefore.size() + m_iccAfter.size();
+    for (const auto* layers : {&m_layersBefore, &m_layersAfter}) {
+        for (const Layer& layer : *layers) {
+            for (const auto& tile : layer.surface.snapshot()) {
+                bytes += tile ? sizeof(TileData) : 0;
+            }
+        }
+    }
+    return bytes;
+}
+
+void assignColorProfile(Document& document, std::vector<std::uint8_t> icc) {
+    auto item = std::make_unique<ColorProfileHistoryItem>("Assign Color Profile", document.metadata().iccProfile, icc);
+    item->redo(document);
+    document.history().push(std::move(item));
+}
+
+void convertColorProfile(Document& document, std::vector<std::uint8_t> icc, std::vector<Layer> converted) {
+    auto item = std::make_unique<ColorProfileHistoryItem>("Convert Color Profile", document.metadata().iccProfile, icc,
+                                                          document.layers(), std::move(converted),
+                                                          document.activeLayerIndex());
+    item->redo(document);
+    document.history().push(std::move(item));
+}
+
 std::size_t LayerStackHistoryItem::memoryUsage() const {
     // Rough upper bound: allocated tiles of both states (shared tiles counted twice).
     std::size_t bytes = 0;

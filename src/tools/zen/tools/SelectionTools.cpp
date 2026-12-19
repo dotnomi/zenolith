@@ -84,6 +84,35 @@ int hitHandle(const ToolContext& ctx, const core::Rect& r, const core::Affine& t
     return best;
 }
 
+/// Rotation zone as in the original 5.2: just outside a corner (not on the handle), up to about
+/// 30 screen pixels away ⚠︎ zone width estimated.
+bool inRotateZone(const ToolContext& ctx, const core::Rect& r, const core::Affine& t, const PointerEvent& e) {
+    if (r.isEmpty() || std::abs(t.determinant()) < 1e-9) {
+        return false;
+    }
+    const core::PointF local = t.inverted().map({e.docX, e.docY});
+    const bool inside = local.x >= r.left() && local.x <= r.right() && local.y >= r.top() && local.y <= r.bottom();
+    if (inside) {
+        return false;
+    }
+    for (int h = 0; h < 8; h += 2) {
+        const core::PointF p = t.map(handlePoint(r, h));
+        if (std::hypot(p.x - e.docX, p.y - e.docY) * ctx.scale() <= 30.0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Rotation cursor whose opening points from the frame center toward the pointer (i.e. the corner).
+CursorShape rotateCursor(const core::Rect& r, const core::Affine& t, double x, double y) {
+    const core::PointF c = t.map({(r.left() + r.right()) / 2.0, (r.top() + r.bottom()) / 2.0});
+    const bool east = x >= c.x;
+    const bool north = y < c.y;
+    return north ? (east ? CursorShape::RotateNE : CursorShape::RotateNW)
+                 : (east ? CursorShape::RotateSE : CursorShape::RotateSW);
+}
+
 /// Arrow cursor matching the handle's direction (also for a rotated frame).
 CursorShape cursorForHandle(const core::Rect& r, const core::Affine& t, int h) {
     const core::PointF c = t.map({(r.left() + r.right()) / 2.0, (r.top() + r.bottom()) / 2.0});
@@ -137,7 +166,18 @@ public:
         m_mode = modeFor(e, ctx.settings().selectionMode);
         m_startX = e.docX;
         m_startY = e.docY;
+        m_size = ctx.settings().selectionSize;
+        m_sizeW = std::max(1, ctx.settings().selectionWidth);
+        m_sizeH = std::max(1, ctx.settings().selectionHeight);
+        if (!sizable()) {
+            m_size = SelectionSize::Any;
+        }
         begin(e);
+        if (m_size == SelectionSize::FixedSize) { // the click alone creates the selection
+            m_moved = true;
+            update(e);
+            doc->setSelection(m_base.combined(shape(), m_mode));
+        }
     }
 
     void pointerMove(ToolContext& ctx, const PointerEvent& e) override {
@@ -180,6 +220,12 @@ public:
 protected:
     virtual void begin(const PointerEvent& /*e*/) {}
     virtual void update(const PointerEvent& e) = 0;
+    [[nodiscard]] virtual bool sizable() const { return false; }
+
+    // Size constraint at the start of dragging (rectangle and ellipse selection only)
+    SelectionSize m_size = SelectionSize::Any;
+    int m_sizeW = 400;
+    int m_sizeH = 300;
     [[nodiscard]] virtual core::Selection shape() const = 0;
     /// Result of a click without dragging: Replace clears the selection, otherwise it stays.
     [[nodiscard]] virtual core::Selection clickResult() const {
@@ -295,12 +341,22 @@ public:
     }
 
 protected:
+    [[nodiscard]] bool sizable() const override { return true; }
     void update(const PointerEvent& e) override {
         double x1 = std::round(e.docX);
         double y1 = std::round(e.docY);
         double x0 = std::round(m_startX);
         double y0 = std::round(m_startY);
-        if (e.modifiers.shift) {
+        if (m_size == SelectionSize::FixedSize) {
+            // Fixed size: width × height in drag direction from the start point ⚠︎ anchoring not verified
+            x1 = x0 + (e.docX >= m_startX ? m_sizeW : -m_sizeW);
+            y1 = y0 + (e.docY >= m_startY ? m_sizeH : -m_sizeH);
+        } else if (m_size == SelectionSize::FixedRatio) {
+            // Fixed ratio width : height; the longer drag direction determines the size
+            const double scale = std::max(std::abs(x1 - x0) / m_sizeW, std::abs(y1 - y0) / m_sizeH);
+            x1 = x0 + std::round((x1 >= x0 ? 1 : -1) * scale * m_sizeW);
+            y1 = y0 + std::round((y1 >= y0 ? 1 : -1) * scale * m_sizeH);
+        } else if (e.modifiers.shift) {
             const double side = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
             x1 = x0 + (x1 >= x0 ? side : -side);
             y1 = y0 + (y1 >= y0 ? side : -side);
@@ -421,7 +477,7 @@ public:
 
 /// Shared logic of "Move Selection" and "Move Selected Pixels":
 /// dragging moves, right-dragging rotates around the center, the handles scale
-/// (Shift: aspect ratio, axis or 15° steps). The content stays lifted until
+/// (Shift: aspect ratio, axis or 45° steps). The content stays lifted until
 /// "Finish" (Enter), a tool switch or an external change drops it.
 /// Every movement is recomputed from the initial state so that rotation and scaling
 /// do not accumulate errors.
@@ -470,7 +526,10 @@ public:
             }
         }
         const int handle = e.button == PointerButton::Left ? hitHandle(ctx, m_source, m_transform, e) : -1;
-        m_drag = e.button == PointerButton::Right ? Drag::Rotate : (handle >= 0 ? Drag::Scale : Drag::Move);
+        const bool rotateZone = e.button == PointerButton::Left && handle < 0 &&
+                                inRotateZone(ctx, m_source, m_transform, e);
+        m_drag = e.button == PointerButton::Right || rotateZone ? Drag::Rotate
+                                                                 : (handle >= 0 ? Drag::Scale : Drag::Move);
         m_handle = handle;
         m_button = e.button;
         m_press = {e.docX, e.docY};
@@ -479,7 +538,7 @@ public:
         captureBefore(*doc);
         if (!m_floating) {
             lift(*doc);
-            render(*doc, ctx.settings().interpolation); // lifted, but still in place
+            render(*doc, ctx.settings()); // lifted, but still in place
             m_floating = true;
             m_doc = doc;
             rememberHistory(*doc);
@@ -501,10 +560,9 @@ public:
             if (e.modifiers.shift) { // Shift: horizontal or vertical only
                 (std::abs(dx) >= std::abs(dy) ? dy : dx) = 0;
             }
-            if (m_dragStart.isIntegerTranslation()) { // pixel-exact as long as not rotated/scaled
-                dx = std::round(dx);
-                dy = std::round(dy);
-            }
+            // Always by whole pixels – this keeps rotated or scaled content on the grid as well
+            dx = std::round(dx);
+            dy = std::round(dy);
             next = core::Affine::translation(dx, dy) * m_dragStart;
             break;
         }
@@ -512,10 +570,11 @@ public:
             double angle = std::atan2(e.docY - m_pivot.y, e.docX - m_pivot.x) -
                            std::atan2(m_press.y - m_pivot.y, m_press.x - m_pivot.x);
             if (e.modifiers.shift) {
-                constexpr double step = std::numbers::pi / 12; // 15°
+                constexpr double step = std::numbers::pi / 4; // Shift: 45° steps as in the original
                 angle = std::round(angle / step) * step;
             }
             next = core::Affine::around(m_pivot, core::Affine::rotation(angle)) * m_dragStart;
+            ctx.setCursor(rotateCursor(m_source, next, e.docX, e.docY));
             break;
         }
         case Drag::Scale: {
@@ -565,14 +624,38 @@ public:
         case Drag::None:
             break;
         }
+        if (m_drag != Drag::Rotate) {
+            next = snapToPixels(next);
+        }
         if (next == m_transform) {
             return;
         }
         m_transform = next;
         m_changed = !(m_transform == m_dragStart);
         const Guard guard(m_internal);
-        render(*doc, ctx.settings().interpolation);
+        render(*doc, ctx.settings());
         ctx.setOverlayFrame(frameFor(m_source, m_transform));
+    }
+
+    /// Moving and scaling snap to the pixel grid: without rotation, the edges of the mapped
+    /// rectangle lie on whole pixels (at least 1 px). Rotated mappings stay unconstrained.
+    [[nodiscard]] core::Affine snapToPixels(const core::Affine& t) const {
+        if (t.b != 0 || t.c != 0 || m_source.isEmpty()) {
+            return t;
+        }
+        auto snap = [](double scale, double offset, double lo, double hi, double& outScale, double& outOffset) {
+            const double p0 = std::round(scale * lo + offset);
+            double p1 = std::round(scale * hi + offset);
+            if (std::abs(p1 - p0) < 1) {
+                p1 = p0 + (scale >= 0 ? 1 : -1);
+            }
+            outScale = (p1 - p0) / (hi - lo);
+            outOffset = p0 - outScale * lo;
+        };
+        core::Affine r = t;
+        snap(t.a, t.tx, m_source.left(), m_source.right(), r.a, r.tx);
+        snap(t.d, t.ty, m_source.top(), m_source.bottom(), r.d, r.ty);
+        return r;
     }
 
     void pointerUp(ToolContext& ctx, const PointerEvent& e) override {
@@ -603,7 +686,7 @@ public:
         if (!liftPasted(*doc, std::move(image))) {
             return false;
         }
-        render(*doc, ctx.settings().interpolation);
+        render(*doc, ctx.settings());
         pushHistory(*doc, historyName, "paste");
         m_floating = true;
         m_doc = doc;
@@ -620,7 +703,7 @@ public:
         const Guard guard(m_internal);
         if (m_changed) {
             m_transform = m_dragStart;
-            render(*ctx.document(), ctx.settings().interpolation);
+            render(*ctx.document(), ctx.settings());
         }
         showFrame(ctx);
     }
@@ -632,7 +715,7 @@ protected:
     [[nodiscard]] virtual core::Rect sourceRect(const core::Document& doc) const = 0;
     virtual void captureBefore(core::Document& doc) = 0;
     virtual void lift(core::Document& doc) = 0;
-    virtual void render(core::Document& doc, core::Interpolation mode) = 0;
+    virtual void render(core::Document& doc, const ToolSettings& settings) = 0;
     virtual void pushHistory(core::Document& doc, const std::string& name, const std::string& icon) = 0;
     /// Pasted image instead of lifted pixels; the layer underneath stays unchanged.
     virtual bool liftPasted(core::Document& /*doc*/, core::ImageBuffer /*image*/) { return false; }
@@ -665,7 +748,9 @@ protected:
         const core::Rect r = m_floating ? m_source : sourceRect(*doc);
         const core::Affine t = m_floating ? m_transform : core::Affine{};
         const int h = hitHandle(ctx, r, t, e);
-        ctx.setCursor(h >= 0 ? cursorForHandle(r, t, h) : CursorShape::Move);
+        ctx.setCursor(h >= 0                        ? cursorForHandle(r, t, h)
+                      : inRotateZone(ctx, r, t, e) ? rotateCursor(r, t, e.docX, e.docY)
+                                                   : CursorShape::Move);
     }
 
     struct Guard {
@@ -703,7 +788,7 @@ protected:
     core::Rect sourceRect(const core::Document& doc) const override { return doc.selection().bounds(); }
     void captureBefore(core::Document& doc) override { m_before = doc.selection(); }
     void lift(core::Document& doc) override { m_base = doc.selection(); }
-    void render(core::Document& doc, core::Interpolation /*mode*/) override {
+    void render(core::Document& doc, const ToolSettings& /*settings*/) override {
         doc.setSelection(core::transformSelection(m_base, m_transform, doc.bounds()));
     }
     void pushHistory(core::Document& doc, const std::string& name, const std::string& icon) override {
@@ -757,7 +842,7 @@ protected:
         m_lastArea = m_source;
     }
 
-    void render(core::Document& doc, core::Interpolation mode) override {
+    void render(core::Document& doc, const ToolSettings& settings) override {
         core::TiledSurface& surface = doc.layer(m_layer).surface;
         const core::Rect area = core::mappedBounds(m_source, m_transform).intersected(doc.bounds());
         const core::Rect dirty = m_lastArea.united(area).intersected(doc.bounds());
@@ -768,7 +853,8 @@ protected:
             }
         }
         // … and lay the mapped lifted content on top.
-        core::drawTransformed(surface, doc.bounds(), m_pixels, {m_source.x, m_source.y}, m_transform, mode);
+        core::drawTransformed(surface, doc.bounds(), m_pixels, {m_source.x, m_source.y}, m_transform,
+                            settings.interpolation, settings.moveGammaCorrect);
         if (!m_baseSelection.isEmpty()) {
             doc.setSelection(core::transformSelection(m_baseSelection, m_transform, doc.bounds()));
         }

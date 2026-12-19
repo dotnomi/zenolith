@@ -237,15 +237,48 @@ public:
     ColorDialog(const QString& title, const QColor& color, const QVector<QColor>& palette, QWidget* parent);
     [[nodiscard]] QColor color() const;
     void setColor(const QColor& color);
+    /// "More >>": show sliders for RGB, HSV and transparency (remembered).
+    void setExpanded(bool expanded);
+    [[nodiscard]] bool isExpanded() const;
 
 private:
     class ColorEditor* m_editor;
     class ColorComparison* m_comparison;
+    QPushButton* m_more;
 };
 
 /// DLG-SAVEOPT as in the original: on the left the settings generated from the property schema with
 /// "Defaults", on the right the preview of the encoded (and re-read) image with
 /// file size. Encoding runs in a background thread.
+/// IMG-11 "Image ▸ Color Profile" as in the original 5.2: current profile, new profile (sRGB, Adobe RGB
+/// (1998), Display P3, Rec. 2020, ProPhoto RGB or from file), save profile; Convert
+/// converts the pixels, Assign only changes the profile.
+class ColorProfileDialog : public ModernDialog {
+    Q_OBJECT
+
+public:
+    enum class Choice { Cancel, Convert, Assign };
+    ColorProfileDialog(const QByteArray& current, QWidget* parent);
+    [[nodiscard]] Choice choice() const { return m_choice; }
+    /// Chosen profile (ICC); empty = sRGB (without embedded profile).
+    [[nodiscard]] QByteArray chosenProfile() const;
+    /// Bundled profiles: name and ICC (sRGB = empty).
+    [[nodiscard]] static QList<QPair<QString, QByteArray>> builtinProfiles();
+    /// Name of a profile (empty = sRGB).
+    [[nodiscard]] static QString profileName(const QByteArray& icc);
+    void selectProfile(const QString& name); ///< for tests
+
+private:
+    void updateButtons();
+
+    QByteArray m_current;
+    class QComboBox* m_combo;
+    QPushButton* m_convert;
+    QPushButton* m_assign;
+    QList<QByteArray> m_profiles; ///< parallel to m_combo
+    Choice m_choice = Choice::Cancel;
+};
+
 class SaveOptionsDialog : public ModernDialog {
     Q_OBJECT
 
@@ -281,6 +314,8 @@ class AboutDialog : public ModernDialog {
 
 public:
     explicit AboutDialog(QWidget* parent);
+    /// Result of exec(): "What's New" chosen.
+    static constexpr int kShowNews = 2;
 };
 
 /// Memory size as text ("7.9 MB").

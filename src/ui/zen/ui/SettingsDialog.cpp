@@ -470,9 +470,7 @@ QWidget* SettingsDialog::buildColorPage() {
         changed();
     });
     v->addWidget(manage);
-    v->addWidget(note(tx("Images with an embedded color profile (e.g. Adobe RGB or Display P3) are converted to "
-                                     "sRGB for display. The image data stays unchanged, and the profile is embedded "
-                                     "again when saving."),
+    v->addWidget(note(tx("For display, images are converted from their color profile (embedded, otherwise sRGB) to the screen profile assigned in the system (colord). The image data stays unchanged, and the profile is embedded again when saving."),
                       page));
     v->addSpacing(6);
     v->addWidget(sectionTitle(tx("Status"), page));
@@ -480,10 +478,19 @@ QWidget* SettingsDialog::buildColorPage() {
     v->addWidget(note(profile.isEmpty() ? tx("ℹ The active image has no embedded color profile (sRGB).")
                                         : tx("ℹ Color profile of the active image: %1").arg(profile),
                       page));
-    v->addWidget(note(tx("ℹ %1 assumes sRGB for the screen. Colors may not be accurate if the display "
-                                     "is not also configured for sRGB mode.")
-                          .arg(QString::fromUtf8(build::kProjectName)),
-                      page));
+    const DisplayProfile display = m_hooks.displayProfile ? m_hooks.displayProfile() : DisplayProfile{};
+    QString displayText;
+    if (display.fromSystem()) {
+        displayText = tx("ℹ Screen color profile: %1").arg(display.description);
+    } else if (!display.problem.isEmpty()) {
+        displayText = tx("ℹ Screen color profile: %1 – %2").arg(display.description, display.problem);
+    } else {
+        displayText = tx("ℹ No color profile is assigned to the screen; %1 assumes sRGB. A profile can be assigned in the system settings under “Color”.")
+                          .arg(QString::fromUtf8(build::kProjectName));
+    }
+    auto* displayNote = note(displayText, page);
+    displayNote->setObjectName(QStringLiteral("displayProfileNote"));
+    v->addWidget(displayNote);
     v->addWidget(note(tx("ℹ HDR and wide color gamut displays are not supported."), page));
     v->addStretch(1);
     return page;
@@ -524,6 +531,11 @@ QWidget* SettingsDialog::buildDiagnosticsPage() {
         {tx("Translucent Windows"), yesNo(m_settings.translucentWindows)},
         {tx("Pen pressure"), yesNo(m_settings.tabletPressure)},
         {tx("Color management"), yesNo(m_settings.colorManagement)},
+        {tx("Display profile"), [this] {
+             const DisplayProfile d = m_hooks.displayProfile ? m_hooks.displayProfile() : DisplayProfile{};
+             return d.description.isEmpty() ? QStringLiteral("sRGB (assumed)")
+                                            : d.description + (d.problem.isEmpty() ? QString() : QStringLiteral(" (unsupported)"));
+         }()},
     };
     auto* tree = new QTreeWidget(page);
     tree->setObjectName(QStringLiteral("diagnostics"));

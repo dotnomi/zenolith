@@ -12,6 +12,8 @@
 #include <zen/ui/Widgets.h>
 #include <zen/ui/Translate.h>
 
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -78,7 +80,7 @@ EffectDialog::EffectDialog(const effects::Effect& effect, core::Document& docume
     setObjectName(QString::fromStdString(effect.info().id));
     setMinimumWidth(420);
     m_previewTimer.setSingleShot(true);
-    m_previewTimer.setInterval(30);
+    m_previewTimer.setInterval(10);
     connect(&m_previewTimer, &QTimer::timeout, this, &EffectDialog::startRender);
     connect(this, &QDialog::rejected, this, &EffectDialog::restore);
     build();
@@ -99,6 +101,12 @@ void EffectDialog::build() {
     }
     m_form = new PropertyForm(m_schema, m_values, sourceThumbnail(), this);
     contentLayout()->addWidget(m_form);
+    // Properties without a label (e.g. exposure): screen readers announce the effect.
+    for (QWidget* w : m_form->findChildren<QWidget*>()) {
+        if ((qobject_cast<QAbstractSlider*>(w) || qobject_cast<QAbstractSpinBox*>(w)) && w->accessibleName().isEmpty()) {
+            w->setAccessibleName(tx(m_effect.info().name));
+        }
+    }
     connect(m_form, &PropertyForm::changed, this, [this] {
         m_values = m_form->values();
         valueChanged();
@@ -406,10 +414,15 @@ void EffectDialog::setNumber(const QString& id, double value) {
 
 void EffectDialog::valueChanged() { schedulePreview(); }
 
+/// Live preview as in the original, also while dragging: a running computation is not
+/// canceled but finished and shown; after that it continues right away with the newest values.
+/// The timer only bundles closely successive changes and is not restarted,
+/// so that fast slider movements do not starve the preview.
 void EffectDialog::schedulePreview() {
     ++m_generation;
-    m_cancel = true;
-    m_previewTimer.start();
+    if (!m_rendering && !m_previewTimer.isActive()) {
+        m_previewTimer.start();
+    }
 }
 
 void EffectDialog::stopWorker() {
@@ -422,24 +435,34 @@ void EffectDialog::stopWorker() {
 void EffectDialog::startRender() {
     stopWorker();
     m_cancel = false;
+    m_rendering = true;
     const int generation = m_generation;
     // Copy values: the worker must not read anything from the dialog
     m_worker = std::thread([this, generation, values = m_values, selection = m_document.selection()] {
         core::ImageBuffer out;
-        if (effects::runEffect(m_effect, m_source, out, values, m_env, selection, &m_cancel)) {
-            QMetaObject::invokeMethod(
-                this, [this, generation, result = std::move(out)] { applyResult(generation, result); },
-                Qt::QueuedConnection);
+        const bool ok = effects::runEffect(m_effect, m_source, out, values, m_env, selection, &m_cancel);
+        if (m_cancel) {
+            return; // dialog is closing or restoring: report nothing more
         }
+        QMetaObject::invokeMethod(
+            this, [this, generation, ok, result = std::move(out)] { applyResult(generation, ok, result); },
+            Qt::QueuedConnection);
     });
 }
 
-void EffectDialog::applyResult(int generation, const core::ImageBuffer& result) {
-    if (generation != m_generation || result.size != m_source.size) {
-        return;
+void EffectDialog::applyResult(int generation, bool ok, const core::ImageBuffer& result) {
+    if (!m_rendering || generation < m_shown) {
+        return; // discarded (restored) or outdated
     }
-    core::writeLayerPixels(m_document, m_layer, result);
-    m_shown = generation;
+    m_rendering = false;
+    if (ok && result.size == m_source.size) {
+        // An intermediate state is also newer than what was shown so far
+        core::writeLayerPixels(m_document, m_layer, result);
+        m_shown = generation;
+    }
+    if (generation != m_generation) {
+        startRender(); // changed meanwhile: continue right away with the newest values
+    }
 }
 
 bool EffectDialog::waitForPreview(int timeoutMs) {
@@ -454,6 +477,7 @@ bool EffectDialog::waitForPreview(int timeoutMs) {
 void EffectDialog::restore() {
     m_previewTimer.stop();
     stopWorker();
+    m_rendering = false;
     core::TiledSurface& surface = m_document.layer(m_layer).surface;
     for (int i = 0; i < surface.tileCount(); ++i) {
         if (surface.tileAt(i) != m_before[std::size_t(i)]) {

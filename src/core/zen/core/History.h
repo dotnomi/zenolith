@@ -74,6 +74,8 @@ public:
     /// Marks the current state as saved.
     void setClean() { m_cleanPosition = m_position; }
     [[nodiscard]] bool isClean() const { return m_cleanPosition == m_position; }
+    /// No state is saved (e.g. after crash recovery).
+    void setDirty() { m_cleanPosition = -1; }
 
     void clear();
 

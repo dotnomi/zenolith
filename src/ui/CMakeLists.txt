@@ -4,7 +4,7 @@ set(ZEN_UI_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(ZEN_TOKENS_JSON "${CMAKE_CURRENT_SOURCE_DIR}/tokens.json")
 set(ZEN_TOKENS_HEADER "${ZEN_UI_GENERATED}/zen/ui/Tokens.h")
 
-# Design tokens → C++ (one source for mockups and the program).
+# Design tokens (colors, metrics, font) → C++ header.
 add_custom_command(
     OUTPUT "${ZEN_TOKENS_HEADER}"
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/gen_tokens.py"
@@ -13,10 +13,21 @@ add_custom_command(
     COMMENT "Generating design tokens"
     VERBATIM)
 
+# Changelog (changelog/) → data for Help → What's New
+file(GLOB_RECURSE ZEN_CHANGELOG_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/changelog/*.md")
+set(ZEN_CHANGELOG_CPP "${ZEN_UI_GENERATED}/zen/ui/ChangelogData.cpp")
+add_custom_command(
+    OUTPUT "${ZEN_CHANGELOG_CPP}"
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" cpp "${ZEN_CHANGELOG_CPP}"
+    DEPENDS ${ZEN_CHANGELOG_FILES} "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py"
+    COMMENT "Generating changelog"
+    VERBATIM)
+
 configure_file(zen/ui/BuildInfo.h.in "${ZEN_UI_GENERATED}/zen/ui/BuildInfo.h" @ONLY)
 
 add_library(zen_ui STATIC
     "${ZEN_TOKENS_HEADER}"
+    "${ZEN_CHANGELOG_CPP}"
     zen/ui/ActionCatalog.cpp zen/ui/ActionCatalog.h
     zen/ui/ColorEditor.cpp zen/ui/ColorEditor.h
     zen/ui/Dialogs.cpp zen/ui/Dialogs.h
@@ -36,6 +47,9 @@ add_library(zen_ui STATIC
     zen/ui/Translate.h
     zen/ui/Language.cpp zen/ui/Language.h
     zen/ui/DesktopIntegration.cpp zen/ui/DesktopIntegration.h
+    zen/ui/Recovery.cpp zen/ui/Recovery.h
+    zen/ui/DisplayProfile.cpp zen/ui/DisplayProfile.h
+    zen/ui/WhatsNew.cpp zen/ui/WhatsNew.h
     zen/ui/Widgets.cpp zen/ui/Widgets.h
 )
 target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})

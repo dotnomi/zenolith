@@ -73,6 +73,8 @@ public:
     explicit OptionsBar(QWidget* parent);
     /// Tool options edited by the bar (owned by the canvas).
     void setSettings(tools::ToolSettings* settings) { m_settings = settings; }
+    /// Inside an OverflowStrip the strip paints the background, not the options bar itself.
+    void setPaintsBackground(bool paints) { m_paintsBackground = paints; update(); }
     void setTool(const tools::ToolInfo& info);
     /// Only these options without tool chip and background (Settings ▸ Tools).
     void showOptionsOnly(const std::vector<tools::ToolOption>& options);
@@ -98,6 +100,7 @@ private:
     Chip* m_toolChip;
     class Divider* m_chipDivider = nullptr;
     bool m_embedded = false;
+    bool m_paintsBackground = true;
     QHBoxLayout* m_options;
     tools::ToolSettings* m_settings = nullptr;
     std::vector<tools::ToolInfo> m_tools;
@@ -130,6 +133,7 @@ protected:
 
 private:
     void rebuildThumbnail();
+    [[nodiscard]] QPointF closeCenter() const { return {width() - 14.0, height() / 2.0}; }
 
     const core::Document* m_document = nullptr;
     QString m_name;
@@ -153,8 +157,11 @@ public:
     void removeTab(int index);
     void setCurrentIndex(int index);
     void updateTab(int index, const QString& name, bool modified);
+    /// Room for up to kVisibleTabs tabs plus arrows; the bar may get narrower (then it scrolls).
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override;
     /// At most this many tabs are visible without scrolling.
-    static constexpr int kVisibleTabs = 5;
+    static constexpr int kVisibleTabs = 6;
 
 signals:
     void currentChanged(int index);
@@ -165,6 +172,9 @@ protected:
 
 private:
     void updateArrows();
+    void updateWidth();
+    void fitToWidth();
+    void freeze();
     void ensureVisible(int index);
 
     QScrollArea* m_scroll;
@@ -174,6 +184,36 @@ private:
     IconButton* m_right;
     QList<ImageTab*> m_tabs;
     int m_current = -1;
+    bool m_frozen = false;
+    int m_scrollTarget = -1; ///< desired scroll position, even while the area is still growing
+};
+
+/// Horizontal strip whose content is never squeezed: if it does not fit, arrows appear on the
+/// left/right. Hovering moves the content along, a click jumps a step, the mouse wheel scrolls.
+/// Holds the tool options (SHELL-03) so long bars such as for shapes do not collapse.
+class OverflowStrip : public QWidget {
+    Q_OBJECT
+
+public:
+    OverflowStrip(QWidget* content, QWidget* parent);
+    [[nodiscard]] int offset() const;
+    [[nodiscard]] bool overflowing() const;
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    void updateArrows();
+    void scrollBy(int dx);
+
+    QWidget* m_content;
+    QScrollArea* m_scroll;
+    IconButton* m_left;
+    IconButton* m_right;
+    QTimer m_hover;
+    int m_hoverStep = 0;
 };
 
 /// Unit of measurement for rulers and status bar (VIEW-08).

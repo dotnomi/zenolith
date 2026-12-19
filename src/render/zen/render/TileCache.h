@@ -24,10 +24,11 @@ public:
     /// Color-managed display: convert pixels from the image profile (ICC in the document,
     /// else sRGB) to the display color space. The image data itself stays unchanged.
     void setColorManagement(bool enabled, const QColorSpace& display);
-    /// true while converting (profile present, readable and not sRGB).
+    /// true if conversion is active (image and display profiles differ).
     [[nodiscard]] bool colorManaged() const { return m_transform.has_value(); }
     /// Qt cannot process the document profile (e.g. LUT-based) ⚠︎
     [[nodiscard]] bool profileUnsupported() const { return m_profileUnsupported; }
+    [[nodiscard]] const QColorSpace& displayColorSpace() const { return m_display; }
 
     [[nodiscard]] static int levelSpan(int level) { return core::kTileSize << level; }
     [[nodiscard]] int tilesX(int level) const;

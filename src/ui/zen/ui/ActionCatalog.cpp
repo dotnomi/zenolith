@@ -45,7 +45,7 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"FILE-04", "From Scanner or Camera…", "", ""},
         {"FILE-05", "&Save", "Ctrl+S", "save"},
         {"FILE-06", "Save &As…", "Ctrl+Shift+S", ""},
-        {"FILE-07", "Save All", "", ""},
+        {"FILE-07", "Save All", "Ctrl+Alt+S", ""},
         {"FILE-08", "&Print…", "Ctrl+P", ""},
         {"FILE-09", "&Close", "Ctrl+W", ""},
         {"FILE-10", "Close All", "", ""},
@@ -70,11 +70,9 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"EDIT-13", "&Erase Selection", "Del", "delete"},
         {"EDIT-14", "&Fill Selection", "Backspace", ""},
         {"EDIT-15", "&Invert Selection", "Ctrl+I", ""},
-        {"EDIT-16", "Offset Selection…", "", ""},
-        {"EDIT-17-OPEN", "Open…", "", ""},
-        {"EDIT-17-SAVE", "Save As…", "", ""},
-        {"EDIT-17-RESET", "Reset to Default", "", ""},
-        {"EDIT-17-FOLDER", "Open Palettes Folder", "", ""},
+                        {"EDIT-17-SAVE", "Save Current Palette As…", "", ""},
+        {"EDIT-17-RESET", "Reset to Default Palette", "", ""},
+        {"EDIT-17-FOLDER", "Open Palettes Folder…", "", ""},
         // View
         {"VIEW-01", "Zoom &In", "Ctrl++", "plus"},
         {"VIEW-02", "Zoom &Out", "Ctrl+-", "minus"},
@@ -87,30 +85,38 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"VIEW-08-IN", "Inches", "", "", true},
         {"VIEW-08-CM", "Centimeters", "", "", true},
         {"VIEW-09", "Full Screen", "F11", "", true}, // shortcut ⚠︎ Linux convention
-        {"WIN-DETACH", "Windows Outside the Main Window", "", "", true},
+        {"WIN-RESET", "Reset Window Positions", "", "reset"},
         // Image
         {"IMG-01", "Crop to Se&lection", "Ctrl+Shift+X", "crop"},
-        {"IMG-02", "Auto Crop", "", "autoCrop"},
-        {"IMG-03", "&Resize…", "Ctrl+R", "resize"},
+                {"IMG-03", "&Resize…", "Ctrl+R", "resize"},
         {"IMG-04", "Canvas Si&ze…", "Ctrl+Shift+R", "canvasSize"},
         {"IMG-05", "Flip &Horizontal", "", "flipH"},
         {"IMG-06", "Flip &Vertical", "", "flipV"},
         {"IMG-07", "Rotate 90° Clockwise", "Ctrl+H", "rotateCW"},
         {"IMG-08", "Rotate 90° Counter-clockwise", "Ctrl+G", "rotateCCW"},
         {"IMG-09", "Rotate 180°", "Ctrl+J", "rotate180"},
-        {"IMG-10", "&Flatten", "Ctrl+Shift+F", ""},
+        {"IMG-11", "Color Profile…", "", "winColors"},
+        {"IMG-10", "&Flatten", "Ctrl+Shift+F", "merge"},
         // Layers
         {"LAY-01", "&Add New Layer", "Ctrl+Shift+N", "layerAdd"},
         {"LAY-02", "&Delete Layer", "Ctrl+Shift+Del", "delete"},
         {"LAY-03", "D&uplicate Layer", "Ctrl+Shift+D", "copy"},
         {"LAY-04", "&Merge Layer Down", "Ctrl+M", "merge"},
+        {"LAY-12", "Toggle Layer Visibility", "Ctrl+,", "eye"},
         {"LAY-05", "&Import from File…", "", "import"},
-        {"LAY-06", "Flip Layer Horizontal", "", "flipH"},
-        {"LAY-07", "Flip Layer Vertical", "", "flipV"},
-        {"LAY-08", "Rotate / Zoom…", "Ctrl+Shift+Z", "rotateCW"},
+        {"LAY-06", "Flip Horizontal", "", "flipH"},
+        {"LAY-07", "Flip Vertical", "", "flipV"},
+        {"LAY-13", "Rotate 180°", "", "rotate180"},
+        {"LAY-08", "Rotate / Zoom…", "Ctrl+Shift+Z", "zoom"},
         {"LAY-09", "Layer &Properties…", "F4", "properties"},
-        {"LAY-10", "Move Layer &Up", "", "arrowUp"},
-        {"LAY-11", "Move Layer Dow&n", "", "arrowDown"},
+        {"LAY-14", "Go to Top Layer", "Ctrl+Alt+PgUp", ""},
+        {"LAY-15", "Go to Layer Above", "Alt+PgUp", ""},
+        {"LAY-16", "Go to Layer Below", "Alt+PgDown", ""},
+        {"LAY-17", "Go to Bottom Layer", "Ctrl+Alt+PgDown", ""},
+        {"LAY-18", "Move Layer to Top", "Ctrl+Alt+Shift+PgUp", ""},
+        {"LAY-10", "Move Layer Up", "Alt+Shift+PgUp", "arrowUp"},
+        {"LAY-11", "Move Layer Dow&n", "Alt+Shift+PgDown", "arrowDown"},
+        {"LAY-19", "Move Layer to Bottom", "Ctrl+Alt+Shift+PgDown", ""},
         {"FX-MISC-01", "Repeat", "Ctrl+F", ""},
         // Windows & Help (title bar)
         {"WIN-TOOLS", "Tools", "F5", "winTools", true},
@@ -119,6 +125,7 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
         {"WIN-COLORS", "Colors", "F8", "winColors", true},
         {"WIN-SETTINGS", "Settings…", "", "settings"},
         {"HELP-01", "Help", "F1", "help"},
+        {"HELP-NEWS", "What's New …", "", ""},
         {"DLG-ABOUT", "About Zenolith…", "", ""},
         };
         // Adjustments and effects from the original's catalog (zen_effects)
@@ -134,29 +141,31 @@ const std::vector<ActionSpec>& ActionCatalog::actionSpecs() {
 
 const std::vector<MenuSpec>& ActionCatalog::menuSpecs() {
     static const std::vector<MenuSpec> kMenus = {
+        // Structure, texts and order as in the original 5.2 (parity audit, phase 7)
         {"&File",
          {act("FILE-01"), act("FILE-02"), sub("Open Recent", {act("FILE-03-CLEAR")}),
           sub("Acquire", {act("FILE-04")}), sep(), act("FILE-05"), act("FILE-06"), act("FILE-07"), sep(),
-          act("FILE-08"), sep(), act("FILE-09"), act("FILE-10"), sep(), act("FILE-11")}},
+          act("FILE-08"), sep(), act("FILE-09"), sep(), act("FILE-11")}},
         {"&Edit",
-         {act("EDIT-01"), act("EDIT-02"), sep(), act("EDIT-03"), act("EDIT-04"), act("EDIT-05"), act("EDIT-06"),
-          act("EDIT-07"), act("EDIT-08"), act("EDIT-09"),
+         {act("EDIT-01"), act("EDIT-02"), sep(), act("EDIT-03"), act("EDIT-04"), act("EDIT-05"), act("EDIT-07"),
+          act("EDIT-08"), act("EDIT-09"), sep(), act("EDIT-06"),
           sub("Paste Selection",
               {act("EDIT-10-REPLACE"), act("EDIT-10-UNION"), act("EDIT-10-EXCLUDE"), act("EDIT-10-INTERSECT"),
                act("EDIT-10-XOR")}),
-          sep(), act("EDIT-11"), act("EDIT-12"), sep(), act("EDIT-13"), act("EDIT-14"), act("EDIT-15"),
-          act("EDIT-16"), sep(),
-          sub("Palette", {act("EDIT-17-OPEN"), act("EDIT-17-SAVE"), act("EDIT-17-RESET"), act("EDIT-17-FOLDER")})}},
+          sep(), act("EDIT-13"), act("EDIT-14"), act("EDIT-15"), act("EDIT-11"), act("EDIT-12")}},
         {"&View",
          {act("VIEW-01"), act("VIEW-02"), act("VIEW-03"), act("VIEW-04"), act("VIEW-05"), sep(), act("VIEW-06"),
-          act("VIEW-07"), sub("Units", {act("VIEW-08-PX"), act("VIEW-08-IN"), act("VIEW-08-CM")}), sep(),
-          act("VIEW-09"), act("WIN-DETACH")}},
+          act("VIEW-07"), sep(), act("VIEW-08-PX"), act("VIEW-08-IN"), act("VIEW-08-CM"), sep(),
+          // DEVIATION: additional (Linux): full screen
+          act("VIEW-09")}},
         {"&Image",
-         {act("IMG-01"), act("IMG-02"), sep(), act("IMG-03"), act("IMG-04"), sep(), act("IMG-05"), act("IMG-06"), sep(),
-          act("IMG-07"), act("IMG-08"), act("IMG-09"), sep(), act("IMG-10")}},
+         {act("IMG-01"), act("IMG-03"), act("IMG-04"), sep(), act("IMG-05"), act("IMG-06"), sep(), act("IMG-07"),
+          act("IMG-08"), act("IMG-09"), sep(), act("IMG-11"), sep(), act("IMG-10")}},
         {"&Layers",
-         {act("LAY-01"), act("LAY-02"), act("LAY-03"), act("LAY-04"), act("LAY-05"), sep(), act("LAY-06"),
-          act("LAY-07"), act("LAY-08"), sep(), act("LAY-09"), sep(), act("LAY-10"), act("LAY-11")}},
+         {act("LAY-01"), act("LAY-02"), act("LAY-03"), act("LAY-04"), act("LAY-12"), sep(), act("LAY-05"), sep(),
+          act("LAY-06"), act("LAY-07"), act("LAY-13"), act("LAY-08"), sep(), act("LAY-14"), act("LAY-15"),
+          act("LAY-16"), act("LAY-17"), sep(), act("LAY-18"), act("LAY-10"), act("LAY-11"), act("LAY-19"), sep(),
+          act("LAY-09")}},
         {"&Adjustments", effectMenuItems("Adjustments")},
         {"Effe&cts", [] {
              std::vector<MenuItemSpec> items = {act("FX-MISC-01"), sep()};
@@ -238,8 +247,10 @@ void ActionCatalog::addItems(QMenu* menu, const std::vector<MenuItemSpec>& items
                             }
                         });
                     }
-                    if (files.isEmpty()) {
-                        sub->addAction(tx("(Empty)"))->setEnabled(false);
+                    if (files.isEmpty()) { // as in the original 5.2
+
+                        sub->addAction(tx("(None)"))->setEnabled(false);
+                        return;
                     }
                     sub->addSeparator();
                     sub->addAction(action(QStringLiteral("FILE-03-CLEAR")));
@@ -266,6 +277,7 @@ QMenu* ActionCatalog::createHelpMenu(QWidget* parent) const {
     auto* menu = new QMenu(parent);
     menu->addAction(action(QStringLiteral("HELP-01")));
     menu->addSeparator();
+    menu->addAction(action(QStringLiteral("HELP-NEWS")));
     menu->addAction(action(QStringLiteral("DLG-ABOUT")));
     return menu;
 }

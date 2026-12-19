@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <cstdint>
+
 #include <zen/core/Document.h>
 #include <zen/core/Gradient.h>
 #include <zen/core/Shapes.h>
@@ -36,7 +38,9 @@ struct PointerEvent {
     double pressure = 1.0; ///< pen pressure 0 … 1 (mouse: 1)
 };
 
-enum class CursorShape { Arrow, Crosshair, ZoomIn, ZoomOut, OpenHand, ClosedHand, Move, SizeHor, SizeVer, SizeFDiag, SizeBDiag, Rotate, Text };
+enum class CursorShape { Arrow, Crosshair, ZoomIn, ZoomOut, OpenHand, ClosedHand, Move, SizeHor, SizeVer, SizeFDiag, SizeBDiag,
+                         RotateNE, RotateSE, RotateSW, RotateNW, ///< rotate at the respective corner
+                         Text };
 
 struct RectF {
     double x = 0;
@@ -115,16 +119,24 @@ enum class SampleSource { Layer, Image };
 
 /// Tool options. The values apply across tools as in the
 /// original: the brush width of Paintbrush and Eraser is the same setting ⚠︎.
+/// Color Picker, "After click" (as in the original 5.2).
+enum class PickerAfter : std::uint8_t { Keep, PreviousTool, Pencil };
+
+/// Size constraint of the rectangle and ellipse selection as in the original 5.2.
+enum class SelectionSize : std::uint8_t { Any, FixedRatio, FixedSize };
+
 struct ToolSettings {
     int brushWidth = 2;                                  ///< OPT-02, pixels
     int hardness = 75;                                   ///< OPT-03, percent
+    int brushSpacing = 15;                               ///< Paintbrush "Spacing": dab spacing in % of the brush size
     bool antialias = true;                               ///< OPT-05
     core::PaintBlend blend = core::PaintBlend::Normal;   ///< OPT-06: overwrite or blend according to blendMode
     core::BlendMode blendMode = core::BlendMode::Normal; ///< OPT-06: blend mode (all layer blend modes)
     core::FloodMode floodMode = core::FloodMode::Contiguous; ///< OPT-07
     int tolerance = 50;                                  ///< OPT-08, percent
     SampleSource sampling = SampleSource::Layer;         ///< OPT-09
-    int pickerSize = 1;                                  ///< Color Picker: side length (1, 3, 5, …)
+    int pickerSize = 1;                                  ///< Color Picker: side length (1, 3, 5, 11, 31, 51)
+    PickerAfter pickerAfter = PickerAfter::Keep;         ///< Color Picker: "After click"
     core::SelectionMode selectionMode = core::SelectionMode::Replace; ///< OPT-01
     core::Interpolation interpolation = core::Interpolation::Bicubic; ///< move tools
     core::GradientType gradientType = core::GradientType::Linear;     ///< gradient
@@ -139,6 +151,12 @@ struct ToolSettings {
     TextStyle text;                                                   ///< Text tool
     bool recolorSampleSecondary = false; ///< Recolor: sampling "Secondary color" instead of "Once"
     bool tolerancePremultiplied = true;  ///< tolerance alpha mode: premultiplied / straight
+    int fillHatch = 0;                   ///< OPT-04 fill pattern: 0 = solid color, otherwise hatch (core/Hatch.h)
+    SelectionSize selectionSize = SelectionSize::Any; ///< rectangle/ellipse selection: size constraint
+    int selectionWidth = 400;             ///< width for fixed size or ratio ⚠︎ default read off the original
+    int selectionHeight = 300;
+    bool moveGammaCorrect = true;         ///< moving: gamma mode "Gamma corrected" (otherwise ignore)
+    bool pressure = true;                 ///< use pen pressure (Paintbrush, Eraser, Clone Stamp, Recolor)
 
     [[nodiscard]] core::BrushShape brush() const {
         return {double(brushWidth), hardness / 100.0, antialias};
@@ -173,6 +191,12 @@ enum class ToolOption {
     TextAlign,
     RecolorSampling,    ///< sampling: once / secondary color
     ToleranceAlphaMode, ///< premultiplied / straight
+    FillPattern,        ///< OPT-04 fill pattern
+    PickerAfter,        ///< Color Picker: tool after the click
+    Spacing,            ///< Paintbrush: dab spacing
+    SelectionSize,      ///< all sizes / fixed ratio / fixed size with width and height
+    GammaMode,          ///< moving: gamma corrected / ignore gamma
+    Pressure,           ///< pen pressure on / off
 };
 
 /// What a tool needs from the canvas. The canvas (render) implements it.
@@ -204,6 +228,8 @@ public:
     [[nodiscard]] virtual TextLayout layoutText(const TextRequest& /*request*/) { return {}; }
     /// Caret as a vertical line in image coordinates; nullopt hides it.
     virtual void setOverlayCaret(std::optional<std::array<core::PointF, 2>> /*line*/) {}
+    /// Switch tools (Color Picker "After click"); empty ID = previous tool.
+    virtual void requestTool(const std::string& /*id*/) {}
 };
 
 struct ToolInfo {

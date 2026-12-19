@@ -50,6 +50,9 @@ public:
     [[nodiscard]] tools::Tool* tool() const { return m_tool; }
     void setColors(const CanvasColors& colors);
     void setOptions(const CanvasOptions& options);
+    /// Color space of the screen (colord); invalid = sRGB.
+    void setDisplayColorSpace(const QColorSpace& space);
+    [[nodiscard]] const QColorSpace& displayColorSpace() const { return m_cache.displayColorSpace(); }
     /// Is the current image currently shown color-managed?
     [[nodiscard]] bool colorManaged() const { return m_cache.colorManaged(); }
     [[nodiscard]] const CanvasOptions& options() const { return m_options; }
@@ -103,6 +106,7 @@ public:
     core::ColorBgra secondaryColor() const override { return m_secondary; }
     void setPrimaryColor(core::ColorBgra color) override;
     void setSecondaryColor(core::ColorBgra color) override;
+    void requestTool(const std::string& id) override { emit toolRequested(QString::fromStdString(id)); }
     /// After the tool options changed (redraw the brush preview).
     void settingsChanged();
 
@@ -116,6 +120,8 @@ signals:
     void cursorLeft();
     void primaryColorChanged(core::ColorBgra color);
     void secondaryColorChanged(core::ColorBgra color);
+    /// A tool wants to switch (empty = previous tool).
+    void toolRequested(const QString& id);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -167,6 +173,7 @@ private:
     int m_panelRadius = 12;
     CanvasColors m_colors;
     CanvasOptions m_options;
+    QColorSpace m_display = QColorSpace(QColorSpace::SRgb); // screen profile
     class QTimer* m_autoScrollTimer = nullptr;
     std::optional<QPointF> m_dragPos; ///< last mouse position while a button is pressed (viewport)
     Qt::MouseButtons m_dragButtons;

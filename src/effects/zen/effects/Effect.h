@@ -16,7 +16,7 @@ namespace zen::effects {
 /// Menu an entry belongs to: "Adjustments" or a submenu of "Effects".
 struct EffectInfo {
     std::string id;          ///< stable, e.g. "gaussian-blur"
-    std::string inventoryId; ///<, z. B. "FX-BLUR-03"
+    std::string inventoryId; ///< feature ID, e.g. "FX-BLUR-03"
     std::string name;        ///< name without "…"; also the history entry
     std::string category;    ///< "Adjustments" or submenu, e.g. "Blurs"
     bool hasDialog = true;   ///< menu text with "…"

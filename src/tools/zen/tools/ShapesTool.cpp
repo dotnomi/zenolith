@@ -64,7 +64,7 @@ public:
         m_outlineColor = right ? ctx.secondaryColor() : ctx.primaryColor();
         m_fillColor = right ? ctx.primaryColor() : ctx.secondaryColor();
         m_style = styleFromSettings(ctx);
-        m_origin = {e.docX, e.docY};
+        m_origin = {std::round(e.docX), std::round(e.docY)}; // shapes lie on the pixel grid
         m_a = m_b = m_origin;
         m_drag = Drag::New;
         m_button = e.button;
@@ -82,7 +82,7 @@ public:
             }
             return;
         }
-        const core::PointF p{e.docX, e.docY};
+        const core::PointF p{std::round(e.docX), std::round(e.docY)}; // snap to the pixel grid
         switch (m_drag) {
         case Drag::New: {
             double dx = p.x - m_origin.x;
@@ -101,14 +101,14 @@ public:
             break;
         }
         case Drag::Move: {
-            const double dx = p.x - m_grab.x;
-            const double dy = p.y - m_grab.y;
+            const double dx = std::round(e.docX - m_grab.x); // by whole pixels
+            const double dy = std::round(e.docY - m_grab.y);
             m_a = {m_grabA.x + dx, m_grabA.y + dy};
             m_b = {m_grabB.x + dx, m_grabB.y + dy};
             break;
         }
         case Drag::Handle:
-            resizeTo(p);
+            resizeTo(p, e.modifiers.shift);
             break;
         case Drag::None:
             break;
@@ -154,8 +154,9 @@ private:
         core::StrokeStyle stroke;
         core::PaintBlend blend = core::PaintBlend::Normal;
         core::BlendMode mode = core::BlendMode::Normal;
+        int hatch = 0; ///< OPT-04
         friend bool operator==(const Style& a, const Style& b) {
-            return a.kind == b.kind && a.drawType == b.drawType && a.stroke.width == b.stroke.width &&
+            return a.hatch == b.hatch && a.kind == b.kind && a.drawType == b.drawType && a.stroke.width == b.stroke.width &&
                    a.stroke.dash == b.stroke.dash && a.stroke.antialias == b.stroke.antialias && a.blend == b.blend &&
                    a.mode == b.mode;
         }
@@ -171,6 +172,7 @@ private:
         st.stroke.antialias = s.antialias;
         st.blend = s.blend;
         st.mode = s.blendMode;
+        st.hatch = s.fillHatch;
         return st;
     }
 
@@ -198,7 +200,9 @@ private:
         }
     }
 
-    void resizeTo(core::PointF p) {
+    /// Drag a handle; with Shift the shape stays square: at a corner the opposite corner stays
+    /// fixed, at an edge the center of the other direction.
+    void resizeTo(core::PointF p, bool square) {
         double x0 = std::min(m_grabA.x, m_grabB.x), x1 = std::max(m_grabA.x, m_grabB.x);
         double y0 = std::min(m_grabA.y, m_grabB.y), y1 = std::max(m_grabA.y, m_grabB.y);
         switch (m_handle) {
@@ -211,6 +215,34 @@ private:
         case 6: x0 = p.x; y1 = p.y; break;
         case 7: x0 = p.x; break;
         default: break;
+        }
+        if (square) {
+            const double w = x1 - x0;
+            const double h = y1 - y0;
+            const double side = (m_handle == 1 || m_handle == 5)   ? std::abs(h)
+                                : (m_handle == 3 || m_handle == 7) ? std::abs(w)
+                                                                   : std::max(std::abs(w), std::abs(h));
+            const double sw = std::copysign(side, w == 0 ? 1.0 : w);
+            const double sh = std::copysign(side, h == 0 ? 1.0 : h);
+            switch (m_handle) {
+            case 0: x0 = x1 - sw; y0 = y1 - sh; break;
+            case 2: x1 = x0 + sw; y0 = y1 - sh; break;
+            case 4: x1 = x0 + sw; y1 = y0 + sh; break;
+            case 6: x0 = x1 - sw; y1 = y0 + sh; break;
+            case 1: case 5: { // width follows height, centered
+                const double cx = std::round((x0 + x1) / 2);
+                x0 = cx - std::floor(side / 2);
+                x1 = x0 + side;
+                break;
+            }
+            case 3: case 7: { // height follows width, centered
+                const double cy = std::round((y0 + y1) / 2);
+                y0 = cy - std::floor(side / 2);
+                y1 = y0 + side;
+                break;
+            }
+            default: break;
+            }
         }
         m_a = {x0, y0};
         m_b = {x1, y1};
@@ -255,11 +287,14 @@ private:
             const core::ColorBgra fill =
                 m_style.drawType == core::ShapeDrawType::Filled ? m_outlineColor : m_fillColor;
             core::StrokeRasterizer raster(*doc, m_layer, fill, m_style.blend, m_style.mode);
+            // Hatch: foreground = color of the area, background = the other color ⚠︎
+            raster.setFill({m_style.hatch, fill, fill == m_outlineColor ? m_fillColor : m_outlineColor});
             raster.addPolygons(polys, m_style.stroke.antialias);
             dirty = dirty.united(raster.takeDirtyRect());
         }
         if (m_style.drawType != core::ShapeDrawType::Filled) {
             core::StrokeRasterizer raster(*doc, m_layer, m_outlineColor, m_style.blend, m_style.mode);
+            raster.setFill({m_style.hatch, m_outlineColor, m_fillColor});
             for (const auto& poly : polys) {
                 if (poly.size() < 2) {
                     continue;

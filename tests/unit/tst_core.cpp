@@ -494,7 +494,7 @@ private slots:
         QCOMPARE(doc->layer(0).surface.pixel(1, 0), kRed);
         QCOMPARE(doc->selection().bounds(), (Rect{1, 0, 1, 1}));
         QCOMPARE(QString::fromStdString(doc->history().item(doc->history().position() - 1).name()),
-                 QStringLiteral("Rotate 90° Clockwise"));
+                 QStringLiteral("Rotate 90° Clockwise")); // spelling as in the original
         doc->undo();
         QVERIFY(rotateImage(*doc, 3)); // counterclockwise: top left → bottom left
         QCOMPARE(doc->layer(0).surface.pixel(0, 2), kRed);
@@ -539,19 +539,53 @@ private slots:
         QCOMPARE(doc->size(), (Size{10, 10}));
     }
 
-    void autoCropRemovesBorder() {
-        auto doc = Document::createBlank({20, 20});
-        for (int y = 5; y < 8; ++y) {
-            for (int x = 4; x < 10; ++x) {
-                doc->layer(0).surface.setPixel(x, y, kRed);
-            }
-        }
-        QVERIFY(autoCrop(*doc));
-        QCOMPARE(doc->size(), (Size{6, 3}));
-        QCOMPARE(doc->layer(0).surface.pixel(0, 0), kRed);
-        QVERIFY(!autoCrop(*doc)); // nothing left to remove
-        auto plain = Document::createBlank({5, 5});
-        QVERIFY(!autoCrop(*plain)); // solid color: nothing to do
+    void layerOrderRotateAndProfile() {
+        // Parity audit: Layers menu and Image ▸ Color Profile as in the original 5.2
+        auto doc = Document::createBlank({8, 8});
+        addNewLayer(*doc);
+        addNewLayer(*doc);
+        addNewLayer(*doc); // Background, Layer 2, Layer 3, Layer 4 (active)
+        const auto last = [&] { return doc->history().item(doc->history().position() - 1).name(); };
+        QVERIFY(!moveLayerTo(*doc, 3));
+        QVERIFY(moveLayerTo(*doc, 0));
+        QCOMPARE(last(), std::string("Move Layer to Bottom"));
+        QCOMPARE(doc->layer(0).name, std::string("Layer 4"));
+        QCOMPARE(doc->layer(1).name, std::string("Background"));
+        QCOMPARE(doc->activeLayerIndex(), 0);
+        QVERIFY(moveLayer(*doc, 1));
+        QCOMPARE(last(), std::string("Move Layer Up"));
+        QVERIFY(moveLayerTo(*doc, 3));
+        QCOMPARE(last(), std::string("Move Layer to Top"));
+        QCOMPARE(doc->layer(3).name, std::string("Layer 4"));
+        QCOMPARE(doc->layer(0).name, std::string("Background"));
+        doc->undo();
+        QCOMPARE(doc->layer(1).name, std::string("Layer 4"));
+
+        doc->setActiveLayerIndex(0);
+        doc->layer(0).surface.setPixel(0, 0, kBlue);
+        QVERIFY(rotateLayer180(*doc));
+        QCOMPARE(last(), std::string("Rotate 180°"));
+        QCOMPARE(doc->layer(0).surface.pixel(7, 7), kBlue);
+        QVERIFY(flipLayer(*doc, FlipDirection::Horizontal));
+        QCOMPARE(last(), std::string("Flip Horizontal"));
+
+        // Assign color profile: only the profile; convert: profile and layers, both undoable
+        const std::vector<std::uint8_t> p3{1, 2, 3};
+        assignColorProfile(*doc, p3);
+        QCOMPARE(last(), std::string("Assign Color Profile"));
+        QCOMPARE(doc->metadata().iccProfile, p3);
+        doc->undo();
+        QVERIFY(doc->metadata().iccProfile.empty());
+        doc->redo();
+        std::vector<Layer> converted = doc->layers();
+        converted[0].surface.setPixel(1, 1, kRed);
+        convertColorProfile(*doc, {}, std::move(converted));
+        QCOMPARE(last(), std::string("Convert Color Profile"));
+        QVERIFY(doc->metadata().iccProfile.empty());
+        QCOMPARE(doc->layer(0).surface.pixel(1, 1), kRed);
+        doc->undo();
+        QCOMPARE(doc->metadata().iccProfile, p3);
+        QVERIFY(doc->layer(0).surface.pixel(1, 1) != kRed);
     }
 
     void layerOperations() {

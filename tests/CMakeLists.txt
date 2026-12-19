@@ -38,4 +38,6 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME logo_generated
                  COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/gen_logo.py" --check)
     endif()
+    add_test(NAME changelog_valid
+             COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" check)
 endif()

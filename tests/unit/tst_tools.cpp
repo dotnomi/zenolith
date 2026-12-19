@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for the tool catalog, registry and zoom levels.
+#include <zen/core/Transform.h>
+#include <zen/core/Hatch.h>
 #include <zen/core/Document.h>
 #include <zen/core/Selection.h>
 #include <zen/core/SelectionOperations.h>
@@ -33,7 +35,9 @@ public:
     zen::core::ColorBgra secondaryColor() const override { return secondary; }
     void setPrimaryColor(zen::core::ColorBgra c) override { primary = c; }
     void setSecondaryColor(zen::core::ColorBgra c) override { secondary = c; }
+    void requestTool(const std::string& id) override { requestedTools.push_back(id); }
 
+    std::vector<std::string> requestedTools;
     zen::core::Document* doc = nullptr;
     ToolSettings toolSettings;
     zen::core::ColorBgra primary = zen::core::ColorBgra::black();
@@ -45,7 +49,8 @@ public:
         scrolledX += dx;
         scrolledY += dy;
     }
-    void setCursor(CursorShape) override {}
+    void setCursor(CursorShape shape) override { cursor = shape; }
+    CursorShape cursor = CursorShape::Arrow;
     void setOverlayRect(std::optional<RectF> r) override { overlay = r; }
     void setOverlayFrame(std::optional<OverlayFrame> f) override { frame = f; }
     void setOverlayHandles(std::optional<OverlayHandles> h) override { handles = h; }
@@ -244,6 +249,55 @@ private slots:
         tool->commit(ctx);
         QVERIFY(!ctx.frame.has_value());
         QCOMPARE(doc->history().count(), 4); // no separate finish entry
+    }
+
+    void shapesSnapAndSquareResize() {
+        // Shapes snap to the pixel grid; Shift while resizing keeps the shape square
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* tool = registry.byId("shapes");
+        auto doc = zen::core::Document::createBlank({200, 200});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        tool->activate(ctx);
+        auto corners = [&] { return ctx.frame->corners; };
+        auto onGrid = [&] {
+            for (const auto& c : corners()) {
+                if (c.x != std::round(c.x) || c.y != std::round(c.y)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        tool->pointerDown(ctx, at(10.3, 10.6));
+        tool->pointerMove(ctx, at(50.7, 30.2));
+        tool->pointerUp(ctx, at(50.7, 30.2));
+        QVERIFY(onGrid());
+        QCOMPARE(corners()[0].x, 10.0);
+        QCOMPARE(corners()[2].y, 30.0);
+        tool->pointerDown(ctx, at(30, 20)); // move by 3.4 / 1.6 → 3 / 2
+        tool->pointerMove(ctx, at(33.4, 21.6));
+        tool->pointerUp(ctx, at(33.4, 21.6));
+        QVERIFY(onGrid());
+        QCOMPARE(corners()[0].x, 13.0);
+        QCOMPARE(corners()[0].y, 13.0); // 11 + 2
+        // Bottom-right corner (54, 32) with Shift: square, top left stays
+        tool->pointerDown(ctx, at(54, 32));
+        tool->pointerMove(ctx, mod(at(70.4, 40.2), false, true));
+        tool->pointerUp(ctx, mod(at(70.4, 40.2), false, true));
+        auto c = corners();
+        QCOMPARE(c[0].x, 13.0);
+        QCOMPARE(c[0].y, 13.0);
+        QCOMPARE(c[2].x - c[0].x, c[2].y - c[0].y);
+        QCOMPARE(c[2].x - c[0].x, 57.0); // max(70 − 13, 40 − 13)
+        // right edge with Shift: height follows the width
+        tool->pointerDown(ctx, at(70, (c[0].y + c[2].y) / 2));
+        tool->pointerMove(ctx, mod(at(60, 40), false, true));
+        tool->pointerUp(ctx, mod(at(60, 40), false, true));
+        c = corners();
+        QCOMPARE(c[2].x - c[0].x, 47.0);
+        QCOMPARE(c[2].y - c[0].y, 47.0);
+        QVERIFY(onGrid());
+        tool->commit(ctx);
     }
 
     void cloneStampAndRecolor() {
@@ -453,7 +507,308 @@ private slots:
         bucket->pointerDown(ctx, at(20, 2)); // all white pixels
         QCOMPARE(s.pixel(29, 9), ctx.primary);
         QCOMPARE(s.pixel(0, 0), zen::core::ColorBgra::fromRgba(0, 255, 0));
-        QCOMPARE(doc->history().count(), 2);
+        QCOMPARE(doc->history().count(), 3); // Paint Bucket, Finish Paint Bucket, Paint Bucket
+        QCOMPARE(doc->history().item(1).name(), std::string("Finish Paint Bucket"));
+    }
+
+    void bucketStaysEditable() {
+        // As in the original 5.2: options and the origin still apply after filling until it is finished.
+        auto doc = zen::core::Document::createBlank({30, 10});
+        auto& s = doc->layer(0).surface;
+        for (int y = 0; y < 10; ++y) {
+            s.setPixel(15, y, zen::core::ColorBgra::fromRgba(200, 200, 200)); // light dividing line
+        }
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.primary = zen::core::ColorBgra::fromRgba(255, 0, 0);
+        ctx.toolSettings.tolerance = 0;
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* bucket = registry.byId("paint-bucket");
+        bucket->pointerDown(ctx, at(2, 2));
+        bucket->pointerUp(ctx, at(2, 2));
+        QCOMPARE(s.pixel(20, 2), zen::core::ColorBgra::white());
+
+        ctx.toolSettings.tolerance = 40; // line is now within the tolerance
+        bucket->settingsChanged(ctx);
+        QCOMPARE(s.pixel(15, 2), ctx.primary);
+        QCOMPARE(s.pixel(20, 2), ctx.primary);
+        ctx.toolSettings.tolerance = 0;
+        bucket->settingsChanged(ctx);
+        QCOMPARE(s.pixel(20, 2), zen::core::ColorBgra::white());
+        QCOMPARE(s.pixel(2, 2), ctx.primary);
+
+        ctx.primary = zen::core::ColorBgra::fromRgba(0, 0, 255); // color applies afterwards too
+        bucket->settingsChanged(ctx);
+        QCOMPARE(s.pixel(2, 2), ctx.primary);
+
+        // Drag the handle to the other side: the left half turns white again
+        bucket->pointerDown(ctx, at(2.5, 2.5));
+        bucket->pointerMove(ctx, at(22.5, 2.5));
+        bucket->pointerUp(ctx, at(22.5, 2.5));
+        QCOMPARE(s.pixel(2, 2), zen::core::ColorBgra::white());
+        QCOMPARE(s.pixel(22, 2), ctx.primary);
+        const auto name = [&](int fromEnd) { return doc->history().item(doc->history().count() - fromEnd).name(); };
+        QCOMPARE(name(1), std::string("Move Origin"));
+        QCOMPARE(name(2), std::string("Change Color"));
+        QCOMPARE(name(3), std::string("Change Tolerance"));
+        QVERIFY(bucket->commit(ctx));
+        QCOMPARE(name(1), std::string("Finish Paint Bucket"));
+        const int steps = doc->history().count();
+        bucket->settingsChanged(ctx); // finished: nothing more
+        QCOMPARE(doc->history().count(), steps);
+    }
+
+    void bucketHatchFill() {
+        // OPT-04: patterns as in the original 5.2 (read off black on white): foreground = primary color,
+        // background = secondary color, pattern origin = image origin.
+        auto doc = zen::core::Document::createBlank({32, 16});
+        auto& s = doc->layer(0).surface;
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.primary = zen::core::ColorBgra::black();
+        ctx.secondary = zen::core::ColorBgra::white();
+        ctx.toolSettings.tolerance = 0;
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* bucket = registry.byId("paint-bucket");
+        const auto gray = [](int v) { return zen::core::ColorBgra::fromRgba(std::uint8_t(v), std::uint8_t(v), std::uint8_t(v)); };
+
+        ctx.toolSettings.fillHatch = 1; // Horizontal: only row 0 of 8
+        bucket->pointerDown(ctx, at(3, 3));
+        QCOMPARE(s.pixel(5, 0), gray(0));
+        QCOMPARE(s.pixel(5, 8), gray(0));
+        QCOMPARE(s.pixel(5, 1), gray(255));
+        doc->history().undo(*doc);
+
+        ctx.toolSettings.fillHatch = 3; // descending diagonals, antialiased in the original
+        bucket->pointerDown(ctx, at(3, 3));
+        QCOMPARE(s.pixel(7, 0), gray(22));
+        QCOMPARE(s.pixel(0, 0), gray(191));
+        QCOMPARE(s.pixel(0, 1), gray(22)); // core of the diagonal
+        QCOMPARE(s.pixel(3, 0), gray(255));
+        doc->history().undo(*doc);
+
+        ctx.toolSettings.fillHatch = 50; // checkerboard (small)
+        ctx.primary = zen::core::ColorBgra::fromRgba(255, 0, 0);
+        ctx.secondary = zen::core::ColorBgra::fromRgba(0, 0, 255);
+        bucket->pointerDown(ctx, at(3, 3));
+        QCOMPARE(s.pixel(0, 0), ctx.secondary); // 2 × 2 squares, starts with the background
+        QCOMPARE(s.pixel(2, 0), ctx.primary);
+        QCOMPARE(s.pixel(0, 1), ctx.primary);
+        QCOMPARE(s.pixel(8, 0), ctx.secondary);
+        QCOMPARE(zen::core::hatchName(53), "Solid Diamond");
+    }
+
+    void brushSpacing() {
+        // "Spacing" 100 %: single dabs spaced at the brush size; 15 %: continuous stroke.
+        auto run = [](int spacing) {
+            auto doc = zen::core::Document::createBlank({80, 20});
+            FakeContext ctx;
+            ctx.doc = doc.get();
+            ctx.toolSettings.brushWidth = 6;
+            ctx.toolSettings.hardness = 100;
+            ctx.toolSettings.brushSpacing = spacing;
+            const ToolRegistry registry = ToolRegistry::createDefault();
+            Tool* brush = registry.byId("paintbrush");
+            brush->pointerDown(ctx, at(10.5, 10.5));
+            brush->pointerMove(ctx, at(40.5, 10.5));
+            brush->pointerMove(ctx, at(70.5, 10.5));
+            brush->pointerUp(ctx, at(70.5, 10.5));
+            return doc;
+        };
+        const auto dotted = run(100);
+        const auto& d = dotted->layer(0).surface;
+        QCOMPARE(d.pixel(10, 10), zen::core::ColorBgra::black()); // dabs at 10.5 / 16.5 / 22.5 …
+        QCOMPARE(d.pixel(16, 10), zen::core::ColorBgra::black());
+        // At 100 % the dabs only touch: next to the center line a gap remains between them
+        QCOMPARE(d.pixel(13, 8), zen::core::ColorBgra::white());
+        QCOMPARE(d.pixel(43, 8), zen::core::ColorBgra::white());
+        const auto solid = run(15);
+        for (int x = 10; x <= 70; ++x) {
+            QCOMPARE(solid->layer(0).surface.pixel(x, 10), zen::core::ColorBgra::black());
+            QCOMPARE(solid->layer(0).surface.pixel(x, 8), zen::core::ColorBgra::black());
+        }
+    }
+
+    void selectionSizeModes() {
+        // Rectangle select "Fixed Size" and "Fixed Ratio" (original 5.2)
+        auto doc = zen::core::Document::createBlank({200, 200});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* rect = registry.byId("rectangle-select");
+        ctx.toolSettings.selectionSize = SelectionSize::FixedSize;
+        ctx.toolSettings.selectionWidth = 40;
+        ctx.toolSettings.selectionHeight = 30;
+        rect->pointerDown(ctx, at(10, 10));
+        rect->pointerUp(ctx, at(10, 10)); // one click is enough
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{10, 10, 40, 30}));
+        zen::core::deselect(*doc);
+        rect->pointerDown(ctx, at(100, 100));
+        rect->pointerMove(ctx, at(90, 95)); // toward the top left
+        rect->pointerUp(ctx, at(90, 95));
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{60, 70, 40, 30}));
+        zen::core::deselect(*doc);
+        ctx.toolSettings.selectionSize = SelectionSize::FixedRatio;
+        ctx.toolSettings.selectionWidth = 4;
+        ctx.toolSettings.selectionHeight = 3;
+        rect->pointerDown(ctx, at(0, 0));
+        rect->pointerMove(ctx, at(80, 10));
+        rect->pointerUp(ctx, at(80, 10));
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{0, 0, 80, 60}));
+        // Lasso has no size constraint: a click selects nothing
+        zen::core::deselect(*doc);
+        ctx.toolSettings.selectionSize = SelectionSize::FixedSize;
+        Tool* lasso = registry.byId("lasso-select");
+        lasso->pointerDown(ctx, at(5, 5));
+        lasso->pointerUp(ctx, at(5, 5));
+        QVERIFY(doc->selection().isEmpty());
+    }
+
+    void pressureAndEraserOptions() {
+        // Pen pressure off: full width despite low pressure
+        auto run = [](bool pressure) {
+            auto doc = zen::core::Document::createBlank({40, 20});
+            FakeContext ctx;
+            ctx.doc = doc.get();
+            ctx.toolSettings.brushWidth = 10;
+            ctx.toolSettings.hardness = 100;
+            ctx.toolSettings.pressure = pressure;
+            const ToolRegistry registry = ToolRegistry::createDefault();
+            Tool* brush = registry.byId("paintbrush");
+            PointerEvent e = at(20.5, 10.5);
+            e.pressure = 0.2;
+            brush->pointerDown(ctx, e);
+            brush->pointerUp(ctx, e);
+            return doc->layer(0).surface.pixel(24, 10);
+        };
+        QCOMPARE(run(true), zen::core::ColorBgra::white()); // 2 px wide
+        QCOMPARE(run(false), zen::core::ColorBgra::black());
+
+        // Eraser with fill pattern (hatch 1: rows 0 and 8) erases only the pattern dots
+        auto doc = zen::core::Document::createBlank({20, 20});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        ctx.toolSettings.brushWidth = 30;
+        ctx.toolSettings.hardness = 100;
+        ctx.toolSettings.fillHatch = 1;
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* eraser = registry.byId("eraser");
+        eraser->pointerDown(ctx, at(10, 10));
+        eraser->pointerUp(ctx, at(10, 10));
+        QCOMPARE(int(doc->layer(0).surface.pixel(5, 8).a), 0);
+        QCOMPARE(int(doc->layer(0).surface.pixel(5, 5).a), 255);
+    }
+
+    void moveSnapsToPixelGrid() {
+        // Moving and scaling snap to whole pixels (also after scaling)
+        auto doc = zen::core::Document::createBlank({100, 100});
+        zen::core::changeSelection(*doc, zen::core::Selection::fromRect({10, 10, 20, 20}), "Rectangle Select", "");
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* move = registry.byId("move-pixels");
+        // Drag the bottom-right handle (30,30) to 41.3 / 37.6
+        move->pointerDown(ctx, at(30, 30));
+        move->pointerMove(ctx, at(41.3, 37.6));
+        move->pointerUp(ctx, at(41.3, 37.6));
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{10, 10, 31, 28}));
+        // then move by 5.4 / 2.7
+        move->pointerDown(ctx, at(20, 20));
+        move->pointerMove(ctx, at(25.4, 22.7));
+        move->pointerUp(ctx, at(25.4, 22.7));
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{15, 13, 31, 28}));
+        move->commit(ctx);
+    }
+
+    void moveSelectionStaysOnGrid() {
+        // Move selection: only by whole pixels, also after a rotation; the frame stays on the grid
+        auto doc = zen::core::Document::createBlank({200, 200});
+        zen::core::changeSelection(*doc, zen::core::Selection::fromRect({50, 50, 40, 20}), "Rectangle Select", "");
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* move = registry.byId("move-selection");
+        move->pointerDown(ctx, at(60, 60));
+        move->pointerMove(ctx, at(63.4, 61.7));
+        QVERIFY(ctx.frame);
+        for (const auto& c : ctx.frame->corners) {
+            QCOMPARE(c.x, std::round(c.x));
+            QCOMPARE(c.y, std::round(c.y));
+        }
+        move->pointerUp(ctx, at(63.4, 61.7));
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{53, 52, 40, 20}));
+        // rotate (Shift: 45°), then move: the offset stays integral
+        move->pointerDown(ctx, at(108, 37)); // outside the top-right corner (93, 52): rotation zone
+        move->pointerMove(ctx, mod(at(120, 75), false, true));
+        move->pointerUp(ctx, mod(at(120, 75), false, true));
+        const auto before = ctx.frame->corners;
+        QVERIFY(std::abs(before[0].y - before[1].y) > 1); // actually rotated
+        move->pointerDown(ctx, at(73, 62));
+        move->pointerMove(ctx, at(78.6, 64.3));
+        move->pointerUp(ctx, at(78.6, 64.3));
+        const auto after = ctx.frame->corners;
+
+        for (int i = 0; i < 4; ++i) {
+            const double dx = after[std::size_t(i)].x - before[std::size_t(i)].x;
+            const double dy = after[std::size_t(i)].y - before[std::size_t(i)].y;
+            QCOMPARE(dx, std::round(dx));
+            QCOMPARE(dy, std::round(dy));
+        }
+    }
+
+    void moveRotatesOutsideCorners() {
+        // Left-dragging just outside a corner rotates (original 5.2); Shift snaps in 45° steps
+        auto doc = zen::core::Document::createBlank({100, 100});
+        zen::core::changeSelection(*doc, zen::core::Selection::fromRect({40, 40, 20, 20}), "Rectangle Select", "");
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* move = registry.byId("move-pixels");
+        move->pointerMove(ctx, at(65, 35)); // outside the top-right corner
+        QCOMPARE(ctx.cursor, CursorShape::RotateNE); // opening points to the corner
+        move->pointerMove(ctx, at(35, 65));
+        QCOMPARE(ctx.cursor, CursorShape::RotateSW);
+        move->pointerMove(ctx, at(50, 50));
+        QCOMPARE(ctx.cursor, CursorShape::Move);
+        // dragged from top right (angle −45°) to bottom right: rotated 90°, Shift keeps 90°
+        move->pointerDown(ctx, at(65, 35));
+        move->pointerMove(ctx, mod(at(66, 66), false, true));
+        move->pointerUp(ctx, mod(at(66, 66), false, true));
+        // Square rotated 90° around its center: same bounds, but not a pure move
+        QCOMPARE(doc->selection().bounds(), (zen::core::Rect{40, 40, 20, 20}));
+        QVERIFY(doc->history().count() >= 2);
+        move->commit(ctx);
+    }
+
+    void moveGammaMode() {
+        // Gamma mode when sampling: between black and white lies, gamma-corrected (linear 50 %),
+        // ≈ 188, with gamma ignored ≈ 128
+        zen::core::ImageBuffer img({2, 1}, zen::core::ColorBgra::black());
+        img.at(1, 0) = zen::core::ColorBgra::white();
+        const int linear = zen::core::sample(img, 1.0, 0.5, zen::core::Interpolation::Bilinear, true).r;
+        const int plain = zen::core::sample(img, 1.0, 0.5, zen::core::Interpolation::Bilinear, false).r;
+        QVERIFY2(linear > 180 && linear < 195, qPrintable(QString::number(linear)));
+        QVERIFY2(plain > 120 && plain < 135, qPrintable(QString::number(plain)));
+        QCOMPARE(ToolSettings().moveGammaCorrect, true);
+    }
+
+    void pickerAfterClick() {
+        // Color picker "After click": keep tool / switch to previous / switch to pencil (original 5.2)
+        auto doc = zen::core::Document::createBlank({4, 4});
+        FakeContext ctx;
+        ctx.doc = doc.get();
+        const ToolRegistry registry = ToolRegistry::createDefault();
+        Tool* picker = registry.byId("color-picker");
+        picker->pointerDown(ctx, at(1, 1));
+        picker->pointerUp(ctx, at(1, 1));
+        QVERIFY(ctx.requestedTools.empty());
+        ctx.toolSettings.pickerAfter = PickerAfter::PreviousTool;
+        picker->pointerDown(ctx, at(1, 1));
+        picker->pointerUp(ctx, at(1, 1));
+        ctx.toolSettings.pickerAfter = PickerAfter::Pencil;
+        picker->pointerDown(ctx, at(1, 1));
+        picker->pointerUp(ctx, at(1, 1));
+        QCOMPARE(ctx.requestedTools, (std::vector<std::string>{"", "pencil"}));
     }
 
     void pickerAverages() {

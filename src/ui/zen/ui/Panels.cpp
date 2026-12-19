@@ -52,6 +52,7 @@ FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
       m_animation(new QPropertyAnimation(m_effect, "opacity", this)),
       m_windowFade(new QPropertyAnimation(this, "windowOpacity", this)), m_dock(parent) {
     setAttribute(Qt::WA_StyledBackground, false);
+    setAccessibleName(title); // screen readers announce the panel by name
     setAttribute(Qt::WA_Hover);
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, headerHeight(), 0, 0);
@@ -67,6 +68,15 @@ FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
         m_close->setToolTip(tx("Close"));
         connect(m_close, &QAbstractButton::clicked, this, &FloatingPanel::closeRequested);
     }
+    // DEVIATION: The original lets the panels float freely; here they are docked in place and
+    // only detached via the pin (requested during testing; this way they move with the main window).
+    m_pin = new IconButton(QStringLiteral("pin"), IconButton::Variant::Ghost, this);
+    m_pin->setObjectName(QStringLiteral("panelPin"));
+    m_pin->setButtonSize(title.isEmpty() ? 18 : 24);
+    m_pin->setIconSize(title.isEmpty() ? 12 : 14);
+    m_pin->setCheckable(true);
+    m_pin->setToolTip(tx("Detach as separate window"));
+    connect(m_pin, &QAbstractButton::clicked, this, [this](bool checked) { emit detachRequested(checked); });
 
     m_effect->setOpacity(1.0);
     m_effect->setEnabled(false);
@@ -105,6 +115,8 @@ void FloatingPanel::setDetached(bool detached) {
     m_effect->setOpacity(1.0);
     m_effect->setEnabled(false);
     m_detached = detached;
+    m_pin->setChecked(detached);
+    m_pin->setToolTip(detached ? tx("Dock again") : tx("Detach as separate window"));
     if (detached) {
         // Frameless tool window above the main window; does not take focus when shown, so
         // shortcuts keep reaching the canvas.
@@ -169,6 +181,9 @@ void FloatingPanel::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
     if (m_close) {
         m_close->move(width() - m_close->width() - 8, (m::floatTitleHeight - m_close->height()) / 2);
+        m_pin->move(m_close->x() - m_pin->width() - 2, m_close->y());
+    } else {
+        m_pin->move(width() - m_pin->width() - 4, (kGripHeaderHeight - m_pin->height()) / 2);
     }
 }
 
@@ -182,19 +197,23 @@ void FloatingPanel::paintEvent(QPaintEvent* /*event*/) {
     p.setBrush(bg);
     p.drawRoundedRect(r, m::floatRadius, m::floatRadius);
     if (m_title.isEmpty()) {
+        if (!m_detached) {
+            return; // docked: no grip bar, the panel stays in place
+        }
         p.setPen(Qt::NoPen);
         p.setBrush(themed(&ThemeColors::borderControl));
         p.drawRoundedRect(QRectF(width() / 2.0 - 12, 8, 24, 4), 2, 2);
     } else {
         p.setFont(Theme::font(tokens::font::sizeTitle, tokens::font::weightSemibold));
         p.setPen(themed(&ThemeColors::textPrimary));
-        p.drawText(QRectF(14, 0, width() - 50, m::floatTitleHeight), Qt::AlignVCenter | Qt::AlignLeft, m_title);
+        p.drawText(QRectF(14, 0, width() - 80, m::floatTitleHeight), Qt::AlignVCenter | Qt::AlignLeft, m_title);
     }
 }
 
 void FloatingPanel::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton && event->position().y() < headerHeight()) {
-        if (m_detached) {
+    // When docked the panel stays in place; it can only be dragged when detached.
+    if (event->button() == Qt::LeftButton && event->position().y() < headerHeight() && m_detached) {
+        {
             // The system moves the window (works on Wayland too).
             if (QWindow* handle = windowHandle(); handle && handle->startSystemMove()) {
                 event->accept();
@@ -486,6 +505,9 @@ public:
                 m_thumbnails.append(thumbnail(m_document->layer(i).surface));
             }
         }
+        // The scroll area fits the widget to the visible area; without a minimum height it would
+        // squeeze the list instead of scrolling.
+        setMinimumHeight(sizeHint().height());
         updateGeometry();
         update();
     }
@@ -627,7 +649,8 @@ private:
 
 LayersPanel::LayersPanel(ActionCatalog& actions, QWidget* parent)
     : FloatingPanel(tx("Layers"), parent), m_list(new LayerList(this)), m_scroll(new QScrollArea(this)) {
-    // Up to six layers without scrolling; beyond that the list scrolls.
+    // Always three layers high, from the fourth on the list scrolls: the panel does not jump and no
+    // layer ever sits behind the buttons.
     m_scroll->setWidget(m_list);
     m_scroll->setWidgetResizable(true);
     m_scroll->setFrameShape(QFrame::NoFrame);
@@ -668,13 +691,15 @@ void LayersPanel::setDocument(core::Document* document) {
 void LayersPanel::refresh() {
     rememberGeometry(); // undocked: grow from the correct edge
     m_list->rebuildThumbnails();
-    const int rows = std::clamp(m_list->sizeHint().height() / LayerList::kRowHeight, 1, 6);
-    m_scroll->setFixedHeight(rows * LayerList::kRowHeight);
-    m_scroll->setFixedWidth(m_list->sizeHint().width() + (m_list->sizeHint().height() > m_scroll->height() ? 10 : 0));
+    m_scroll->setFixedHeight(kVisibleLayers * LayerList::kRowHeight);
+    m_scroll->setFixedWidth(m_list->sizeHint().width() + 10); // always keep room for the scroll bar
     // Keep the active layer visible
     if (const core::Document* doc = m_list->document()) {
         const int row = doc->layerCount() - 1 - doc->activeLayerIndex();
         m_scroll->ensureVisible(0, row * LayerList::kRowHeight + LayerList::kRowHeight / 2, 0, LayerList::kRowHeight);
+    }
+    if (layout()) {
+        layout()->activate(); // otherwise placeInParent uses the old list height
     }
     placeInParent();
 }
@@ -780,20 +805,41 @@ private:
 
 ColorsPanel::ColorsPanel(QWidget* parent)
     : FloatingPanel(tx("Colors"), parent), m_swatches(new SwatchPair(this)),
-      m_palette(new PaletteGrid(this)), m_editor(new ColorEditor(this)), m_grid(new QGridLayout) {
+      m_palette(new PaletteGrid(this)), m_paletteTools(new QWidget(this)),
+      m_addColor(new IconButton(QStringLiteral("swatchAdd"), IconButton::Variant::Ghost, m_paletteTools)),
+      m_editor(new ColorEditor(this)), m_grid(new QGridLayout) {
     bodyLayout()->setContentsMargins(10, 0, 10, 8);
+    // Next to the color swatches as in the original: add color to palette, palette menu
+    auto* tools = new QHBoxLayout(m_paletteTools);
+    tools->setContentsMargins(0, 0, 0, 0);
+    tools->setSpacing(2);
+    m_addColor->setButtonSize(24);
+    m_addColor->setIconSize(14);
+    m_addColor->setCheckable(true);
+    m_addColor->setObjectName(QStringLiteral("paletteAddColor"));
+    m_addColor->setToolTip(tx("Add color to palette: then click a palette swatch"));
+    auto* menuButton = new IconButton(QStringLiteral("winColors"), IconButton::Variant::Ghost, m_paletteTools);
+    menuButton->setButtonSize(24);
+    menuButton->setIconSize(14);
+    menuButton->setObjectName(QStringLiteral("paletteMenu"));
+    menuButton->setToolTip(tx("Palettes"));
+    connect(menuButton, &QAbstractButton::clicked, this, [this, menuButton] {
+        emit paletteMenuRequested(menuButton->mapToGlobal(QPoint(0, menuButton->height())));
+    });
+    tools->addWidget(m_addColor);
+    tools->addWidget(menuButton);
     bodyLayout()->addLayout(m_grid);
     m_grid->setHorizontalSpacing(14);
     m_grid->setVerticalSpacing(12);
     m_palette->setColors(defaultPalette());
-    m_editor->wheelPart()->setFixedSize(156, 148);
     m_editor->sliderPart()->setFixedWidth(236);
     connect(m_palette, &PaletteGrid::colorClicked, this,
             [this](int index, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) {
-                if (modifiers & Qt::ShiftModifier) {
-                    // Shift + click: set the swatch to the primary color
+                if (m_addColor->isChecked() || (modifiers & Qt::ShiftModifier)) {
+                    // "Add color to palette" (or Shift + click): fill the slot with the primary color
                     QVector<QColor> colors = m_palette->colors();
                     colors[index] = m_swatches->primary;
+                    m_addColor->setChecked(false);
                     setPalette(colors);
                 } else if (button == Qt::RightButton) {
                     setColors(m_swatches->primary, m_palette->colors()[index]);
@@ -823,21 +869,33 @@ void ColorsPanel::setPalette(const QVector<QColor>& colors) {
 
 void ColorsPanel::layoutContent() {
     rememberGeometry();
-    for (QWidget* w : {static_cast<QWidget*>(m_swatches), static_cast<QWidget*>(m_palette), m_editor->wheelPart(),
+    for (QWidget* w : {static_cast<QWidget*>(m_swatches), m_paletteTools, static_cast<QWidget*>(m_palette), m_editor->wheelPart(),
                        m_editor->sliderPart()}) {
         m_grid->removeWidget(w);
     }
     const bool expanded = m_swatches->expanded;
-    m_editor->wheelPart()->setVisible(expanded);
+    // DEVIATION: color wheel in compact mode too (small, next to the color swatches) with the top two
+    // palette rows. Expanded, the left side stacks color swatches, large wheel and full palette,
+    // the right side holds the sliders – so no empty space is left next to the color swatches.
+    m_editor->wheelPart()->setVisible(true);
     m_editor->sliderPart()->setVisible(expanded);
+    m_editor->setAlphaBarVisible(!expanded); // expanded, transparency sits with the sliders
+    m_palette->setVisibleRows(expanded ? 0 : 2);
+    const int paletteWidth = m_palette->sizeHint().width();
     if (expanded) {
-        m_grid->addWidget(m_swatches, 0, 0, Qt::AlignTop | Qt::AlignLeft);
-        m_grid->addWidget(m_editor->wheelPart(), 0, 1, Qt::AlignTop);
-        m_grid->addWidget(m_editor->sliderPart(), 0, 2, 2, 1, Qt::AlignTop);
-        m_grid->addWidget(m_palette, 1, 0, 1, 2, Qt::AlignTop | Qt::AlignLeft);
+        m_editor->wheelPart()->setFixedSize(paletteWidth, 156);
+        m_grid->addWidget(m_swatches, 0, 0, Qt::AlignLeft | Qt::AlignTop);
+        m_grid->addWidget(m_paletteTools, 0, 0, Qt::AlignRight | Qt::AlignBottom);
+        m_grid->addWidget(m_editor->wheelPart(), 1, 0, Qt::AlignTop | Qt::AlignHCenter);
+        m_grid->addWidget(m_palette, 2, 0, Qt::AlignTop | Qt::AlignLeft);
+        m_grid->addWidget(m_editor->sliderPart(), 0, 1, 3, 1); // full height: rows spread out
     } else {
-        m_grid->addWidget(m_swatches, 0, 0, Qt::AlignTop | Qt::AlignLeft);
-        m_grid->addWidget(m_palette, 0, 1, Qt::AlignTop | Qt::AlignLeft);
+        // Wheel as tall as the column with the color swatches, palette below across the full width
+        m_editor->wheelPart()->setFixedSize(100 + 2 * (8 + 18), 100);
+        m_grid->addWidget(m_swatches, 0, 0, Qt::AlignLeft | Qt::AlignTop);
+        m_grid->addWidget(m_paletteTools, 1, 0, Qt::AlignLeft | Qt::AlignVCenter);
+        m_grid->addWidget(m_editor->wheelPart(), 0, 1, Qt::AlignTop | Qt::AlignHCenter);
+        m_grid->addWidget(m_palette, 1, 1, Qt::AlignTop | Qt::AlignLeft);
     }
     syncEditor();
     m_grid->invalidate();
@@ -871,7 +929,7 @@ void ColorsPanel::swatchClicked(bool primary) {
     }
 }
 
-void ColorsPanel::setColors(const QColor& primary, const QColor& secondary) {
+void ColorsPanel::setColors(QColor primary, QColor secondary) { // by value: calls with our own fields are safe
     const bool p = primary != m_swatches->primary;
     const bool s = secondary != m_swatches->secondary;
     m_swatches->primary = primary;
@@ -886,7 +944,14 @@ void ColorsPanel::setColors(const QColor& primary, const QColor& secondary) {
     }
 }
 
-void ColorsPanel::swapColors() { setColors(m_swatches->secondary, m_swatches->primary); }
+void ColorsPanel::swapColors() {
+    // Pass copies: setColors takes references and overwrites the primary color first – with references
+    // to our own fields both colors would end up equal (bug "both turn white").
+
+    const QColor primary = m_swatches->secondary;
+    const QColor secondary = m_swatches->primary;
+    setColors(primary, secondary);
+}
 
 void ColorsPanel::editColor(bool primary) {
     ColorDialog dialog(primary ? tx("Primary Color") : tx("Secondary Color"),

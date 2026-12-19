@@ -42,7 +42,7 @@ private:
     void startRender();
     void stopWorker();
     void restore();
-    void applyResult(int generation, const core::ImageBuffer& result);
+    void applyResult(int generation, bool ok, const core::ImageBuffer& result);
 
     const effects::Effect& m_effect;
     core::Document& m_document;
@@ -59,6 +59,7 @@ private:
     std::atomic<bool> m_cancel{false};
     int m_generation = 0;
     int m_shown = -1;
+    bool m_rendering = false; ///< worker is currently rendering (result arrives via applyResult)
 };
 
 /// Opens the dialog (if needed) and applies the effect; remembers the values for

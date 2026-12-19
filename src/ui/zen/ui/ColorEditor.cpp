@@ -295,12 +295,18 @@ void GradientSlider::keyPressEvent(QKeyEvent* event) {
 ColorEditor::ColorEditor(QWidget* parent)
     : QObject(parent), m_wheelPart(new QWidget(parent)), m_sliderPart(new QWidget(parent)),
       m_wheel(new ColorWheel(m_wheelPart)), m_valueBar(new GradientSlider(Qt::Vertical, 100, m_wheelPart)),
-      m_hex(new QLineEdit(m_sliderPart)) {
+      m_alphaBar(new GradientSlider(Qt::Vertical, 255, m_wheelPart)), m_hex(new QLineEdit(m_sliderPart)) {
     auto* wheelLayout = new QHBoxLayout(m_wheelPart);
     wheelLayout->setContentsMargins(0, 0, 0, 0);
     wheelLayout->setSpacing(8);
     wheelLayout->addWidget(m_wheel, 1);
     wheelLayout->addWidget(m_valueBar);
+    wheelLayout->addWidget(m_alphaBar);
+    m_alphaBar->setCheckered(true);
+    m_alphaBar->setAccessibleName(tx("Transparency"));
+    m_alphaBar->setToolTip(tx("Transparency"));
+    m_alphaBar->hide();
+    connect(m_alphaBar, &GradientSlider::valueEdited, this, [this](int v) { editChannel(A, v); });
     m_valueBar->setAccessibleName(tx("Brightness"));
     connect(m_wheel, &ColorWheel::picked, this, [this](double h, double s) {
         HsvaColor c = m_color;
@@ -495,8 +501,12 @@ void ColorEditor::refresh(const QWidget* source) {
     QColor opaque = c;
     opaque.setAlpha(255);
     m_sliders[A]->setStops({transparent, opaque});
+    m_alphaBar->setValue(c.alpha());
+    m_alphaBar->setStops({transparent, opaque});
     m_updating = wasUpdating;
 }
+
+void ColorEditor::setAlphaBarVisible(bool visible) { m_alphaBar->setVisible(visible); }
 
 // --- PaletteGrid ------------------------------------------------------------------------------
 
@@ -515,9 +525,20 @@ void PaletteGrid::setColors(const QVector<QColor>& colors) {
     update();
 }
 
+void PaletteGrid::setVisibleRows(int rows) {
+    m_visibleRows = std::max(0, rows);
+    updateGeometry();
+    update();
+}
+
+int PaletteGrid::shownCount() const {
+    const auto all = int(m_colors.size());
+    return m_visibleRows > 0 ? std::min(all, m_visibleRows * kColumns) : all;
+}
+
 QSize PaletteGrid::sizeHint() const {
     const int step = m::paletteSwatch + m::paletteGap;
-    const int rows = std::max<qsizetype>(1, (m_colors.size() + kColumns - 1) / kColumns);
+    const int rows = std::max(1, (shownCount() + kColumns - 1) / kColumns);
     return {kColumns * step - m::paletteGap, int(rows) * step - m::paletteGap};
 }
 
@@ -528,14 +549,14 @@ int PaletteGrid::indexAt(QPointF pos) const {
     }
     const int col = int(pos.x()) / step;
     const int index = (int(pos.y()) / step) * kColumns + col;
-    return (col < kColumns && index < m_colors.size()) ? index : -1;
+    return (col < kColumns && index < shownCount()) ? index : -1;
 }
 
 void PaletteGrid::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const int step = m::paletteSwatch + m::paletteGap;
-    for (int i = 0; i < m_colors.size(); ++i) {
+    for (int i = 0; i < shownCount(); ++i) {
         const QRectF r((i % kColumns) * step, (i / kColumns) * step, m::paletteSwatch, m::paletteSwatch);
         paintColorWithChecker(p, r, m_colors[i], 3);
     }

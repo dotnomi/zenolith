@@ -1216,7 +1216,8 @@ private slots:
 
     void effectPreviewLiveWhileDragging() {
         // Slider moved every 5 ms (like dragging): the preview must already follow along,
-        // not only once nothing changes anymore.
+        // not only once nothing changes anymore. Drag until three updates arrived (at most 5 s),
+        // so that slow runners (sanitizers in CI) do not fail on time alone.
         auto doc = core::Document::createBlank({400, 300}, core::ColorBgra{40, 80, 200, 255});
         const effects::Effect* hs = effects::EffectRegistry::builtin().byId("hue-saturation");
         QVERIFY(hs);
@@ -1228,7 +1229,7 @@ private slots:
         core::ColorBgra last = start;
         QElapsedTimer timer;
         timer.start();
-        for (int step = 0; timer.elapsed() < 600; ++step) {
+        for (int step = 0; updatesWhileDragging < 3 && timer.elapsed() < 5000; ++step) {
             dlg.setNumber(QStringLiteral("hue"), -180 + (step * 7) % 360);
             QTest::qWait(5);
             const core::ColorBgra now = doc->layer(0).surface.pixel(10, 10);

@@ -624,6 +624,9 @@ private slots:
         QVERIFY(shown.contains(QStringLiteral("cannot read <path>")));
         QVERIFY2(!shown.contains(QStringLiteral("secret.png")), "file names must not reach a public issue");
         QVERIFY(!shown.contains(home + u'/'));
+        if (QDir::currentPath().startsWith(home)) {
+            QVERIFY2(shown.contains(QStringLiteral("Current directory\t<path>")), "the start folder can name private folders");
+        }
         QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("zenolith-crash-*.zip")}).size(), 1);
         QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("crash-*")}).size(), 0);
 

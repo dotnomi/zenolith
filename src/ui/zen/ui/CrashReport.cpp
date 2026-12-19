@@ -314,7 +314,15 @@ QString systemDescription() {
     const DisplayProfile display = displayProfileFor(QGuiApplication::primaryScreen());
     hooks.displayProfile = [display] { return display; };
     const SettingsDialog dialog(AppSettings::load(), hooks, nullptr);
-    return homeToTilde(dialog.diagnosticsText());
+    // The folder Zenolith was started from can name the user's own folders: hide it like the
+    // paths in the log. The application directory stays (/usr/bin, the AppImage mount, …).
+    QStringList lines = homeToTilde(dialog.diagnosticsText()).split(u'\n');
+    for (QString& line : lines) {
+        if (line.startsWith(QLatin1String("Current directory\t"))) {
+            line = hidePaths(line);
+        }
+    }
+    return lines.join(u'\n');
 }
 
 void writeLe(QByteArray& out, quint32 value, int bytes) {

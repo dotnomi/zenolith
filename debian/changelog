@@ -1,5 +1,6 @@
-zenolith (0.2.0~dev-1) unstable; urgency=medium
+zenolith (0-1) unstable; urgency=medium
 
-  * Packaging for Debian and Ubuntu (PPA).
+  * Packaging for Debian and Ubuntu (PPA). Versions are YEAR.MONTH.NUMBER, nightly builds
+    <last release>+nightly.<commits since it>.<commit>.
 
  -- Zenolith Maintainers <maintainers@zenolith.invalid>  Fri, 18 Dec 2026 12:00:00 +0000

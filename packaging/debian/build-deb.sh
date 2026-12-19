@@ -37,6 +37,9 @@ case "$mode" in
     *) echo "Unknown mode: $mode" >&2; exit 2 ;;
 esac
 
+mkdir -p "$out"
+out=$(cd "$out" && pwd) # the build changes directories: keep the output path absolute
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 src="$work/zenolith-$upstream"

@@ -4081,7 +4081,7 @@
         <translation>Automatisch</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/FieldWidgets.h" line="111"/>
+        <location filename="../src/ui/zen/ui/FieldWidgets.h" line="127"/>
         <source>Drag to move</source>
         <translation>Ziehen, um zu verschieben</translation>
     </message>

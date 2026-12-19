@@ -31,17 +31,25 @@ class SliderField : public QWidget {
 public:
     SliderField(const QString& name, double min, double max, double reset, int decimals, bool logarithmic,
                 QWidget* parent)
-        : QWidget(parent), m_min(min), m_max(max), m_reset(reset), m_log(logarithmic),
+        : QWidget(parent), m_min(min), m_max(max), m_reset(reset), m_log(logarithmic), m_decimals(decimals),
           m_slider(new QSlider(Qt::Horizontal, this)), m_field(new QDoubleSpinBox(this)),
           m_resetButton(new IconButton(QStringLiteral("reset"), IconButton::Variant::Ghost, this)) {
         auto* row = new QHBoxLayout(this);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(8);
-        m_slider->setRange(0, kSteps);
+        // The slider moves in exactly the steps the number field shows (e.g. 0.01 with two
+        // decimals); logarithmic sliders keep a fine scale and round to the shown decimals.
+        const double unit = std::pow(10.0, -decimals);
+        m_steps = logarithmic ? kLogSteps
+                              : int(std::clamp(std::lround((max - min) / unit), 1L, long(kMaxSteps)));
+        m_slider->setRange(0, m_steps);
+        m_slider->setSingleStep(1);
+        m_slider->setPageStep(std::max(1, m_steps / 10));
         m_slider->setAccessibleName(name);
         m_field->setRange(min, max);
         m_field->setDecimals(decimals);
-        m_field->setSingleStep(decimals == 0 ? 1 : (logarithmic ? 0.1 : 1));
+        // Arrow keys: about 1 % of the range, never finer than the shown decimals
+        m_field->setSingleStep(std::max(unit, std::pow(10.0, std::floor(std::log10((max - min) / 100.0)))));
         m_field->setFixedWidth(90);
         m_field->setAccessibleName(name);
         m_resetButton->setButtonSize(26);
@@ -67,7 +75,7 @@ public:
     [[nodiscard]] QSlider* slider() const { return m_slider; }
 
     void setValue(double v) {
-        v = std::clamp(v, m_min, m_max);
+        v = std::clamp(rounded(v), m_min, m_max);
         const bool changed = std::abs(v - m_value) > 1e-12;
         m_value = v;
         m_syncing = true;
@@ -80,19 +88,27 @@ public:
     }
 
 private:
-    static constexpr int kSteps = 1000;
+    static constexpr int kLogSteps = 1000;
+    static constexpr int kMaxSteps = 1'000'000;
+    [[nodiscard]] double rounded(double v) const {
+        const double scale = std::pow(10.0, m_decimals);
+        return std::round(v * scale) / scale;
+    }
     [[nodiscard]] int toSlider(double v) const {
         const double t = m_log ? (std::log(v) - std::log(m_min)) / (std::log(m_max) - std::log(m_min))
                                : (v - m_min) / (m_max - m_min);
-        return int(std::lround(t * kSteps));
+        return int(std::lround(t * m_steps));
     }
     [[nodiscard]] double fromSlider(int s) const {
-        const double t = double(s) / kSteps;
-        return m_log ? std::exp(std::log(m_min) + t * (std::log(m_max) - std::log(m_min))) : m_min + t * (m_max - m_min);
+        const double t = double(s) / m_steps;
+        return rounded(m_log ? std::exp(std::log(m_min) + t * (std::log(m_max) - std::log(m_min)))
+                             : m_min + t * (m_max - m_min));
     }
 
     double m_min, m_max, m_reset;
     bool m_log;
+    int m_decimals;
+    int m_steps = 1;
     double m_value = std::numeric_limits<double>::quiet_NaN();
     bool m_syncing = false;
     QSlider* m_slider;

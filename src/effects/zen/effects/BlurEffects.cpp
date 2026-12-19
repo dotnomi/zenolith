@@ -181,7 +181,7 @@ public:
     }
     [[nodiscard]] PropertySchema schema() const override {
         return {Property::real("angle", "Angle", 0, 360, 4, 2), Property::pan("center", "Middle"),
-                Property::real("quality", "Quality", 1, 5, 2, 1)};
+                Property::integer("quality", "Quality", 1, 5, 2)};
     }
     void render(const RenderContext& ctx) const override {
         const core::PointF c = centerOf(ctx, "center");
@@ -204,7 +204,7 @@ public:
     [[nodiscard]] EffectInfo info() const override { return blur("zoom-blur", "FX-BLUR-08", "Zoom Blur"); }
     [[nodiscard]] PropertySchema schema() const override {
         return {Property::real("distance", "Distance", 0, 10, 1.25, 2), Property::real("focus", "Focus", 0, 10, 2, 2),
-                Property::pan("center", "Middle"), Property::real("quality", "Quality", 1, 5, 2, 1)};
+                Property::pan("center", "Middle"), Property::integer("quality", "Quality", 1, 5, 2)};
     }
     void render(const RenderContext& ctx) const override {
         const core::PointF c = centerOf(ctx, "center");

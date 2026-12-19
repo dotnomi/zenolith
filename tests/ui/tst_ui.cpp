@@ -2613,6 +2613,45 @@ private slots:
         QToolTip::hideText();
     }
 
+    void sliderStepsMatchDecimals() {
+        // A slider moves in exactly the steps its number field shows
+        SliderField brightness(QStringLiteral("Brightness"), 0.0, 1.0, 0.75, 2, false, nullptr);
+        QCOMPARE(brightness.slider()->maximum(), 100);
+        brightness.slider()->setValue(37);
+        QCOMPARE(brightness.value(), 0.37);
+        brightness.setValue(0.123456);
+        QCOMPARE(brightness.value(), 0.12);
+        QCOMPARE(brightness.slider()->value(), 12);
+        QCOMPARE(brightness.field()->singleStep(), 0.01);
+
+        SliderField angle(QStringLiteral("Angle"), -180, 180, 0, 2, false, nullptr);
+        QCOMPARE(angle.slider()->maximum(), 36000);
+        QCOMPARE(angle.field()->singleStep(), 1.0); // arrow keys: about 1 % of the range
+        angle.slider()->setValue(18001);
+        QCOMPARE(angle.value(), 0.01);
+
+        SliderField radius(QStringLiteral("Radius"), 0, 100, 25, 1, false, nullptr);
+        QCOMPARE(radius.slider()->maximum(), 1000);
+        SliderField quality(QStringLiteral("Quality"), 1, 8, 2, 0, false, nullptr);
+        QCOMPARE(quality.slider()->maximum(), 7);
+        quality.slider()->setValue(3);
+        QCOMPARE(quality.value(), 4.0);
+
+        // Logarithmic: fine scale, values rounded to the shown decimals
+        SliderField zoom(QStringLiteral("Zoom"), 0.06, 16, 1, 2, true, nullptr);
+        for (int s : {0, 123, 517, 1000}) {
+            zoom.slider()->setValue(s);
+            QCOMPARE(std::round(zoom.value() * 100) / 100, zoom.value());
+        }
+
+        // Settings: checkerboard brightness in steps of 0.01
+        SettingsDialog dialog(AppSettings::load(), {}, nullptr);
+        auto* checker = dialog.findChild<QWidget*>(QStringLiteral("checkerBrightness"));
+        QVERIFY(checker);
+        QCOMPARE(checker->findChild<QSlider*>()->maximum(), 100);
+        QCOMPARE(checker->findChild<QDoubleSpinBox*>()->decimals(), 2);
+    }
+
     void colorSchemeMigration() {
         // Older versions stored "colorScheme" (0 default, 1 blue, 2 light, 3 dark).
         const AppSettings before = AppSettings::load();

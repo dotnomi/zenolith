@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Feature request
+description: An idea for something Zenolith should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you want to do?
+      description: Describe the task, not the solution. "I want to blur only the background" helps more than "add a mask tool".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: Optional. A workaround, or another program you use for it.

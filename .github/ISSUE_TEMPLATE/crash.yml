@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Crash report
+description: Zenolith closed unexpectedly or froze.
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The last steps before the crash, as exactly as you can.
+      placeholder: |
+        1. Opened a .pdn file with 3 layers
+        2. Applied Effects → Blurs → Gaussian Blur
+        3. Zenolith closed
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Settings → Diagnostics → **Copy to Clipboard**, then paste it here.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Optional. A small image that causes it, a screenshot, or terminal output.

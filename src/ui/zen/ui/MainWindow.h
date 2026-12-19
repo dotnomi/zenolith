@@ -60,6 +60,8 @@ public:
     [[nodiscard]] bool rulersVisible() const { return m_rulers; }
     void addPanel(FloatingPanel* panel);
     void updatePanelShadows();
+    /// Space at the edges that docked panels keep clear of (rulers).
+    [[nodiscard]] QMargins panelInsets() const;
 
 protected:
     void resizeEvent(QResizeEvent* event) override;

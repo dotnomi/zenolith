@@ -219,8 +219,8 @@ void Theme::apply(ThemeKind kind, std::optional<QColor> accent) {
     pal.setColor(QPalette::ButtonText, fromArgb(c.textPrimary));
     pal.setColor(QPalette::Highlight, fromArgb(c.accent));
     pal.setColor(QPalette::HighlightedText, fromArgb(c.accentText));
-    pal.setColor(QPalette::ToolTipBase, fromArgb(c.textPrimary));
-    pal.setColor(QPalette::ToolTipText, fromArgb(c.bgWindow));
+    pal.setColor(QPalette::ToolTipBase, fromArgb(c.bgControl));
+    pal.setColor(QPalette::ToolTipText, fromArgb(c.textPrimary));
     pal.setColor(QPalette::PlaceholderText, fromArgb(c.textSecondary));
     pal.setColor(QPalette::Link, fromArgb(c.accentFg));
     for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText}) {
@@ -236,7 +236,8 @@ QString Theme::styleSheet(const tokens::ThemeColors& c) {
     QString s = QStringLiteral(R"(
 QWidget { color: %textPrimary; }
 QMainWindow, QDialog { background: %bgWindow; }
-QToolTip { background: %textPrimary; color: %bgWindow; border: none; border-radius: 6px; padding: 4px 8px; }
+QToolTip { background: %bgControl; color: %textPrimary; border: 1px solid %borderControl; border-radius: 6px;
+    padding: 4px 8px; }
 
 QMenuBar { background: transparent; border: none; }
 QMenuBar::item { background: transparent; padding: 4px 10px; border-radius: 6px; }

@@ -6,6 +6,7 @@
 
 #include <QColor>
 #include <QTimer>
+#include <QMargins>
 #include <QWidget>
 
 class QButtonGroup;
@@ -31,14 +32,18 @@ class FloatingPanel : public QWidget {
 public:
     enum class Corner { TopLeft, TopRight, BottomLeft, BottomRight };
 
-    /// Empty title = grip bar only (tools panel).
     FloatingPanel(const QString& title, QWidget* parent);
+    /// Hide the title text (narrow tools window); the header with pin and close stays the same.
+    void setTitleVisible(bool visible);
 
     [[nodiscard]] QVBoxLayout* bodyLayout() const { return m_body; }
     void setAnchor(Corner corner, QPoint margin);
     /// Recompute the position from corner and margin (after the workspace was resized).
     /// As a separate window: only adjust the size, the anchor corner stays put on screen.
     void placeInParent();
+    /// Parts of the workspace that panels keep clear of (rulers); the anchor margins count from
+    /// the remaining area, so the distance to rulers matches the distance to the window edge.
+    void setAreaInsets(const QMargins& insets);
     [[nodiscard]] int headerHeight() const;
 
     /// Separate tool window (as in the original, extending beyond the main window border) instead
@@ -72,13 +77,17 @@ protected:
 
 private:
     void fadeTo(qreal opacity);
+    /// Area of the workspace for docked panels (without the insets).
+    [[nodiscard]] QRect area() const;
 
     QString m_title;
     QVBoxLayout* m_body;
     IconButton* m_close = nullptr;
+    bool m_titleVisible = true;
     IconButton* m_pin = nullptr;
     Corner m_corner = Corner::TopLeft;
     QPoint m_margin{16, 16};
+    QMargins m_insets;
     bool m_dragging = false;
     QPoint m_dragOffset;
     QGraphicsOpacityEffect* m_effect;

@@ -275,7 +275,18 @@ private slots:
         auto* tabScroll = tabs->findChild<QScrollArea*>();
         const int step = tokens::metrics::imageTabWidth + 6;
         QCOMPARE((tabScroll->width() + 6) % step, 0); // whole tabs only
-        QVERIFY((tabScroll->width() + 6) / step <= ImageTabBar::kVisibleTabs);
+        // As many tabs as the free width allows: one more would not fit next to the command bar
+        const int shownTabs = (tabScroll->width() + 6) / step;
+        QVERIFY(shownTabs >= 1 && shownTabs < 8);
+        auto* commandBar = w.findChild<CommandBar*>();
+        QVERIFY(commandBar);
+        const int freeRight = w.width() - commandBar->mapTo(&w, QPoint(commandBar->width(), 0)).x();
+        QVERIFY(freeRight - tabs->width() < step + 10 + 10); // less than one tab left over (spacing, margin)
+        w.resize(1600, 700);
+        QTest::qWait(100);
+        QVERIFY((tabScroll->width() + 6) / step > shownTabs); // wider window: more tabs
+        w.resize(1000, 700);
+        QTest::qWait(100);
         ImageTab* current = tabs->tab(tabs->currentIndex());
         const QRect shown(tabScroll->viewport()->mapToGlobal(QPoint(0, 0)), tabScroll->viewport()->size());
         QVERIFY(shown.contains(QRect(current->mapToGlobal(QPoint(0, 0)), current->size())));
@@ -871,6 +882,19 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(!doc->layer(0).visible);
         QCOMPARE(bar->value(), bar->maximum());
+        // The hovered row follows a resting mouse while the list scrolls
+        bar->setValue(0);
+        QCoreApplication::processEvents();
+        QCursor::setPos(scroll->viewport()->mapToGlobal(QPoint(60, 52 + 24)));
+        if (scroll->viewport()->mapFromGlobal(QCursor::pos()) == QPoint(60, 52 + 24)) { // cursor can be placed
+            bar->setValue(52);
+            QCoreApplication::processEvents();
+            QCOMPARE(list->property("hoveredLayer").toInt(), doc->layerCount() - 1 - 2);
+            bar->setValue(0);
+            QCoreApplication::processEvents();
+            QCOMPARE(list->property("hoveredLayer").toInt(), doc->layerCount() - 1 - 1);
+            QCursor::setPos(QPoint(-100, -100));
+        }
         // A newly activated layer is still brought into view
         bar->setValue(0);
         trigger("LAY-17"); // Go to Bottom Layer
@@ -901,9 +925,21 @@ private slots:
         QVERIFY(top && left);
         QVERIFY(!top->isVisible());
         const int canvasX = w.canvas()->x();
+        auto* toolsPanel = w.findChild<ToolsPanel*>();
+        auto* historyPanel = w.findChild<HistoryPanel*>();
+        QVERIFY(toolsPanel && historyPanel);
+        const QPoint toolsBefore = toolsPanel->pos();
+        const QPoint historyBefore = historyPanel->pos();
         w.actions().action(QStringLiteral("VIEW-07"))->trigger();
         QVERIFY(top->isVisible() && left->isVisible());
         QCOMPARE(w.canvas()->x(), canvasX + Ruler::kThickness);
+        // Panels keep the same distance to the rulers as to the window edge
+        QCOMPARE(toolsPanel->pos(), toolsBefore + QPoint(Ruler::kThickness, 1 + Ruler::kThickness));
+        QCOMPARE(toolsPanel->x(), left->geometry().right() + 1 + toolsBefore.x());
+        QCOMPARE(historyPanel->pos(), historyBefore + QPoint(0, 1 + Ruler::kThickness)); // right edge: no ruler
+        w.actions().action(QStringLiteral("VIEW-07"))->trigger();
+        QCOMPARE(toolsPanel->pos(), toolsBefore);
+        w.actions().action(QStringLiteral("VIEW-07"))->trigger();
         QCOMPARE(top->x(), w.canvas()->x());
         QCOMPARE(QSettings().value(QStringLiteral("view/rulers")).toBool(), true);
 
@@ -2355,6 +2391,91 @@ private slots:
         QVERIFY(popup->windowFlags().testFlag(Qt::FramelessWindowHint));
         maybeSaveShot(*popup, QStringLiteral("combo-popup"));
         combo->hidePopup();
+    }
+
+    void panelHeadersMatch() {
+        // All four windows have the same header: pin and close at the same place, same size; the
+        // close button of the tools window hides it like the others.
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        const QList<FloatingPanel*> panels = {w.findChild<ToolsPanel*>(), w.findChild<HistoryPanel*>(),
+                                              w.findChild<LayersPanel*>(), w.findChild<ColorsPanel*>()};
+        for (FloatingPanel* panel : panels) {
+            QVERIFY(panel);
+            auto* close = panel->findChild<QAbstractButton*>(QStringLiteral("panelClose"));
+            auto* pin = panel->findChild<QAbstractButton*>(QStringLiteral("panelPin"));
+            QVERIFY(close && pin);
+            QCOMPARE(panel->headerHeight(), panels.back()->headerHeight());
+            QCOMPARE(close->size(), QSize(24, 24));
+            QCOMPARE(pin->size(), QSize(24, 24));
+            QCOMPARE(panel->width() - close->x(), 8 + 24);
+            QCOMPARE(close->y(), panels.back()->findChild<QAbstractButton*>(QStringLiteral("panelClose"))->y());
+            QCOMPARE(close->x() - pin->x(), 24 + 2);
+        }
+        QVERIFY(!panels.front()->accessibleName().isEmpty());
+        panels.front()->findChild<QAbstractButton*>(QStringLiteral("panelClose"))->click();
+        QTRY_VERIFY(!panels.front()->isVisible());
+        QVERIFY(!w.actions().action(QStringLiteral("WIN-TOOLS"))->isChecked());
+        w.actions().action(QStringLiteral("WIN-TOOLS"))->trigger();
+        QTRY_VERIFY(panels.front()->isVisible());
+        maybeSaveShot(w, QStringLiteral("mainwindow-panels"));
+    }
+
+    void colorSwatchesAndActiveHover() {
+        // The secondary color leaves a gap around the primary color: its edge and the ring stay
+        // visible, whatever the secondary color is.
+        QWidget host;
+        host.resize(400, 400);
+        auto* colors = new ColorsPanel(&host);
+        host.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&host));
+        colors->setColors(Qt::black, QColor(255, 0, 0));
+        QWidget* swatches = nullptr;
+        for (QWidget* child : colors->findChildren<QWidget*>()) {
+            if (child->size() == QSize(72, 100)) {
+                swatches = child;
+            }
+        }
+        QVERIFY(swatches);
+        const QImage image = swatches->grab().toImage();
+        maybeSaveShot(*swatches, QStringLiteral("color-swatches"));
+        const qreal dpr = image.devicePixelRatio();
+        for (const QPoint at : {QPoint(46, 40), QPoint(49, 40), QPoint(30, 52)}) {
+            const QColor c = image.pixelColor(QPointF(at * dpr).toPoint());
+            QVERIFY2(!(c.red() > 200 && c.green() < 80), qPrintable(QStringLiteral("red at %1,%2").arg(at.x()).arg(at.y())));
+        }
+        QVERIFY(image.pixelColor(QPointF(QPoint(60, 60) * dpr).toPoint()).red() > 200); // secondary visible
+
+        // An active ghost button (e.g. an open window) changes its tint on hover
+        IconButton button(QStringLiteral("winLayers"), IconButton::Variant::Ghost);
+        button.setButtonSize(30);
+        button.setCheckable(true);
+        button.setChecked(true);
+        const QColor resting = button.grab().toImage().pixelColor(3, 15);
+        QEnterEvent enter(QPointF(15, 15), QPointF(15, 15), QPointF(15, 15));
+        QApplication::sendEvent(&button, &enter);
+        const QColor hovered = button.grab().toImage().pixelColor(3, 15);
+        QVERIFY(resting != hovered);
+
+        // Tool tips in the colors of the theme, with rounded, transparent corners
+        QToolTip::showText(host.mapToGlobal(QPoint(10, 10)), QStringLiteral("Tip text"), &host);
+        QWidget* tip = nullptr;
+        QTRY_VERIFY((tip = [] {
+            for (QWidget* w : QApplication::topLevelWidgets()) {
+                if (w->inherits("QTipLabel") && w->isVisible()) {
+                    return w;
+                }
+            }
+            return static_cast<QWidget*>(nullptr);
+        }()) != nullptr);
+        QVERIFY(tip->testAttribute(Qt::WA_TranslucentBackground));
+        const QImage tipImage = tip->grab().toImage();
+        maybeSaveShot(*tip, QStringLiteral("tooltip"));
+        QCOMPARE(tipImage.pixelColor(0, 0).alpha(), 0);
+        QCOMPARE(tipImage.pixelColor(tipImage.width() / 2, 3).rgb(), Theme::color(&tokens::ThemeColors::bgControl).rgb());
+        QToolTip::hideText();
     }
 
     void colorSchemeMigration() {

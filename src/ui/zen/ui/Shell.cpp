@@ -50,8 +50,9 @@ QColor themed(Theme::ColorToken token) { return Theme::color(token); }
 /// Application logo: ensō (open circle drawn with one brush stroke) with a stone in the middle.
 /// Geometry from zen/ui/LogoGeometry.h.
 /// Variant by size: fine fringes from 64 px, bolder below, with a larger gap below 32 px.
-void paintLogo(QPainter& p, const QRectF& r) {
-    const logo::Variant& v = r.width() >= logo::kLargeFromPx    ? logo::kLarge
+void paintLogo(QPainter& p, const QRectF& r, const logo::Variant* variant = nullptr) {
+    const logo::Variant& v = variant                            ? *variant
+                             : r.width() >= logo::kLargeFromPx  ? logo::kLarge
                              : r.width() >= logo::kMediumFromPx ? logo::kMedium
                                                                 : logo::kSmall;
     p.save();
@@ -92,7 +93,9 @@ public:
 protected:
     void paintEvent(QPaintEvent* /*event*/) override {
         QPainter p(this);
-        paintLogo(p, QRectF(0, 0, 24, 24));
+        // Same look as the icon in the taskbar and the app menu (the small variant with its bolder
+        // stroke and wider gap is meant for 16 px icons).
+        paintLogo(p, QRectF(0, 0, 24, 24), &logo::kMedium);
     }
 };
 
@@ -152,14 +155,22 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
     auto* right = new QHBoxLayout(m_rightGroup);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(2);
-    auto* windows = new SegmentGroup(m_rightGroup);
+    // Window toggles: flat buttons without a group background; open windows are highlighted.
+    auto* windows = new QWidget(m_rightGroup);
     windows->setObjectName(QStringLiteral("windowToggles"));
+    auto* windowsLayout = new QHBoxLayout(windows);
+    windowsLayout->setContentsMargins(0, 0, 0, 0);
+    windowsLayout->setSpacing(2);
     for (const char* id : {"WIN-TOOLS", "WIN-HIST", "WIN-LAYERS", "WIN-COLORS"}) {
         const QString sid = QString::fromLatin1(id);
         QAction* a = actions.action(sid);
         const auto spec = std::ranges::find_if(ActionCatalog::actionSpecs(),
                                                [&](const ActionSpec& s) { return s.id == sid; });
-        windows->addButton(spec->icon, a);
+        auto* button = new IconButton(spec->icon, IconButton::Variant::Ghost, windows);
+        button->setButtonSize(30);
+        button->setIconSize(15);
+        button->setAction(a);
+        windowsLayout->addWidget(button);
     }
     right->addWidget(windows);
     // Show all panels again and dock them at their fixed position
@@ -1128,14 +1139,14 @@ void ImageTabBar::removeTab(int index) {
 }
 
 QSize ImageTabBar::sizeHint() const {
-    const int visible = std::max(1, std::min(count(), kVisibleTabs));
-    const int arrows = count() > kVisibleTabs ? 2 * (22 + 2) : 0;
+    const int visible = std::max(1, count());
+    const int arrows = count() > 1 ? 2 * (22 + 2) : 0;
     return {visible * m::imageTabWidth + (visible - 1) * 6 + arrows, m::imageTabHeight};
 }
 
 QSize ImageTabBar::minimumSizeHint() const { return {m::imageTabWidth + 2 * (22 + 2), m::imageTabHeight}; }
 
-/// Up to six tabs side by side; if the window is narrower, the bar shrinks and scrolls.
+/// All tabs side by side as far as the free width allows; otherwise the bar scrolls.
 void ImageTabBar::updateWidth() {
     updateGeometry(); // report the new preferred width
     fitToWidth();     // and fit to the current width right away
@@ -1177,11 +1188,11 @@ void ImageTabBar::resizeEvent(QResizeEvent* event) {
     fitToWidth();
 }
 
-/// Show whole tabs only: trim the visible area to a multiple of the tab width (at most six).
+/// Show whole tabs only: trim the visible area to a multiple of the tab width.
 void ImageTabBar::fitToWidth() {
     const int arrows = count() > 1 ? 2 * (22 + 2) : 0;
     const int fit = std::max(1, (width() - arrows + 6) / (m::imageTabWidth + 6));
-    const int visible = std::max(1, std::min({count(), kVisibleTabs, fit}));
+    const int visible = std::max(1, std::min(count(), fit));
     m_scroll->setFixedWidth(visible * m::imageTabWidth + (visible - 1) * 6);
     ensureVisible(m_current);
     updateArrows();

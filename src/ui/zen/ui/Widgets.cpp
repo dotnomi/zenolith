@@ -117,6 +117,13 @@ void IconButton::leaveEvent(QEvent* event) {
     QAbstractButton::leaveEvent(event);
 }
 
+namespace {
+QColor mixColors(const QColor& a, const QColor& b, double t) {
+    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t), float(a.greenF() + (b.greenF() - a.greenF()) * t),
+                            float(a.blueF() + (b.blueF() - a.blueF()) * t));
+}
+} // namespace
+
 void IconButton::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
@@ -143,7 +150,10 @@ void IconButton::paintEvent(QPaintEvent* /*event*/) {
         break;
     case Variant::Ghost:
         if (on) {
-            p.setBrush(Theme::color(&ThemeColors::bgSelected));
+            // Active and hovered: a stronger tint, so it is clear that a click turns it off
+            const QColor selected = Theme::color(&ThemeColors::bgSelected);
+            p.setBrush(pressed || hover ? mixColors(selected, Theme::color(&ThemeColors::accent), pressed ? 0.32 : 0.18)
+                                        : selected);
             p.drawRoundedRect(r, m::buttonRadius, m::buttonRadius);
             iconColor = Theme::color(&ThemeColors::accentFg);
         } else if (pressed || hover) {

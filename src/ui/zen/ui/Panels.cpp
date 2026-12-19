@@ -17,6 +17,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
+#include <QCursor>
+#include <QMoveEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPropertyAnimation>
@@ -35,7 +37,6 @@ namespace m = tokens::metrics;
 
 namespace {
 
-constexpr int kGripHeaderHeight = 22;
 constexpr qreal kFadedOpacity = 0.75; // measure against the original ⚠︎
 constexpr int kFadeDelayMs = 500;     // measure against the original ⚠︎
 bool g_translucency = true;
@@ -61,19 +62,18 @@ FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
     m_body->setContentsMargins(6, 0, 6, 6);
     m_body->setSpacing(0);
 
-    if (!title.isEmpty()) {
-        m_close = new IconButton(QStringLiteral("close"), IconButton::Variant::Ghost, this);
-        m_close->setButtonSize(24);
-        m_close->setIconSize(14);
-        m_close->setToolTip(tx("Close"));
-        connect(m_close, &QAbstractButton::clicked, this, &FloatingPanel::closeRequested);
-    }
+    m_close = new IconButton(QStringLiteral("close"), IconButton::Variant::Ghost, this);
+    m_close->setObjectName(QStringLiteral("panelClose"));
+    m_close->setButtonSize(24);
+    m_close->setIconSize(14);
+    m_close->setToolTip(tx("Close"));
+    connect(m_close, &QAbstractButton::clicked, this, &FloatingPanel::closeRequested);
     // DEVIATION: The original lets the panels float freely; here they are docked in place and
     // only detached via the pin (requested during testing; this way they move with the main window).
     m_pin = new IconButton(QStringLiteral("pin"), IconButton::Variant::Ghost, this);
     m_pin->setObjectName(QStringLiteral("panelPin"));
-    m_pin->setButtonSize(title.isEmpty() ? 18 : 24);
-    m_pin->setIconSize(title.isEmpty() ? 12 : 14);
+    m_pin->setButtonSize(24);
+    m_pin->setIconSize(14);
     m_pin->setCheckable(true);
     m_pin->setToolTip(tx("Detach as separate window"));
     connect(m_pin, &QAbstractButton::clicked, this, [this](bool checked) { emit detachRequested(checked); });
@@ -95,7 +95,26 @@ FloatingPanel::FloatingPanel(const QString& title, QWidget* parent)
     connect(&m_fadeTimer, &QTimer::timeout, this, [this] { fadeTo(kFadedOpacity); });
 }
 
-int FloatingPanel::headerHeight() const { return m_title.isEmpty() ? kGripHeaderHeight : m::floatTitleHeight; }
+int FloatingPanel::headerHeight() const { return m::floatTitleHeight; }
+
+void FloatingPanel::setTitleVisible(bool visible) {
+    m_titleVisible = visible;
+    update();
+}
+
+void FloatingPanel::setAreaInsets(const QMargins& insets) {
+    if (insets == m_insets) {
+        return;
+    }
+    m_insets = insets;
+    if (!m_detached) {
+        placeInParent();
+    }
+}
+
+QRect FloatingPanel::area() const {
+    return parentWidget() ? parentWidget()->rect().marginsRemoved(m_insets) : QRect();
+}
 
 void FloatingPanel::setAnchor(Corner corner, QPoint margin) {
     m_corner = corner;
@@ -125,7 +144,7 @@ void FloatingPanel::setDetached(bool detached) {
         setAttribute(Qt::WA_TranslucentBackground);
         setAttribute(Qt::WA_ShowWithoutActivating);
         setParent(m_dock->window(), Qt::Tool | Qt::FramelessWindowHint);
-        setWindowTitle(m_title.isEmpty() ? tx("Tools") : m_title);
+        setWindowTitle(m_title);
         setWindowOpacity(1.0);
         move(global);
     } else {
@@ -165,26 +184,22 @@ void FloatingPanel::placeInParent() {
     if (!parentWidget()) {
         return;
     }
-    const QSize ps = parentWidget()->size();
+    const QRect a = area();
     const QSize s = sizeHint().expandedTo(minimumSizeHint());
     resize(s);
     const bool right = m_corner == Corner::TopRight || m_corner == Corner::BottomRight;
     const bool bottom = m_corner == Corner::BottomLeft || m_corner == Corner::BottomRight;
-    int x = right ? ps.width() - s.width() - m_margin.x() : m_margin.x();
-    int y = bottom ? ps.height() - s.height() - m_margin.y() : m_margin.y();
-    x = std::clamp(x, 0, std::max(0, ps.width() - s.width()));
-    y = std::clamp(y, 0, std::max(0, ps.height() - s.height()));
+    int x = right ? a.right() + 1 - s.width() - m_margin.x() : a.left() + m_margin.x();
+    int y = bottom ? a.bottom() + 1 - s.height() - m_margin.y() : a.top() + m_margin.y();
+    x = std::clamp(x, a.left(), std::max(a.left(), a.right() + 1 - s.width()));
+    y = std::clamp(y, a.top(), std::max(a.top(), a.bottom() + 1 - s.height()));
     move(x, y);
 }
 
 void FloatingPanel::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
-    if (m_close) {
-        m_close->move(width() - m_close->width() - 8, (m::floatTitleHeight - m_close->height()) / 2);
-        m_pin->move(m_close->x() - m_pin->width() - 2, m_close->y());
-    } else {
-        m_pin->move(width() - m_pin->width() - 4, (kGripHeaderHeight - m_pin->height()) / 2);
-    }
+    m_close->move(width() - m_close->width() - 8, (m::floatTitleHeight - m_close->height()) / 2);
+    m_pin->move(m_close->x() - m_pin->width() - 2, m_close->y());
 }
 
 void FloatingPanel::paintEvent(QPaintEvent* /*event*/) {
@@ -196,14 +211,7 @@ void FloatingPanel::paintEvent(QPaintEvent* /*event*/) {
     p.setPen(QPen(themed(&ThemeColors::borderSubtle), 1));
     p.setBrush(bg);
     p.drawRoundedRect(r, m::floatRadius, m::floatRadius);
-    if (m_title.isEmpty()) {
-        if (!m_detached) {
-            return; // docked: no grip bar, the panel stays in place
-        }
-        p.setPen(Qt::NoPen);
-        p.setBrush(themed(&ThemeColors::borderControl));
-        p.drawRoundedRect(QRectF(width() / 2.0 - 12, 8, 24, 4), 2, 2);
-    } else {
+    if (m_titleVisible) {
         p.setFont(Theme::font(tokens::font::sizeTitle, tokens::font::weightSemibold));
         p.setPen(themed(&ThemeColors::textPrimary));
         p.drawText(QRectF(14, 0, width() - 80, m::floatTitleHeight), Qt::AlignVCenter | Qt::AlignLeft, m_title);
@@ -238,10 +246,10 @@ void FloatingPanel::mouseMoveEvent(QMouseEvent* event) {
         QWidget::mouseMoveEvent(event);
         return;
     }
-    const QSize ps = parentWidget()->size();
+    const QRect a = area();
     QPoint pos = mapToParent(event->position().toPoint()) - m_dragOffset;
-    pos.setX(std::clamp(pos.x(), 0, std::max(0, ps.width() - width())));
-    pos.setY(std::clamp(pos.y(), 0, std::max(0, ps.height() - height())));
+    pos.setX(std::clamp(pos.x(), a.left(), std::max(a.left(), a.right() + 1 - width())));
+    pos.setY(std::clamp(pos.y(), a.top(), std::max(a.top(), a.bottom() + 1 - height())));
     move(pos);
     emit geometryChangedByUser();
 }
@@ -258,12 +266,13 @@ void FloatingPanel::mouseReleaseEvent(QMouseEvent* event) {
     }
     m_dragging = false;
     // New anchor corner: the workspace corner closest to the panel's center.
-    const QSize ps = parentWidget()->size();
-    const bool right = geometry().center().x() > ps.width() / 2;
-    const bool bottom = geometry().center().y() > ps.height() / 2;
+    const QRect a = area();
+    const bool right = geometry().center().x() > a.center().x();
+    const bool bottom = geometry().center().y() > a.center().y();
     m_corner = right ? (bottom ? Corner::BottomRight : Corner::TopRight)
                      : (bottom ? Corner::BottomLeft : Corner::TopLeft);
-    m_margin = {right ? ps.width() - geometry().right() - 1 : x(), bottom ? ps.height() - geometry().bottom() - 1 : y()};
+    m_margin = {right ? a.right() - geometry().right() : x() - a.left(),
+                bottom ? a.bottom() - geometry().bottom() : y() - a.top()};
     emit geometryChangedByUser();
 }
 
@@ -314,7 +323,8 @@ void FloatingPanel::fadeTo(qreal opacity) {
 // --- ToolsPanel -------------------------------------------------------------------------------
 
 ToolsPanel::ToolsPanel(const tools::ToolRegistry& registry, QWidget* parent)
-    : FloatingPanel(QString(), parent), m_group(new QButtonGroup(this)) {
+    : FloatingPanel(tx("Tools"), parent), m_group(new QButtonGroup(this)) {
+    setTitleVisible(false); // narrow: pin and close only, at the same place as in the other windows
     auto* grid = new QGridLayout;
     grid->setSpacing(4);
     grid->setContentsMargins(4, 0, 4, 4);
@@ -557,16 +567,32 @@ protected:
     }
 
     void mouseMoveEvent(QMouseEvent* event) override {
-        const int hover = indexAt(int(event->position().y()));
-        if (hover != m_hover) {
-            m_hover = hover;
-            update();
-        }
+        setHover(indexAt(int(event->position().y())));
     }
 
-    void leaveEvent(QEvent* /*event*/) override {
-        m_hover = -1;
-        update();
+    void leaveEvent(QEvent* /*event*/) override { setHover(-1); }
+
+    /// Scrolling moves the list under a resting mouse: the hovered row follows the mouse.
+    void moveEvent(QMoveEvent* event) override {
+        QWidget::moveEvent(event);
+        updateHoverFromCursor();
+    }
+
+    void updateHoverFromCursor() {
+        const QWidget* viewport = parentWidget();
+        int hover = -1;
+        if (viewport && viewport->rect().contains(viewport->mapFromGlobal(QCursor::pos())) && isVisible()) {
+            hover = indexAt(mapFromGlobal(QCursor::pos()).y());
+        }
+        setHover(hover);
+    }
+
+    void setHover(int index) {
+        if (index != m_hover) {
+            m_hover = index;
+            setProperty("hoveredLayer", index); // for tests
+            update();
+        }
     }
 
 
@@ -745,7 +771,10 @@ public:
 
 protected:
     static constexpr QRectF kPrimary{4, 8, 40, 40};
-    static constexpr QRectF kSecondary{22, 26, 40, 40};
+    static constexpr QRectF kSecondary{26, 30, 40, 40};
+    /// Space around the primary color that the secondary color leaves free (ring plus a gap of
+    /// the same width), so that neither the ring nor the edge disappears in the secondary color.
+    static constexpr qreal kCutout = 7;
     static constexpr QRectF kSwap{46, 2, 18, 18};
     static constexpr QRectF kReset{0, 54, 22, 22};
     static constexpr QRectF kMore{0, 78, 72, 20};
@@ -753,8 +782,19 @@ protected:
     void paintEvent(QPaintEvent* /*event*/) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
+        // Secondary color only outside the cutout around the primary color: there the window
+        // background shows.
+        QPainterPath secondaryClip;
+        secondaryClip.addRect(QRectF(rect()));
+        QPainterPath cutout;
+        cutout.addRoundedRect(kPrimary.adjusted(-kCutout, -kCutout, kCutout, kCutout), 10 + kCutout, 10 + kCutout);
+        p.save();
+        p.setClipPath(secondaryClip.subtracted(cutout));
         paintColorWithChecker(p, kSecondary, secondary, 10);
+        paintSwatchEdge(p, kSecondary);
+        p.restore();
         paintColorWithChecker(p, kPrimary, primary, 10);
+        paintSwatchEdge(p, kPrimary);
         const QRectF ring = (expanded && !editPrimary) ? kSecondary : kPrimary;
         p.setPen(QPen(themed(&ThemeColors::accent), 2));
         p.setBrush(Qt::NoBrush);
@@ -762,13 +802,28 @@ protected:
         paintIcon(p, QStringLiteral("swap"), kSwap.adjusted(2, 2, -2, -2), themed(&ThemeColors::textSecondary));
         paintSwatch(p, QRectF(2, 56, 11, 11), Qt::black, 3);
         paintSwatch(p, QRectF(9, 63, 11, 11), Qt::white, 3);
+        // "More" / "Less" as a flat button like the others: normal text color, background on hover
         p.setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightMedium));
-        p.setPen(themed(&ThemeColors::accent));
         const QString more = expanded ? tx("Less") : tx("More");
-        p.drawText(kMore.adjusted(2, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, more);
         const int textWidth = QFontMetrics(p.font()).horizontalAdvance(more);
+        const QRectF button(kMore.left(), kMore.top(), std::min(kMore.width(), 6.0 + textWidth + 4 + 14 + 6), kMore.height());
+        if (m_hoverMore) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(themed(m_pressedMore ? &ThemeColors::bgControlPressed : &ThemeColors::bgControlHover));
+            p.drawRoundedRect(button, 6, 6);
+        }
+        const QColor color = themed(m_hoverMore ? &ThemeColors::textPrimary : &ThemeColors::textSecondary);
+        p.setPen(color);
+        p.drawText(button.adjusted(6, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, more);
         paintIcon(p, expanded ? QStringLiteral("chevronUp") : QStringLiteral("chevronDown"),
-                  QRectF(kMore.left() + 6 + textWidth, kMore.top() + 3, 14, 14), themed(&ThemeColors::accent));
+                  QRectF(button.left() + 10 + textWidth, button.top() + 3, 14, 14), color);
+    }
+
+    /// Thin edge, so that a color equal to the window background stays visible.
+    static void paintSwatchEdge(QPainter& p, const QRectF& r) {
+        p.setPen(QPen(themed(&ThemeColors::borderControl), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 9.5, 9.5);
     }
 
     void mouseMoveEvent(QMouseEvent* event) override {
@@ -789,6 +844,24 @@ protected:
             tip = expanded ? tx("Show less") : tx("Show color wheel and sliders");
         }
         setToolTip(tip);
+        const bool hoverMore = kMore.contains(pos);
+        if (hoverMore != m_hoverMore) {
+            m_hoverMore = hoverMore;
+            update();
+        }
+    }
+
+    void leaveEvent(QEvent* /*event*/) override {
+        m_hoverMore = false;
+        m_pressedMore = false;
+        update();
+    }
+
+    void mouseReleaseEvent(QMouseEvent* /*event*/) override {
+        if (m_pressedMore) {
+            m_pressedMore = false;
+            update();
+        }
     }
 
     void mousePressEvent(QMouseEvent* event) override {
@@ -802,12 +875,15 @@ protected:
         } else if (kSecondary.contains(pos)) {
             m_panel->swatchClicked(false);
         } else if (kMore.contains(pos)) {
+            m_pressedMore = true;
             m_panel->setExpanded(!expanded);
         }
     }
 
 private:
     ColorsPanel* m_panel;
+    bool m_hoverMore = false;
+    bool m_pressedMore = false;
 };
 
 ColorsPanel::ColorsPanel(QWidget* parent)

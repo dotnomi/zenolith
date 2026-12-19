@@ -163,11 +163,10 @@ public:
     void removeTab(int index);
     void setCurrentIndex(int index);
     void updateTab(int index, const QString& name, bool modified);
-    /// Room for up to kVisibleTabs tabs plus arrows; the bar may get narrower (then it scrolls).
+    /// Room for all tabs plus arrows; the bar takes the free width of the row and scrolls when it
+    /// is narrower than that.
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
-    /// At most this many tabs are visible without scrolling.
-    static constexpr int kVisibleTabs = 6;
 
 signals:
     void currentChanged(int index);

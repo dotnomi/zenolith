@@ -128,7 +128,17 @@ void Workspace::setRulersVisible(bool visible) {
     m_top->setVisible(visible);
     m_left->setVisible(visible);
     layoutCanvas();
+    for (FloatingPanel* panel : m_panels) {
+        panel->setAreaInsets(panelInsets());
+    }
+    updatePanelShadows();
     update();
+}
+
+QMargins Workspace::panelInsets() const {
+    // Panels keep the same distance to the rulers as to the window edges.
+    const int r = m_rulers ? 1 + Ruler::kThickness : 0;
+    return {m_rulers ? Ruler::kThickness : 0, r, 0, 0};
 }
 
 void Workspace::layoutCanvas() {
@@ -143,6 +153,7 @@ void Workspace::layoutCanvas() {
 
 void Workspace::addPanel(FloatingPanel* panel) {
     m_panels.append(panel);
+    panel->setAreaInsets(panelInsets());
     panel->installEventFilter(this);
     connect(panel, &FloatingPanel::geometryChangedByUser, this, &Workspace::updatePanelShadows);
     panel->raise();
@@ -225,7 +236,7 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     root->setSpacing(0);
     root->addWidget(m_titleBar);
 
-    // At the top the command bar with the images to its right (own room for up to six), below it
+    // At the top the command bar with the images to its right (all the free width), below it
     // the tool options across the full width; if they do not fit, the bar scrolls instead of squeezing.
     // Fixed height: whether images are open or not, the canvas below does not jump
     auto* commandArea = new QWidget(this);

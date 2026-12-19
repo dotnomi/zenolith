@@ -3540,48 +3540,48 @@
         <translation>&amp;Zusammenfassen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="306"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="305"/>
         <source>Transparency</source>
         <translation>Transparenz</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="337"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="336"/>
         <source>Hex</source>
         <translation>Hex</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="338"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="337"/>
         <source>Hexadecimal value</source>
         <translation>Hexadezimalwert</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="368"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="367"/>
         <source>Opacity</source>
         <translation>Deckfähigkeit</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="368"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="367"/>
         <source>Opacity</source>
         <comment>color</comment>
         <translation>Deckkraft</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="371"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="370"/>
         <source>RGB</source>
         <translation>RGB</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="374"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="373"/>
         <source>HSV</source>
         <translation>HSV</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="519"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="518"/>
         <source>Palette</source>
         <translation>Palette</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="84"/>
+        <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="83"/>
         <source>Color wheel</source>
         <translation>Farbrad</translation>
     </message>

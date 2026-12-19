@@ -47,11 +47,10 @@ HsvaColor HsvaColor::fromColor(const QColor& color, const HsvaColor& previous) {
     float vf = 0;
     c.getHsvF(&hf, &sf, &vf);
     out.h = hf < 0 ? previous.h : hf * 360.0;
-    out.s = sf;
+    // Black, white and grays have no hue: the hue stays, the saturation is 0 (point in the middle of
+    // the wheel). Dragging the value slider to 0 and back keeps the saturation, it does not get here.
+    out.s = vf <= 0.0f ? 0.0 : sf;
     out.v = vf;
-    if (vf <= 0.0f) {
-        out.s = previous.s; // black: keep saturation
-    }
     out.a = c.alpha();
     return out;
 }

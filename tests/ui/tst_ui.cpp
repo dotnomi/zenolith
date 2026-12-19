@@ -1466,6 +1466,21 @@ private slots:
         QCOMPARE(spins[3]->value(), 240);
         spins[4]->setValue(100);
         QCOMPARE(edited, QColor(0, 0, 255));
+
+        // Black from the palette: like white and gray, saturation 0 (point in the middle of the
+        // wheel), the hue stays
+        editor.setColor(QColor(0xE0, 0x30, 0x30));
+        QVERIFY(spins[4]->value() > 50);
+        editor.setColor(Qt::black);
+        QCOMPARE(spins[4]->value(), 0); // S
+        QCOMPARE(spins[5]->value(), 0); // V
+        QCOMPARE(spins[3]->value(), 0); // H of the red before
+        // Dragging the value to 0 and back keeps the saturation
+        editor.setColor(QColor(0xE0, 0x30, 0x30));
+        const int saturation = spins[4]->value();
+        spins[5]->setValue(0);
+        spins[5]->setValue(88);
+        QCOMPARE(spins[4]->value(), saturation);
     }
 
     void colorDialogLessMore() {

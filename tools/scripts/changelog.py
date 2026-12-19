@@ -6,8 +6,12 @@
     changelog.py cpp <output.cpp>          generate the data for the app's "What's New" dialog
     changelog.py notes <version|unreleased> [--lang en|de]
                                            Markdown for the release notes (GitHub)
-    changelog.py release <version> [--date YYYY-MM-DD]
-                                           move unreleased/ to <version>/
+    changelog.py release                   move unreleased/ to the folder of the next version
+                                           (tools/scripts/version.py next); commit right after
+
+Entries that are not released yet show as nightly. Their pull request number comes from the Git
+history: the commit on main that added the file, e.g. "Add accent color (#123)" or
+"Merge pull request #123 from …".
 """
 from __future__ import annotations
 
@@ -22,9 +26,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LOG = ROOT / "changelog"
 UNRELEASED = "unreleased"
-TYPES = {"new": ("New", "Neu"), "improved": ("Improved", "Verbessert"), "fixed": ("Fixed", "Behoben")}
+TYPES = {
+    "new": ("New", "Neu"),
+    "improved": ("Improved", "Verbessert"),
+    "fixed": ("Fixed", "Behoben"),
+    "removed": ("Removed", "Entfernt"),
+}
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}-[a-z0-9-]+\.md$")
-VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+VERSION = re.compile(r"^\d{4}\.(?:[1-9]|1[0-2])\.\d+$")  # YEAR.MONTH.NUMBER (version.py)
+PULL_REQUEST = re.compile(r"(?:\(#|Merge pull request #)(\d+)")
 ID_PATTERN = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$")
 # Optional local feature inventory (not part of the repository); with it, IDs must exist there
 INVENTORY = ROOT / "docs/02-feature-inventory.md"
@@ -40,6 +50,7 @@ class Entry:
     title_de: str
     text_en: str
     text_de: str
+    pr: str = ""  # pull request number of a change that is not released yet
 
 
 @dataclass
@@ -88,6 +99,18 @@ def parse_entry(path: Path) -> Entry:
                  " ".join(en.split()), " ".join(de.split()))
 
 
+def pull_request(path: Path) -> str:
+    """Number of the pull request that added the file to main, if Git knows it."""
+    try:
+        subject = subprocess.run(
+            ["git", "-C", str(ROOT), "log", "--first-parent", "--diff-filter=A", "--format=%s", "-1", "--",
+             str(path.relative_to(ROOT))], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    match = PULL_REQUEST.search(subject)
+    return match.group(1) if match else ""
+
+
 def load() -> list[Release]:
     releases = []
     for folder in sorted((p for p in LOG.iterdir() if p.is_dir()), reverse=True):
@@ -103,9 +126,12 @@ def load() -> list[Release]:
             raise FormatError(f"changelog/{folder.name}: neither a version nor {UNRELEASED}")
         release.entries = [parse_entry(p) for p in sorted(folder.glob("*.md"), reverse=True)
                            if p.name != "_version.md"]
+        if not release.version:
+            for entry in release.entries:
+                entry.pr = pull_request(folder / entry.file)
         releases.append(release)
     # unreleased first, then versions descending
-    key = lambda r: (r.version == "", tuple(int(x) for x in r.version.split(".")) if r.version else ())
+    key = lambda r: (r.version == "", int(r.version.split(".")[2]) if r.version else 0)
     return sorted(releases, key=key, reverse=True)
 
 
@@ -158,9 +184,17 @@ def notes(version: str, lang: str) -> str:
     return "\n".join(out)
 
 
+def next_version() -> str:
+    result = subprocess.run([sys.executable, str(ROOT / "tools/scripts/version.py"), "next"],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        raise SystemExit(result.stderr.strip() or result.stdout.strip())
+    return result.stdout.strip()
+
+
 def release(version: str, date: str) -> None:
     if not VERSION.match(version):
-        raise SystemExit("version must be X.Y.Z")
+        raise SystemExit("version must be YEAR.MONTH.NUMBER")
     source, target = LOG / UNRELEASED, LOG / version
     if target.exists():
         raise SystemExit(f"changelog/{version} already exists")
@@ -173,6 +207,7 @@ def release(version: str, date: str) -> None:
         subprocess.run(["git", "mv", str(f), str(target / f.name)], cwd=ROOT, check=True)
     subprocess.run(["git", "add", str(target / "_version.md")], cwd=ROOT, check=True)
     print(f"moved {len(files)} entries to changelog/{version}/")
+    print(f'now commit right away, e.g.: git commit -s -m "Release {version}"')
 
 
 def main(argv: list[str]) -> int:
@@ -189,8 +224,8 @@ def main(argv: list[str]) -> int:
     if cmd == "notes" and rest:
         print(notes(rest[0], opt("--lang", "en")))
         return 0
-    if cmd == "release" and rest:
-        release(rest[0], opt("--date", dt.date.today().isoformat()))
+    if cmd == "release":
+        release(next_version(), dt.datetime.now(dt.timezone.utc).date().isoformat())
         return 0
     print(__doc__)
     return 2

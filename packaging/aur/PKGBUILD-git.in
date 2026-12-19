@@ -19,9 +19,7 @@ sha256sums=('SKIP')
 
 pkgver() {
   cd "$pkgname"
-  local base
-  base=$(sed -n 's/^    VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)
-  printf '%s.r%s.g%s' "$base" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+  printf '%s.g%s' "$(python3 tools/scripts/version.py)" "$(git rev-parse --short HEAD)"
 }
 
 build() {

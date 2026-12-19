@@ -6,18 +6,19 @@
 #   packaging/debian/build-deb.sh source <series> [output]    → source package for the Launchpad PPA
 #
 # Environment:
-#   ZEN_VERSION_SUFFIX  version suffix (empty = release, "-nightly.20261218.42" = nightly)
+#   ZEN_VERSION_SUFFIX  version suffix (empty = release, "-nightly" = nightly)
 #   ZEN_PPA_REVISION    counter for re-uploads of the same version to the PPA (default 1)
 #   DEBSIGN_KEYID      key for signing the source package (unsigned otherwise)
 #
-# The package version follows the program version: 0.3.0 → 0.3.0-1, 0.3.0-nightly.X → 0.3.0~nightly.X-1
-# ("~" sorts before the release). Source packages get the series name appended
-# (0.3.0-1~ppa1~noble1) so that every Ubuntu version has its own package.
+# The package version follows the program version (tools/scripts/version.py): 2026.12.137 →
+# 2026.12.137-1, 2026.12.137-nightly → 2026.12.137~nightly-1 ("~" sorts before the release).
+# Source packages get the series name appended (2026.12.137-1~ppa1~noble1) so that every Ubuntu
+# version has its own package.
 set -euo pipefail
 
 mode=${1:?binary or source}
 root=$(cd "$(dirname "$0")/../.." && pwd)
-project_version=$(sed -n 's/^    VERSION \([0-9.]*\)$/\1/p' "$root/CMakeLists.txt" | head -1)
+project_version=$(python3 "$root/tools/scripts/version.py")
 suffix=${ZEN_VERSION_SUFFIX-}
 upstream="${project_version}${suffix//-/\~}"
 maintainer=$(sed -n 's/^Maintainer: //p' "$root/debian/control")
@@ -35,6 +36,8 @@ src="$work/zenolith-$upstream"
 mkdir -p "$src" "$out"
 # Only versioned files (as in the release tarball); uncommitted changes are included.
 git -C "$root" ls-files -z --cached --others --exclude-standard | (cd "$root" && xargs -0 cp --parents -t "$src")
+# The copy has no Git history: it carries the version as a file.
+printf '%s\n' "$project_version" > "$src/VERSION"
 tar -C "$work" --exclude="zenolith-$upstream/debian" -cJf "$work/zenolith_$upstream.orig.tar.xz" "zenolith-$upstream"
 
 {

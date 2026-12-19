@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Nightly: after every push/merge to main, once CI is green. Replaces the "nightly" pre-release
-# on GitHub with the new packages (version e.g. 0.3.0-nightly.20261218.42).
+# on GitHub with the new packages (version e.g. 2026.12.137-nightly).
 name: Nightly
 
 on:
@@ -33,7 +33,7 @@ jobs:
       - id: meta
         run: |
           echo "ref=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
-          echo "suffix=-nightly.$(date -u +%Y%m%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "suffix=-nightly" >> "$GITHUB_OUTPUT"
 
   packages:
     needs: prepare

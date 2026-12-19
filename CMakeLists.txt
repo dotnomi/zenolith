@@ -12,13 +12,8 @@ set(ZEN_HOMEPAGE "https://github.com/DotNomi/zenolith")
 set(ZEN_DEVELOPER_ID "io.github.dotnomi")
 
 project(Zenolith
-    VERSION 0.2.0
     DESCRIPTION "Native, open-source image editor for Linux"
     LANGUAGES C CXX)
-
-# Pre-release until the phase is complete: 0.2.0-dev = on the way to 0.2.
-set(ZEN_VERSION_SUFFIX "-dev" CACHE STRING "Suffix appended to the version number, e.g. -dev, or empty for releases")
-set(ZEN_VERSION "${PROJECT_VERSION}${ZEN_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,6 +40,25 @@ qt_standard_project_setup()
 find_package(PNG REQUIRED)
 find_package(JPEG REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# Version YEAR.MONTH.NUMBER (tools/scripts/version.py): month of the commit and count of commits,
+# or the VERSION file of a source tarball. Suffix: -dev for own builds, -nightly for nightly
+# builds, empty for releases.
+set(ZEN_VERSION_SUFFIX "-dev" CACHE STRING "Suffix appended to the version number: -dev, -nightly, or empty for releases")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scripts/version.py"
+                OUTPUT_VARIABLE ZEN_VERSION_NUMBER OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_VARIABLE version_error RESULT_VARIABLE version_result)
+if(NOT version_result EQUAL 0)
+    message(FATAL_ERROR "Version could not be determined: ${version_error}")
+endif()
+set(ZEN_VERSION "${ZEN_VERSION_NUMBER}${ZEN_VERSION_SUFFIX}")
+message(STATUS "Zenolith version ${ZEN_VERSION}")
+# A new commit changes the version: configure again after every commit or checkout.
+execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --absolute-git-dir
+                OUTPUT_VARIABLE git_dir OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(git_dir AND EXISTS "${git_dir}/logs/HEAD")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${git_dir}/logs/HEAD")
+endif()
 
 if(ZEN_BUILD_TESTS)
     enable_testing()

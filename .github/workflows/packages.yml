@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
 
       - name: Install dependencies
         run: |
@@ -66,6 +67,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
 
       - name: Install dependencies
         run: |
@@ -101,14 +103,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
 
       - name: Create tarball
         run: |
-          base=$(sed -n 's/^    VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)
+          base=$(python3 tools/scripts/version.py)
           version="$base$ZEN_VERSION_SUFFIX"
           mkdir dist
+          # Without Git history the build takes the version from the VERSION file.
+          printf '%s\n' "$base" > "$RUNNER_TEMP/VERSION"
           git archive --format=tar.gz --prefix="zenolith-$version/" \
-            -o "dist/zenolith-$version.tar.gz" HEAD
+            --add-file="$RUNNER_TEMP/VERSION" -o "dist/zenolith-$version.tar.gz" HEAD
 
       - uses: actions/upload-artifact@v4
         with:

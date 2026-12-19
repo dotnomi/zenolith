@@ -7,7 +7,7 @@
 #
 # Environment:
 #   ZEN_BUILD_DIR      finished build directory (otherwise preset "release" without tests)
-#   ZEN_VERSION_SUFFIX version suffix for the build (e.g. "-nightly.20261218.12", empty = release)
+#   ZEN_VERSION_SUFFIX version suffix for the build (e.g. "-nightly", empty = release)
 #   APPIMAGETOOL      path to appimagetool (otherwise from PATH); without the tool only the AppDir remains
 set -euo pipefail
 

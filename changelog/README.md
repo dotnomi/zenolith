@@ -8,7 +8,7 @@ release notes on GitHub.
 changelog/
   unreleased/                      not released yet
     2026-12-18-01-crash-recovery.md
-  0.3.0/                           moved here on release
+  2026.12.137/                      moved here on release (version YEAR.MONTH.NUMBER)
     _version.md                    release date
     …
 ```
@@ -31,7 +31,7 @@ One to three sentences in English, from the user's point of view: what works now
 The same in German (shown in the German app).
 ```
 
-- `type`: `new`, `improved` or `fixed`.
+- `type`: `new`, `improved`, `fixed` or `removed`.
 - `ids`: optional, feature IDs (e.g. `FX-BLUR-03`), separated by commas.
 - Internal changes without visible effect (tests, refactoring, CI) need no entry.
 
@@ -40,8 +40,20 @@ The same in German (shown in the German app).
 ```bash
 python3 tools/scripts/changelog.py check                 # validate (also runs in ctest)
 python3 tools/scripts/changelog.py notes unreleased      # preview the release notes
-python3 tools/scripts/changelog.py release 0.3.0         # on release: unreleased/ → 0.3.0/
+python3 tools/scripts/changelog.py release               # on release: unreleased/ → next version
 ```
+
+## Versions and badges
+
+The version is `YEAR.MONTH.NUMBER`, for example `2026.12.137`: the month of the commit and the
+count of commits on `main` (`tools/scripts/version.py`). The number keeps rising, and every
+checkout gives the same version.
+
+In **Help → What's New** every entry carries a badge: the version it was released with, or, if it
+is not released yet, `nightly-123` with the number of its pull request (taken from the merge
+commit) or just `Nightly`. On release, `changelog.py release` moves all entries of
+`unreleased/` to the folder of the next version; commit that right away, so the release commit
+gets exactly that version, then start the release workflow.
 
 The release workflow (`.github/workflows/release.yml`) uses the notes as the description of the
 GitHub release.

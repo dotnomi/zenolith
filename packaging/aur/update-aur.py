@@ -55,7 +55,7 @@ def main() -> int:
         return 2
     version, sha, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     if not re.fullmatch(r"\d+\.\d+\.\d+", version) or not re.fullmatch(r"[0-9a-f]{64}", sha):
-        print("Version must be X.Y.Z, checksum 64 hex characters", file=sys.stderr)
+        print("Version must be YEAR.MONTH.NUMBER, checksum 64 hex characters", file=sys.stderr)
         return 2
     for template, name in (("PKGBUILD.in", "zenolith"), ("PKGBUILD-git.in", "zenolith-git")):
         text = (here / template).read_text()

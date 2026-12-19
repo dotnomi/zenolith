@@ -24,7 +24,9 @@ jobs:
       matrix:
         preset: [ci-gcc, ci-clang, asan]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the version number counts the commits
 
       - name: Install dependencies
         run: |
@@ -47,5 +49,5 @@ jobs:
     name: License information (REUSE)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: fsfe/reuse-action@v4

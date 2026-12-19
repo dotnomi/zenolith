@@ -49,6 +49,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Full history: the changelog page links every change to the commit that added it
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           pattern: package-*
@@ -57,6 +63,14 @@ jobs:
 
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
+
+      - name: Release page from changelog/
+        env:
+          REF: ${{ needs.prepare.outputs.ref }}
+        run: |
+          python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
+            --dist dist > "$RUNNER_TEMP/page.md"
+          cat "$RUNNER_TEMP/page.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish
         env:
@@ -69,9 +83,4 @@ jobs:
             --target "$REF" \
             --prerelease \
             --title "Nightly ($(date -u +%Y-%m-%d), ${REF::7})" \
-            --notes "Automatic build of the current state of main (${REF}).
-          Not for production use: may contain bugs and damage files.
-
-          - **AppImage:** download, make executable, run – no installation needed.
-          - **.deb:** for Ubuntu 24.04 and systems based on it (Zorin OS 18, Linux Mint 22 …):
-            \`sudo apt install ./Zenolith-*.deb\`"
+            --notes-file "$RUNNER_TEMP/page.md"

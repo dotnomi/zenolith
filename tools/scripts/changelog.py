@@ -5,13 +5,15 @@
     changelog.py check                     validate entries (test changelog_valid)
     changelog.py cpp <output.cpp>          generate the data for the app's "What's New" dialog
     changelog.py notes <version|unreleased> [--lang en|de]
-                                           Markdown for the release notes (GitHub)
+                                           Markdown list of the changes
+    changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
+                                           GitHub release page and build summary: install
+                                           instructions, changes in English and German, downloads
     changelog.py release                   move unreleased/ to the folder of the next version
                                            (tools/scripts/version.py next); commit right after
 
-Entries that are not released yet show as nightly. Their pull request number comes from the Git
-history: the commit on main that added the file, e.g. "Add accent color (#123)" or
-"Merge pull request #123 from …".
+Entries that are not released yet show as nightly, with the short id of the commit on main that
+added the file (for a pull request its merge commit), taken from the Git history.
 """
 from __future__ import annotations
 
@@ -186,6 +188,83 @@ def notes(version: str, lang: str) -> str:
     return "\n".join(out)
 
 
+def human_size(size: int) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return ""
+
+
+def page(version: str, repo: str, sha: str, dist: Path | None) -> str:
+    """Markdown for the GitHub release and the build summary of a release or nightly build."""
+    nightly = version == UNRELEASED
+    release = next((r for r in load() if r.version == ("" if nightly else version)), None)
+    entries = release.entries if release else []
+    base = f"https://github.com/{repo}"
+    files = sorted(p for p in dist.iterdir() if p.is_file()) if dist and dist.is_dir() else []
+    find = lambda suffix: next((p.name for p in files if p.name.endswith(suffix)), None)
+    appimage, deb = find(".AppImage"), find(".deb")
+    source = next((p.name for p in files if p.name.startswith("zenolith-") and p.name.endswith(".tar.gz")), None)
+    out = []
+    commit = f"[`{sha[:COMMIT_ID_LENGTH]}`]({base}/commit/{sha})"
+    if nightly:
+        out += [f"> [!WARNING]\n> Automatic build of the current state of `main` at {commit}. Not for "
+                "production use: it may contain bugs and damage files.", ""]
+    else:
+        out += [f"Built from {commit}.", ""]
+
+    out += ["## Install", ""]
+    if appimage:
+        out += [f"**Any distribution (AppImage):** download [`{appimage}`]({base}/releases/download/"
+                f"{'nightly' if nightly else 'v' + version}/{appimage}), make it executable and run it; no "
+                "installation needed.", "", "```bash", f"chmod +x {appimage}", f"./{appimage}", "```", ""]
+    if deb:
+        out += ["**Ubuntu 24.04 and systems based on it** (Zorin OS 18, Linux Mint 22 …):", "",
+                "```bash", f"sudo apt install ./{deb}", "```", ""]
+    if source:
+        out += [f"**Source code:** `{source}`, build instructions in the README.", ""]
+    if not (appimage or deb or source):
+        out += ["See the downloads below.", ""]
+
+    count = len(entries)
+    out += [f"## What's new ({count} change{'s' if count != 1 else ''})" if count else "## What's new", ""]
+    if not entries:
+        out += ["No user-visible changes.", ""]
+
+    def changes(de: bool) -> list[str]:
+        lines = []
+        for kind, (name_en, name_de) in TYPES.items():
+            items = [e for e in entries if e.type == kind]
+            if not items:
+                continue
+            lines += [f"### {name_de if de else name_en}", ""]
+            for e in items:
+                link = f" ([`{e.commit}`]({base}/commit/{e.commit}))" if nightly and e.commit else ""
+                lines.append(f"- **{e.title_de if de else e.title_en}**{link}: {e.text_de if de else e.text_en}")
+            lines.append("")
+        return lines
+
+    out += changes(False)
+    if entries:
+        out += ["<details><summary>Deutsch</summary>", ""] + changes(True) + ["</details>", ""]
+
+    if files:
+        sums = {}
+        sums_file = next((p for p in files if p.name == "SHA256SUMS"), None)
+        if sums_file:
+            for line in sums_file.read_text().splitlines():
+                parts = line.split()
+                if len(parts) == 2:
+                    sums[parts[1].lstrip("*")] = parts[0]
+        out += ["## Downloads", "", "| File | Size | SHA-256 |", "|---|---|---|"]
+        for p in files:
+            if p.name != "SHA256SUMS":
+                out.append(f"| `{p.name}` | {human_size(p.stat().st_size)} | `{sums.get(p.name, '–')}` |")
+        out.append("")
+    return "\n".join(out)
+
+
 def next_version() -> str:
     result = subprocess.run([sys.executable, str(ROOT / "tools/scripts/version.py"), "next"],
                             capture_output=True, text=True)
@@ -222,6 +301,10 @@ def main(argv: list[str]) -> int:
         return check()
     if cmd == "cpp" and rest:
         cpp(Path(rest[0]))
+        return 0
+    if cmd == "page" and rest and "--repo" in rest and "--sha" in rest:
+        dist = opt("--dist", None)
+        print(page(rest[0], opt("--repo", ""), opt("--sha", ""), Path(dist) if dist else None))
         return 0
     if cmd == "notes" and rest:
         print(notes(rest[0], opt("--lang", "en")))

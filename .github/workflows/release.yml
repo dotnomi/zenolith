@@ -78,11 +78,13 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
 
-      - name: Release notes from changelog/
+      - name: Release page from changelog/
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          python3 tools/scripts/changelog.py notes "$VERSION" --lang en > notes.md
+          python3 tools/scripts/changelog.py page "$VERSION" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" \
+            --dist dist > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create release
         env:

@@ -44,6 +44,11 @@ if(Python3_Interpreter_FOUND)
              COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" page unreleased
                      --repo owner/zenolith --sha 0123456789abcdef0123456789abcdef01234567)
     set_tests_properties(changelog_page PROPERTIES PASS_REGULAR_EXPRESSION "## Install")
+    # SHELL-16: real crashes leave a report zip (AddressSanitizer has its own crash handler)
+    if(NOT "address" IN_LIST ZEN_SANITIZE)
+        add_test(NAME crash_report
+                 COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/crash_report.py" $<TARGET_FILE:zen_app>)
+    endif()
     add_test(NAME changelog_valid
              COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" check)
 endif()

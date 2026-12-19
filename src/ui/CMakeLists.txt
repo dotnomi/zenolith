@@ -31,6 +31,7 @@ add_library(zen_ui STATIC
     zen/ui/ActionCatalog.cpp zen/ui/ActionCatalog.h
     zen/ui/ColorEditor.cpp zen/ui/ColorEditor.h
     zen/ui/Dialogs.cpp zen/ui/Dialogs.h
+    zen/ui/CrashReport.cpp zen/ui/CrashReport.h
     zen/ui/CurveEditors.cpp zen/ui/CurveEditors.h
     zen/ui/EffectDialog.cpp zen/ui/EffectDialog.h
     zen/ui/PropertyForm.cpp zen/ui/PropertyForm.h
@@ -52,6 +53,8 @@ add_library(zen_ui STATIC
     zen/ui/WhatsNew.cpp zen/ui/WhatsNew.h
     zen/ui/Widgets.cpp zen/ui/Widgets.h
 )
+find_package(ZLIB REQUIRED)
+target_link_libraries(zen_ui PRIVATE ZLIB::ZLIB ${CMAKE_DL_LIBS})
 target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})
 target_link_libraries(zen_ui PUBLIC zen_effects zen_render zen_io zen_tools zen_core Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::DBus)
 zen_configure_target(zen_ui)

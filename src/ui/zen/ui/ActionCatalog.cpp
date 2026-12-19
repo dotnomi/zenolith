@@ -2,6 +2,7 @@
 #include <zen/ui/ActionCatalog.h>
 
 #include <zen/effects/Effect.h>
+#include <zen/ui/CrashReport.h>
 #include <zen/ui/LineIcon.h>
 #include <zen/ui/Translate.h>
 
@@ -183,6 +184,7 @@ ActionCatalog::ActionCatalog(QWidget* window) : QObject(window), m_window(window
         const QByteArray id = spec.id.toUtf8(); // context: one action may need its own wording
         auto* a = new QAction(spec.opensDialog ? tx("%1…").arg(tx(spec.text, id.constData())) : tx(spec.text, id.constData()), this);
         a->setObjectName(spec.id);
+        a->setProperty("englishText", QString(spec.text).remove(u'&')); // for crash reports
         if (!spec.shortcut.isEmpty()) {
             a->setShortcut(QKeySequence(spec.shortcut));
             // Application-wide so shortcuts also work while an undocked tool window is active
@@ -208,7 +210,10 @@ QAction* ActionCatalog::action(const QString& id) const {
 
 void ActionCatalog::bind(const QString& id, std::function<void()> handler) {
     QAction* a = action(id);
-    connect(a, &QAction::triggered, this, [handler = std::move(handler)] { handler(); });
+    connect(a, &QAction::triggered, this, [a, handler = std::move(handler)] {
+        crash::recordAction(QStringLiteral("%1 %2").arg(a->objectName(), a->property("englishText").toString()));
+        handler();
+    });
     m_bound.insert(id, true);
     a->setEnabled(true);
 }

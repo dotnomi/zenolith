@@ -10,6 +10,7 @@
 #include <zen/tools/ToolRegistry.h>
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/ColorEditor.h>
+#include <zen/ui/CrashReport.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/DisplayProfile.h>
 #include <zen/ui/EffectDialog.h>
@@ -47,6 +48,8 @@
 #include <QDate>
 #include <QProcess>
 #include <QTimer>
+#include <QPlainTextEdit>
+#include <QUrlQuery>
 #include <QDir>
 #include <QFile>
 #include <QDoubleSpinBox>
@@ -79,6 +82,8 @@
 #include <zen/core/Stroke.h>
 #include <zen/core/Compositor.h>
 #include <QTest>
+#include <QUrlQuery>
+#include <QPlainTextEdit>
 
 #include <set>
 
@@ -571,6 +576,73 @@ private slots:
         }
         MainWindow w({false});
         QVERIFY(w.actions().action(QStringLiteral("HELP-NEWS")));
+    }
+
+    void crashReportDialog() {
+        // SHELL-16: a crash file that no report process took is offered at the next start.
+        QTemporaryDir dir;
+        qputenv("ZEN_CRASH_DIR", dir.path().toUtf8());
+        const QString home = QDir::homePath();
+        QFile file(dir.filePath(QStringLiteral("crash-1-2.txt")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QStringLiteral("program: Zenolith\nversion: 1.2.3\nbuild-id: abc\nerror: SIGSEGV (segmentation fault)\n"
+                                  "address: 0x0\n\n[stack]\n%1/Apps/zenolith(+0x10)[0x1]\n"
+                                  "/usr/lib/libQt6Core.so.6(+0x20)[0x2]\n\n[actions]\n10:00:00 FILE-02 Open\n"
+                                  "10:00:01 history 1/1 Gaussian Blur (800x600, 2 layers)\n\n[log]\n"
+                                  "10:00:00 warning: cannot read %1/Pictures/secret.png\n")
+                       .arg(home)
+                       .toUtf8());
+        file.close();
+        QString shown;
+        QString title;
+        QTimer::singleShot(200, this, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog) {
+                return;
+            }
+            title = dialog->windowTitle();
+            if (auto* details = dialog->findChild<QPlainTextEdit*>(QStringLiteral("crashReportDetails"))) {
+                shown = details->toPlainText();
+            }
+            const QString shots = qEnvironmentVariable("ZEN_SHOT_DIR");
+            if (!shots.isEmpty()) {
+                dialog->grab().save(shots + QStringLiteral("/crash-dialog.png"));
+                for (auto* button : dialog->findChildren<QPushButton*>()) {
+                    button->setChecked(button->isCheckable()); // show the contents
+                }
+                QApplication::processEvents();
+                dialog->grab().save(shots + QStringLiteral("/crash-dialog-details.png"));
+            }
+            dialog->reject();
+        });
+        crash::offerPendingReports(nullptr);
+        qunsetenv("ZEN_CRASH_DIR");
+        QVERIFY2(!shown.isEmpty(), "no crash report dialog");
+        QVERIFY(title.contains(QStringLiteral("closed unexpectedly")));
+        QVERIFY(shown.contains(QStringLiteral("SIGSEGV")));
+        QVERIFY(shown.contains(QStringLiteral("~/Apps/zenolith")));
+        QVERIFY(shown.contains(QStringLiteral("cannot read <path>")));
+        QVERIFY2(!shown.contains(QStringLiteral("secret.png")), "file names must not reach a public issue");
+        QVERIFY(!shown.contains(home + u'/'));
+        QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("zenolith-crash-*.zip")}).size(), 1);
+        QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("crash-*")}).size(), 0);
+
+        // The prefilled issue stays short enough for a browser address; the stack trace is cut.
+        crash::Report report;
+        report.error = QStringLiteral("SIGSEGV (segmentation fault)");
+        report.version = QStringLiteral("1.2.3");
+        report.reportText = QStringLiteral("version: 1.2.3\nerror: SIGSEGV (segmentation fault)\n\n[stack]\n") +
+                            QStringLiteral("/usr/lib/libQt6Widgets.so.6(_ZN7QWidget5eventEP6QEvent+0x1c6)[0x7b98db376576]\n")
+                                .repeated(200);
+        report.systemText = QStringLiteral("[System]\nKernel\tlinux\n");
+        const QUrl url(crash::issueUrl(report));
+        QVERIFY(url.toEncoded().size() < 7500);
+        const QUrlQuery query(url);
+        QCOMPARE(query.queryItemValue(QStringLiteral("template")), QStringLiteral("crash.yml"));
+        QCOMPARE(query.queryItemValue(QStringLiteral("title"), QUrl::FullyDecoded),
+                 QStringLiteral("Crash: SIGSEGV (segmentation fault) in 1.2.3"));
+        QVERIFY(query.queryItemValue(QStringLiteral("report"), QUrl::FullyDecoded).contains(QStringLiteral("full stack trace in the zip")));
+        QVERIFY(query.queryItemValue(QStringLiteral("diagnostics"), QUrl::FullyDecoded).contains(QStringLiteral("[System]")));
     }
 
     void crashRecoveryStaleLock() {

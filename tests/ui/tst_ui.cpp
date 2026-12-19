@@ -24,6 +24,7 @@
 #include <zen/ui/MainWindow.h>
 #include <zen/ui/Panels.h>
 #include <zen/ui/Recovery.h>
+#include <zen/ui/FieldWidgets.h>
 #include <zen/ui/WhatsNew.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
@@ -58,6 +59,9 @@
 #include <QScreen>
 #include <QScopeGuard>
 #include <QScrollBar>
+#include <QRadioButton>
+#include <QToolTip>
+#include <QAbstractItemView>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTemporaryDir>
@@ -2021,12 +2025,22 @@ private slots:
             QVERIFY(!w.canvas()->options().overscroll);
             dialog->findChild<QCheckBox*>(QStringLiteral("translucentWindows"))->setChecked(false);
             QVERIFY(!FloatingPanel::translucencyEnabled());
-            dialog->findChild<QComboBox*>(QStringLiteral("colorScheme"))->setCurrentIndex(3); // Dark
+            dialog->setPage(0);
+            auto* scheme = dialog->findChild<QComboBox*>(QStringLiteral("colorScheme"));
+            QCOMPARE(scheme->count(), 3); // System, Light, Dark
+            scheme->setCurrentIndex(2); // Dark
             QCOMPARE(Theme::kind(), ThemeKind::Dark);
             maybeSaveShot(w, QStringLiteral("mainwindow-dark-from-settings"));
-            dialog->findChild<QComboBox*>(QStringLiteral("colorScheme"))->setCurrentIndex(1); // Blue
+            // Accent color: presets plus "System"
+            QVERIFY(dialog->findChild<QAbstractButton*>(QStringLiteral("accent-system")));
+            dialog->findChild<QAbstractButton*>(QStringLiteral("accent-green"))->click();
+            QCOMPARE(Theme::kind(), ThemeKind::Dark);
+            QCOMPARE(*Theme::accentOverride(), QColor(0x2E, 0x8B, 0x4A));
+            maybeSaveShot(*dialog, QStringLiteral("dialog-settings-accent-dark"));
+            scheme->setCurrentIndex(1); // Light, accent stays
             QCOMPARE(Theme::kind(), ThemeKind::Light);
-            QVERIFY(Theme::accentOverride().has_value());
+            QCOMPARE(*Theme::accentOverride(), QColor(0x2E, 0x8B, 0x4A));
+            maybeSaveShot(*dialog, QStringLiteral("dialog-settings-accent-light"));
             // Canvas
             dialog->findChild<QCheckBox*>(QStringLiteral("canvasShadow"))->setChecked(false);
             QVERIFY(!w.canvas()->options().shadow);
@@ -2047,7 +2061,8 @@ private slots:
         const AppSettings saved = AppSettings::load();
         QVERIFY(!saved.overscroll);
         QVERIFY(!saved.canvasShadow);
-        QCOMPARE(saved.colorScheme, ColorScheme::Blue);
+        QCOMPARE(saved.colorScheme, ColorScheme::Light);
+        QCOMPARE(saved.accent, QStringLiteral("green"));
         QCOMPARE(saved.toolDefaults.brushWidth, 17);
         QCOMPARE(saved.defaultTool, QStringLiteral("eraser"));
         {
@@ -2325,17 +2340,75 @@ private slots:
         QVERIFY(cache.profileUnsupported());
     }
 
+    void comboBoxPopupIsTranslucent() {
+        // The popup window of combo boxes is transparent, so that only the rounded list shows.
+        QWidget host;
+        auto* combo = new QComboBox(&host);
+        combo->addItems({QStringLiteral("One"), QStringLiteral("Two")});
+        host.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&host));
+        combo->showPopup();
+        QWidget* popup = combo->view()->window();
+        QVERIFY(popup != &host);
+        QTRY_VERIFY(popup->isVisible());
+        QVERIFY(popup->testAttribute(Qt::WA_TranslucentBackground));
+        QVERIFY(popup->windowFlags().testFlag(Qt::FramelessWindowHint));
+        maybeSaveShot(*popup, QStringLiteral("combo-popup"));
+        combo->hidePopup();
+    }
+
+    void colorSchemeMigration() {
+        // Older versions stored "colorScheme" (0 default, 1 blue, 2 light, 3 dark).
+        const AppSettings before = AppSettings::load();
+        const struct {
+            int old;
+            ColorScheme scheme;
+            const char* accent;
+        } cases[] = {{0, ColorScheme::System, ""}, {1, ColorScheme::Light, "blue"},
+                     {2, ColorScheme::Light, ""}, {3, ColorScheme::Dark, ""}};
+        for (const auto& c : cases) {
+            {
+                QSettings s;
+                s.remove(QStringLiteral("ui/theme"));
+                s.remove(QStringLiteral("ui/accent"));
+                s.setValue(QStringLiteral("ui/colorScheme"), c.old);
+            }
+            const AppSettings loaded = AppSettings::load();
+            QCOMPARE(loaded.colorScheme, c.scheme);
+            QCOMPARE(loaded.accent, QString::fromLatin1(c.accent));
+            loaded.save();
+            QVERIFY(!QSettings().contains(QStringLiteral("ui/colorScheme")));
+            QCOMPARE(AppSettings::load().colorScheme, c.scheme);
+        }
+        // Unknown accent ids fall back to the system accent color
+        QSettings().setValue(QStringLiteral("ui/accent"), QStringLiteral("does-not-exist"));
+        QVERIFY(AppSettings::load().accent.isEmpty());
+        before.save();
+    }
+
     void themeResolution() {
         SystemAppearance dark{ThemeKind::Dark, QColor(200, 40, 40)};
-        ResolvedTheme r = resolveTheme(ColorScheme::Standard, dark);
+        // System scheme and system accent follow the desktop
+        ResolvedTheme r = resolveTheme(ColorScheme::System, QString(), dark);
         QCOMPARE(r.kind, ThemeKind::Dark);
         QCOMPARE(*r.accent, QColor(200, 40, 40));
-        r = resolveTheme(ColorScheme::Light, dark);
+        // A fixed scheme keeps the system accent color
+        r = resolveTheme(ColorScheme::Light, QString(), dark);
         QCOMPARE(r.kind, ThemeKind::Light);
+        QCOMPARE(*r.accent, QColor(200, 40, 40));
+        // No system accent: the accent of the tokens stays
+        r = resolveTheme(ColorScheme::Light, QString(), SystemAppearance{});
         QVERIFY(!r.accent);
-        r = resolveTheme(ColorScheme::Blue, dark);
-        QCOMPARE(r.kind, ThemeKind::Light);
-        QVERIFY(r.accent);
+        // A preset replaces the system accent color
+        r = resolveTheme(ColorScheme::Dark, QStringLiteral("blue"), dark);
+        QCOMPARE(r.kind, ThemeKind::Dark);
+        QCOMPARE(*r.accent, QColor(0x1F, 0x6F, 0xD6));
+        AppSettings fixed;
+        fixed.colorScheme = ColorScheme::Dark;
+        fixed.accent = QStringLiteral("teal");
+        QVERIFY(!followsSystem(fixed));
+        fixed.accent.clear();
+        QVERIFY(followsSystem(fixed));
         // The accent replaces the derived colors, text on a light accent turns black
         const auto c = Theme::withAccent(tokens::kDark, ThemeKind::Dark, QColor(255, 230, 0));
         QCOMPARE(Theme::fromArgb(c.accent), QColor(255, 230, 0));

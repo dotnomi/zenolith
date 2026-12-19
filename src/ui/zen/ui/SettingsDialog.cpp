@@ -11,20 +11,25 @@
 #include <zen/ui/Widgets.h>
 #include <zen/ui/Translate.h>
 
+#include <QAbstractButton>
 #include <QApplication>
+#include <QButtonGroup>
+#include <QConicalGradient>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFontDatabase>
+#include <QFrame>
+#include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QInputDevice>
 #include <QLabel>
+#include <QRadioButton>
 #include <QListWidget>
+#include <QLocale>
 #include <QPainter>
 #include <QPushButton>
 #include <QScreen>
@@ -32,7 +37,6 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QSysInfo>
-#include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -42,11 +46,108 @@ namespace zen::ui {
 
 namespace {
 
+/// Translated name of an accent preset.
+QString accentName(const QString& id) {
+    if (id == QLatin1String("violet")) return tx("Violet");
+    if (id == QLatin1String("blue")) return tx("Blue");
+    if (id == QLatin1String("teal")) return tx("Teal");
+    if (id == QLatin1String("green")) return tx("Green");
+    if (id == QLatin1String("yellow")) return tx("Yellow");
+    if (id == QLatin1String("orange")) return tx("Orange");
+    if (id == QLatin1String("red")) return tx("Red");
+    if (id == QLatin1String("pink")) return tx("Pink");
+    if (id == QLatin1String("slate")) return tx("Slate");
+    return tx("System");
+}
+
+/// Round color swatch of the accent color row. Without a color: "System" (color wheel).
+class AccentSwatch : public QAbstractButton {
+public:
+    AccentSwatch(const QString& id, std::optional<QColor> color, QWidget* parent)
+        : QAbstractButton(parent), m_color(color) {
+        setObjectName(QStringLiteral("accent-") + (id.isEmpty() ? QStringLiteral("system") : id));
+        setCheckable(true);
+        setAttribute(Qt::WA_Hover);
+        setCursor(Qt::PointingHandCursor);
+        setFixedSize(28, 28);
+        const QString name = accentName(id);
+        setToolTip(name);
+        setAccessibleName(name);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF outer = QRectF(rect()).adjusted(1, 1, -1, -1);
+        const QRectF dot = outer.adjusted(4, 4, -4, -4);
+        if (isChecked() || underMouse() || hasFocus()) {
+            QColor ring = Theme::color(&tokens::ThemeColors::textPrimary);
+            if (!isChecked()) {
+                ring.setAlphaF(0.35f);
+            }
+            p.setPen(QPen(ring, 2));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(outer);
+        }
+        p.setPen(Qt::NoPen);
+        if (m_color) {
+            p.setBrush(*m_color);
+        } else {
+            QConicalGradient wheel(dot.center(), 90);
+            const QColor stops[] = {QColor(0xD9, 0x34, 0x45), QColor(0xE0, 0x6A, 0x12), QColor(0xC2, 0x8A, 0x00),
+                                    QColor(0x2E, 0x8B, 0x4A), QColor(0x0E, 0x86, 0x8C), QColor(0x1F, 0x6F, 0xD6),
+                                    QColor(0x5B, 0x57, 0xE0), QColor(0xD1, 0x4A, 0x8E)};
+            const int n = int(std::size(stops));
+            for (int i = 0; i < n; ++i) {
+                wheel.setColorAt(double(i) / n, stops[i]);
+            }
+            wheel.setColorAt(1.0, stops[0]);
+            p.setBrush(wheel);
+        }
+        p.drawEllipse(dot);
+    }
+
+private:
+    std::optional<QColor> m_color;
+};
+
 QLabel* note(const QString& text, QWidget* parent) {
     auto* l = new QLabel(text, parent);
     l->setWordWrap(true);
     l->setProperty("role", "secondary");
     return l;
+}
+
+/// Round "i" badge in front of information notes.
+class InfoBadge : public QWidget {
+public:
+    explicit InfoBadge(QWidget* parent) : QWidget(parent) { setFixedSize(18, 18); }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(Theme::color(&tokens::ThemeColors::bgSelected));
+        p.drawEllipse(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5));
+        p.setPen(Theme::color(&tokens::ThemeColors::accentFg));
+        p.setFont(Theme::font(11, tokens::font::weightSemibold));
+        p.drawText(rect(), Qt::AlignCenter, QStringLiteral("i"));
+    }
+};
+
+/// Information note: badge and text. The label carries `objectName` (for tests).
+QWidget* infoNote(const QString& text, QWidget* parent, const QString& objectName = {}) {
+    auto* row = new QWidget(parent);
+    auto* h = new QHBoxLayout(row);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(8);
+    h->addWidget(new InfoBadge(row), 0, Qt::AlignTop);
+    auto* label = note(text, row);
+    label->setObjectName(objectName);
+    h->addWidget(label, 1);
+    return row;
 }
 
 QLabel* sectionTitle(const QString& text, QWidget* parent) {
@@ -93,8 +194,6 @@ protected:
 private:
     QColor m_color;
 };
-
-QString yesNo(bool v) { return v ? tx("Yes") : tx("No"); }
 
 } // namespace
 
@@ -175,10 +274,9 @@ QWidget* SettingsDialog::buildInterfacePage() {
     schemeRow->addWidget(new QLabel(tx("Color scheme:"), page));
     auto* scheme = new QComboBox(page);
     scheme->setObjectName(QStringLiteral("colorScheme"));
-    scheme->addItems({tx("Default"), tx("Blue"), tx("Light"),
-                      tx("Dark")});
+    scheme->addItems({tx("System"), tx("Light"), tx("Dark")});
     scheme->setCurrentIndex(int(m_settings.colorScheme));
-    scheme->setToolTip(tx("“Default” follows the system appearance and accent color."));
+    scheme->setToolTip(tx("“System” follows the light or dark appearance of the desktop."));
     connect(scheme, &QComboBox::currentIndexChanged, this, [this](int i) {
         m_settings.colorScheme = ColorScheme(i);
         changed();
@@ -187,6 +285,31 @@ QWidget* SettingsDialog::buildInterfacePage() {
     schemeRow->addStretch(1);
     v->addSpacing(6);
     v->addLayout(schemeRow);
+
+    auto* accentRow = new QHBoxLayout;
+    accentRow->setSpacing(2);
+    accentRow->addWidget(new QLabel(tx("Accent color:"), page));
+    accentRow->addSpacing(6);
+    auto* accents = new QButtonGroup(page);
+    accents->setExclusive(true);
+    auto addSwatch = [&](const QString& id, std::optional<QColor> color) {
+        auto* swatch = new AccentSwatch(id, color, page);
+        swatch->setChecked(m_settings.accent == id);
+        accents->addButton(swatch);
+        connect(swatch, &QAbstractButton::toggled, this, [this, id](bool on) {
+            if (on && m_settings.accent != id) {
+                m_settings.accent = id;
+                changed();
+            }
+        });
+        accentRow->addWidget(swatch);
+    };
+    addSwatch(QString(), std::nullopt);
+    for (const AccentPreset& preset : accentPresets()) {
+        addSwatch(preset.id, preset.color);
+    }
+    accentRow->addStretch(1);
+    v->addLayout(accentRow);
 
     auto* langRow = new QHBoxLayout;
     langRow->addWidget(new QLabel(tx("Language:"), page));
@@ -245,8 +368,8 @@ void SettingsDialog::addPortableSection(QVBoxLayout* v, QWidget* page) {
     row->addWidget(status);
     row->addStretch(1);
     v->addLayout(row);
-    v->addWidget(note(tx("ℹ If the file is moved or replaced by a new version, the registration follows it to the new location after the next start."),
-                      page));
+    v->addWidget(infoNote(tx("If the file is moved or replaced by a new version, the registration follows it to the new location after the next start."),
+                          page));
 }
 
 // --- Canvas ------------------------------------------------------------------------------------
@@ -320,6 +443,7 @@ void SettingsDialog::rebuildToolsPage() {
     auto* outer = new QVBoxLayout(m_toolsPage);
     outer->setContentsMargins(0, 0, 0, 0);
     auto* scroll = new QScrollArea(m_toolsPage);
+    scroll->setProperty("flat", true);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -475,23 +599,21 @@ QWidget* SettingsDialog::buildColorPage() {
     v->addSpacing(6);
     v->addWidget(sectionTitle(tx("Status"), page));
     const QString profile = m_hooks.imageProfile ? m_hooks.imageProfile() : QString();
-    v->addWidget(note(profile.isEmpty() ? tx("ℹ The active image has no embedded color profile (sRGB).")
-                                        : tx("ℹ Color profile of the active image: %1").arg(profile),
-                      page));
+    v->addWidget(infoNote(profile.isEmpty() ? tx("The active image has no embedded color profile (sRGB).")
+                                            : tx("Color profile of the active image: %1").arg(profile),
+                          page));
     const DisplayProfile display = m_hooks.displayProfile ? m_hooks.displayProfile() : DisplayProfile{};
     QString displayText;
     if (display.fromSystem()) {
-        displayText = tx("ℹ Screen color profile: %1").arg(display.description);
+        displayText = tx("Screen color profile: %1").arg(display.description);
     } else if (!display.problem.isEmpty()) {
-        displayText = tx("ℹ Screen color profile: %1 – %2").arg(display.description, display.problem);
+        displayText = tx("Screen color profile: %1 – %2").arg(display.description, display.problem);
     } else {
-        displayText = tx("ℹ No color profile is assigned to the screen; %1 assumes sRGB. A profile can be assigned in the system settings under “Color”.")
+        displayText = tx("No color profile is assigned to the screen; %1 assumes sRGB. A profile can be assigned in the system settings under “Color”.")
                           .arg(QString::fromUtf8(build::kProjectName));
     }
-    auto* displayNote = note(displayText, page);
-    displayNote->setObjectName(QStringLiteral("displayProfileNote"));
-    v->addWidget(displayNote);
-    v->addWidget(note(tx("ℹ HDR and wide color gamut displays are not supported."), page));
+    v->addWidget(infoNote(displayText, page, QStringLiteral("displayProfileNote")));
+    v->addWidget(infoNote(tx("HDR and wide color gamut displays are not supported."), page));
     v->addStretch(1);
     return page;
 }
@@ -506,50 +628,90 @@ QWidget* SettingsDialog::buildDiagnosticsPage() {
     const bool portable = !portableExecutable().isEmpty();
     const double dpr = qApp->primaryScreen() ? qApp->primaryScreen()->devicePixelRatio() : 1.0;
     const double dpi = qApp->primaryScreen() ? qApp->primaryScreen()->logicalDotsPerInch() : 96.0;
-    m_diagnostics = {
-        {tx("Application"),
-         QStringLiteral("%1 %2").arg(QString::fromUtf8(build::kProjectName), QString::fromUtf8(build::kVersion))},
-        {tx("Qt version"), QString::fromLatin1(qVersion())},
-        {tx("Install type"), portable ? tx("Portable") : tx("Installed")},
-        {tx("Application directory"), appDir},
-        {tx("Current directory"), QDir::currentPath()},
-        {QString(), QString()},
-        {tx("Current date and time"), QDateTime::currentDateTime().toString(Qt::ISODate)},
-        {tx("Operating system"), QSysInfo::prettyProductName()},
-        {tx("Kernel"), QSysInfo::kernelType() + u' ' + QSysInfo::kernelVersion()},
-        {tx("CPU architecture"), QSysInfo::currentCpuArchitecture()},
-        {tx("CPU threads"), QString::number(std::max(1u, std::thread::hardware_concurrency()))},
-        {QString(), QString()},
-        {tx("Language"), m_settings.language},
-        {tx("Platform"), QGuiApplication::platformName()},
-        {tx("UI Scaling"), tx("%1x (%2 DPI)").arg(dpr, 0, 'f', 2).arg(dpi, 0, 'f', 0)},
-        {tx("Color scheme"), QStringLiteral("%1 (%2)")
-                                              .arg(int(m_settings.colorScheme))
-                                              .arg(Theme::kind() == ThemeKind::Dark ? QStringLiteral("dark")
-                                                                                    : QStringLiteral("light"))},
-        {tx("Animations"), yesNo(m_settings.animations)},
-        {tx("Translucent Windows"), yesNo(m_settings.translucentWindows)},
-        {tx("Pen pressure"), yesNo(m_settings.tabletPressure)},
-        {tx("Color management"), yesNo(m_settings.colorManagement)},
-        {tx("Display profile"), [this] {
-             const DisplayProfile d = m_hooks.displayProfile ? m_hooks.displayProfile() : DisplayProfile{};
-             return d.description.isEmpty() ? QStringLiteral("sRGB (assumed)")
-                                            : d.description + (d.problem.isEmpty() ? QString() : QStringLiteral(" (unsupported)"));
-         }()},
+    // Plain value: the same in English and in the user interface
+    auto same = [](const char* label, const QString& value) { return DiagnosticRow{label, value, value}; };
+    // Translatable value: the English text is copied, the translation is shown
+    auto both = [](const char* label, const char* english, const QString& shown) {
+        return DiagnosticRow{label, QString::fromUtf8(english), shown};
     };
-    auto* tree = new QTreeWidget(page);
-    tree->setObjectName(QStringLiteral("diagnostics"));
-    tree->setHeaderLabels({tx("Item"), tx("Value")});
-    tree->setRootIsDecorated(false);
-    tree->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    for (const auto& [item, value] : m_diagnostics) {
-        tree->addTopLevelItem(new QTreeWidgetItem({item, value}));
+    auto yesNoRow = [&](const char* label, bool on) { return on ? both(label, "Yes", tx("Yes")) : both(label, "No", tx("No")); };
+    const DisplayProfile display = m_hooks.displayProfile ? m_hooks.displayProfile() : DisplayProfile{};
+    DiagnosticRow displayRow = display.description.isEmpty()
+                                   ? both(trNoop("Display profile"), "sRGB (assumed)", tx("sRGB (assumed)"))
+                                   : same(trNoop("Display profile"), display.description);
+    if (!display.description.isEmpty() && !display.problem.isEmpty()) {
+        displayRow.value += QStringLiteral(" (unsupported)");
+        displayRow.shown += QStringLiteral(" (") + tx("unsupported") + QLatin1Char(')');
     }
-    tree->header()->resizeSection(0, 200);
-    v->addWidget(tree, 1);
+    const QString scheme = QStringLiteral("%1, %2")
+                               .arg(Theme::kind() == ThemeKind::Dark ? QStringLiteral("dark") : QStringLiteral("light"),
+                                    m_settings.accent.isEmpty() ? QStringLiteral("system accent")
+                                                                : m_settings.accent + QStringLiteral(" accent"));
+    m_diagnostics = {
+        {trNoop("Application"),
+         {same(trNoop("Version"), QStringLiteral("%1 %2").arg(QString::fromUtf8(build::kProjectName),
+                                                      QString::fromUtf8(build::kVersion))),
+          same(trNoop("Qt version"), QString::fromLatin1(qVersion())),
+          portable ? both(trNoop("Install type"), "Portable", tx("Portable")) : both(trNoop("Install type"), "Installed", tx("Installed")),
+          same(trNoop("Application directory"), appDir), same(trNoop("Current directory"), QDir::currentPath())}},
+        {trNoop("System"),
+         {DiagnosticRow{trNoop("Current date and time"), QDateTime::currentDateTime().toString(Qt::ISODate),
+                        QLocale().toString(QDateTime::currentDateTime(), QLocale::ShortFormat)},
+          same(trNoop("Operating system"), QSysInfo::prettyProductName()),
+          same(trNoop("Kernel"), QSysInfo::kernelType() + u' ' + QSysInfo::kernelVersion()),
+          same(trNoop("CPU architecture"), QSysInfo::currentCpuArchitecture()),
+          same(trNoop("CPU threads"), QString::number(std::max(1u, std::thread::hardware_concurrency())))}},
+        {trNoop("Display and settings"),
+         {same(trNoop("Language"), m_settings.language), same(trNoop("Platform"), QGuiApplication::platformName()),
+          same(trNoop("UI Scaling"), QStringLiteral("%1x (%2 DPI)").arg(dpr, 0, 'f', 2).arg(dpi, 0, 'f', 0)),
+          same(trNoop("Color scheme"), scheme), yesNoRow(trNoop("Animations"), m_settings.animations),
+          yesNoRow(trNoop("Translucent Windows"), m_settings.translucentWindows),
+          yesNoRow(trNoop("Pen pressure"), m_settings.tabletPressure),
+          yesNoRow(trNoop("Color management"), m_settings.colorManagement), displayRow}},
+    };
+
+    auto* scroll = new QScrollArea(page);
+    scroll->setObjectName(QStringLiteral("diagnostics"));
+    scroll->setProperty("flat", true);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* content = new QWidget;
+    auto* cv = new QVBoxLayout(content);
+    cv->setContentsMargins(0, 0, 8, 0);
+    cv->setSpacing(6);
+    for (const DiagnosticGroup& group : m_diagnostics) {
+        cv->addWidget(sectionTitle(tx(group.title), content));
+        auto* card = new QFrame(content);
+        card->setObjectName(QStringLiteral("infoCard"));
+        auto* grid = new QGridLayout(card);
+        grid->setContentsMargins(14, 10, 14, 10);
+        grid->setHorizontalSpacing(16);
+        grid->setVerticalSpacing(7);
+        grid->setColumnMinimumWidth(0, 170);
+        grid->setColumnStretch(1, 1);
+        int row = 0;
+        for (const DiagnosticRow& r : group.rows) {
+            auto* label = new QLabel(tx(r.label), card);
+            label->setProperty("role", "secondary");
+            auto* value = new QLabel(r.shown, card);
+            value->setWordWrap(true);
+            value->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            grid->addWidget(label, row, 0, Qt::AlignTop);
+            grid->addWidget(value, row, 1, Qt::AlignTop);
+            ++row;
+        }
+        cv->addWidget(card);
+        cv->addSpacing(6);
+    }
+    cv->addStretch(1);
+    scroll->setWidget(content);
+    v->addWidget(scroll, 1);
+
     auto* buttons = new QHBoxLayout;
     auto* copy = new QPushButton(lineIcon(QStringLiteral("copy")), tx("Copy to Clipboard"), page);
     copy->setObjectName(QStringLiteral("copyDiagnostics"));
+    copy->setToolTip(tx("Copies the information in English, for bug reports."));
     connect(copy, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(diagnosticsText()); });
     auto* folder = new QPushButton(lineIcon(QStringLiteral("open")), tx("Open Log Folder"), page);
     connect(folder, &QPushButton::clicked, this, [] {
@@ -566,8 +728,14 @@ QWidget* SettingsDialog::buildDiagnosticsPage() {
 
 QString SettingsDialog::diagnosticsText() const {
     QString text;
-    for (const auto& [item, value] : m_diagnostics) {
-        text += item.isEmpty() ? tx("\n") : tx("%1\t%2\n").arg(item, value);
+    for (const DiagnosticGroup& group : m_diagnostics) {
+        if (!text.isEmpty()) {
+            text += u'\n';
+        }
+        text += QStringLiteral("[%1]\n").arg(QString::fromUtf8(group.title));
+        for (const DiagnosticRow& r : group.rows) {
+            text += QStringLiteral("%1\t%2\n").arg(QString::fromUtf8(r.label), r.value);
+        }
     }
     return text;
 }

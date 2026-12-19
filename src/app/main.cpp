@@ -114,14 +114,15 @@ int main(int argc, char* argv[]) {
 
     // Color scheme from the settings; --theme light/dark overrides it.
     const QString theme = parser.value(themeOption).toLower();
-    zen::ui::ColorScheme scheme = zen::ui::AppSettings::load().colorScheme;
+    zen::ui::AppSettings appearance = zen::ui::AppSettings::load();
     if (theme == QLatin1String("light")) {
-        scheme = zen::ui::ColorScheme::Light;
+        appearance.colorScheme = zen::ui::ColorScheme::Light;
     } else if (theme == QLatin1String("dark")) {
-        scheme = zen::ui::ColorScheme::Dark;
+        appearance.colorScheme = zen::ui::ColorScheme::Dark;
     }
     const zen::ui::ResolvedTheme resolved = zen::ui::resolveTheme(
-        scheme, scheme == zen::ui::ColorScheme::Standard ? zen::ui::querySystemAppearance() : zen::ui::SystemAppearance{});
+        appearance.colorScheme, appearance.accent,
+        zen::ui::followsSystem(appearance) ? zen::ui::querySystemAppearance() : zen::ui::SystemAppearance{});
     zen::ui::Theme::setSystemTitleBar(parser.isSet(systemTitleBarOption));
     zen::ui::Theme::apply(resolved.kind, resolved.accent);
     zen::ui::installAccessibleNameFallback();

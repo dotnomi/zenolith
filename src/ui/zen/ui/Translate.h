@@ -22,6 +22,9 @@ inline constexpr char kTrContext[] = "zen";
 [[nodiscard]] inline QString tx(const std::string& text, const char* context = nullptr) {
     return tx(text.c_str(), context);
 }
+/// Marks a text for translation without translating it (for tables that are translated later
+/// with tx()). tools/scripts/update_translations.py collects these texts like tx() calls.
+[[nodiscard]] constexpr const char* trNoop(const char* text) { return text; }
 /// For texts stored as QString in tables (actions, menus).
 [[nodiscard]] inline QString tx(const QString& text, const char* context = nullptr) {
     return tx(text.toUtf8().constData(), context);

@@ -137,7 +137,30 @@ AppSettings AppSettings::load() {
     a.overscroll = readBool(s, QStringLiteral("overscroll"), d.overscroll);
     a.autoScroll = readBool(s, QStringLiteral("autoScroll"), d.autoScroll);
     a.autoSelectNextLayer = readBool(s, QStringLiteral("autoSelectNextLayer"), d.autoSelectNextLayer);
-    a.colorScheme = readEnum(s, QStringLiteral("colorScheme"), d.colorScheme, 4);
+    if (s.contains(QStringLiteral("theme"))) {
+        a.colorScheme = readEnum(s, QStringLiteral("theme"), d.colorScheme, 3);
+        a.accent = s.value(QStringLiteral("accent"), d.accent).toString();
+    } else if (s.contains(QStringLiteral("colorScheme"))) {
+        // Older versions: 0 = default, 1 = blue, 2 = light, 3 = dark
+        switch (s.value(QStringLiteral("colorScheme")).toInt()) {
+        case 1:
+            a.colorScheme = ColorScheme::Light;
+            a.accent = QStringLiteral("blue");
+            break;
+        case 2:
+            a.colorScheme = ColorScheme::Light;
+            break;
+        case 3:
+            a.colorScheme = ColorScheme::Dark;
+            break;
+        default:
+            break;
+        }
+    }
+    const auto& presets = accentPresets();
+    if (std::none_of(presets.begin(), presets.end(), [&](const AccentPreset& p) { return p.id == a.accent; })) {
+        a.accent.clear();
+    }
     a.language = s.value(QStringLiteral("language"), d.language).toString();
     if (!availableLanguages().contains(a.language)) {
         a.language = systemLanguage(); // like the original: system language as long as nothing is chosen
@@ -170,7 +193,9 @@ void AppSettings::save() const {
     s.setValue(QStringLiteral("overscroll"), overscroll);
     s.setValue(QStringLiteral("autoScroll"), autoScroll);
     s.setValue(QStringLiteral("autoSelectNextLayer"), autoSelectNextLayer);
-    s.setValue(QStringLiteral("colorScheme"), int(colorScheme));
+    s.setValue(QStringLiteral("theme"), int(colorScheme));
+    s.setValue(QStringLiteral("accent"), accent);
+    s.remove(QStringLiteral("colorScheme"));
     s.setValue(QStringLiteral("language"), language);
     s.endGroup();
     s.beginGroup(QStringLiteral("canvas"));
@@ -240,20 +265,45 @@ SystemAppearance querySystemAppearance() {
     return a;
 }
 
-ResolvedTheme resolveTheme(ColorScheme scheme, const SystemAppearance& system) {
+const std::vector<AccentPreset>& accentPresets() {
+    // Readable with white text on light and dark backgrounds.
+    static const std::vector<AccentPreset> presets = {
+        {QStringLiteral("violet"), QColor(0x5B, 0x57, 0xE0)}, {QStringLiteral("blue"), QColor(0x1F, 0x6F, 0xD6)},
+        {QStringLiteral("teal"), QColor(0x0E, 0x86, 0x8C)},   {QStringLiteral("green"), QColor(0x2E, 0x8B, 0x4A)},
+        {QStringLiteral("yellow"), QColor(0xC2, 0x8A, 0x00)}, {QStringLiteral("orange"), QColor(0xE0, 0x6A, 0x12)},
+        {QStringLiteral("red"), QColor(0xD9, 0x34, 0x45)},    {QStringLiteral("pink"), QColor(0xD1, 0x4A, 0x8E)},
+        {QStringLiteral("slate"), QColor(0x5F, 0x6E, 0x80)},
+    };
+    return presets;
+}
+
+ResolvedTheme resolveTheme(ColorScheme scheme, const QString& accent, const SystemAppearance& system) {
+    ResolvedTheme r;
     switch (scheme) {
     case ColorScheme::Light:
-        return {ThemeKind::Light, std::nullopt};
+        r.kind = ThemeKind::Light;
+        break;
     case ColorScheme::Dark:
-        return {ThemeKind::Dark, std::nullopt};
-    case ColorScheme::Blue:
-        // ⚠︎ Original: classic light scheme with blue accents
-
-        return {ThemeKind::Light, QColor(0x1F, 0x6F, 0xD6)};
-    case ColorScheme::Standard:
+        r.kind = ThemeKind::Dark;
+        break;
+    case ColorScheme::System:
+        r.kind = system.scheme.value_or(Theme::detectSystem());
         break;
     }
-    return {system.scheme.value_or(Theme::detectSystem()), system.accent};
+    if (accent.isEmpty()) {
+        r.accent = system.accent;
+    } else {
+        for (const AccentPreset& p : accentPresets()) {
+            if (p.id == accent) {
+                r.accent = p.color;
+            }
+        }
+    }
+    return r;
+}
+
+bool followsSystem(const AppSettings& settings) {
+    return settings.colorScheme == ColorScheme::System || settings.accent.isEmpty();
 }
 
 } // namespace zen::ui

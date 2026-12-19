@@ -21,7 +21,7 @@ public:
     using ColorToken = std::uint32_t tokens::ThemeColors::*;
 
     /// Applies the theme (also at runtime). `accent` replaces the accent color of the tokens
-    /// (color scheme "Blue", system accent color via the portal, LNX-05).
+    /// (chosen accent color or the system accent color via the portal, LNX-05).
     static void apply(ThemeKind kind, std::optional<QColor> accent = std::nullopt);
     /// Active accent color, if it replaces the tokens.
     [[nodiscard]] static std::optional<QColor> accentOverride();

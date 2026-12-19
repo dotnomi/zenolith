@@ -9,13 +9,23 @@
 #include <QString>
 
 #include <optional>
+#include <vector>
 
 class QSettings;
 
 namespace zen::ui {
 
-/// Color scheme as in the original (User Interface ▸ Color scheme).
-enum class ColorScheme { Standard, Blue, Light, Dark };
+/// Color scheme (User Interface ▸ Color scheme). "System" follows the light or dark appearance
+/// of the desktop. DEVIATION: the original also has a "Blue" scheme; here the accent color is
+/// chosen separately (see accentPresets()).
+enum class ColorScheme { System, Light, Dark };
+
+/// Preset accent colors (User Interface ▸ Accent color). The id is stored in the settings.
+struct AccentPreset {
+    QString id;
+    QColor color;
+};
+[[nodiscard]] const std::vector<AccentPreset>& accentPresets();
 
 struct AppSettings {
     // User interface
@@ -24,7 +34,8 @@ struct AppSettings {
     bool overscroll = true;
     bool autoScroll = true;
     bool autoSelectNextLayer = false;
-    ColorScheme colorScheme = ColorScheme::Standard;
+    ColorScheme colorScheme = ColorScheme::System;
+    QString accent; ///< id of an accent preset; empty = accent color of the system
     QString language; ///< empty = system language (resolved on load)
 
     // Canvas
@@ -57,12 +68,14 @@ struct SystemAppearance {
 };
 [[nodiscard]] SystemAppearance querySystemAppearance();
 
-/// Theme and accent for a color scheme. "Default" follows the system.
-
+/// Theme and accent color for the settings. "System" (scheme or accent) follows the desktop;
+/// without a system accent color the accent of the design tokens stays.
 struct ResolvedTheme {
     ThemeKind kind = ThemeKind::Light;
     std::optional<QColor> accent;
 };
-[[nodiscard]] ResolvedTheme resolveTheme(ColorScheme scheme, const SystemAppearance& system);
+[[nodiscard]] ResolvedTheme resolveTheme(ColorScheme scheme, const QString& accent, const SystemAppearance& system);
+/// Whether the theme depends on the system appearance (then the portal is asked and watched).
+[[nodiscard]] bool followsSystem(const AppSettings& settings);
 
 } // namespace zen::ui

@@ -388,12 +388,14 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
 }
 
 void MainWindow::applySettings(const AppSettings& settings, bool applyTheme) {
-    const bool themeChanged = settings.colorScheme != m_appSettings.colorScheme;
+    const bool themeChanged =
+        settings.colorScheme != m_appSettings.colorScheme || settings.accent != m_appSettings.accent;
     m_appSettings = settings;
     FloatingPanel::setTranslucencyEnabled(settings.translucentWindows);
     FloatingPanel::setAnimationsEnabled(settings.animations);
     if (applyTheme && themeChanged) {
-        const ResolvedTheme theme = resolveTheme(settings.colorScheme, querySystemAppearance());
+        const ResolvedTheme theme = resolveTheme(settings.colorScheme, settings.accent,
+                                                 followsSystem(settings) ? querySystemAppearance() : SystemAppearance{});
         Theme::apply(theme.kind, theme.accent);
         canvas()->setColors(Theme::canvasColors());
     }
@@ -419,10 +421,10 @@ void MainWindow::onPortalSettingChanged(const QString& ns, const QString& key, c
         (key != QLatin1String("color-scheme") && key != QLatin1String("accent-color"))) {
         return;
     }
-    if (m_appSettings.colorScheme != ColorScheme::Standard) {
+    if (!followsSystem(m_appSettings)) {
         return;
     }
-    const ResolvedTheme theme = resolveTheme(ColorScheme::Standard, querySystemAppearance());
+    const ResolvedTheme theme = resolveTheme(m_appSettings.colorScheme, m_appSettings.accent, querySystemAppearance());
     Theme::apply(theme.kind, theme.accent);
     canvas()->setColors(Theme::canvasColors());
     for (QWidget* w : QApplication::allWidgets()) {

@@ -2,10 +2,16 @@
 #include <zen/ui/Theme.h>
 
 #include <QApplication>
-#include <QPalette>
+#include <QDir>
+#include <QFile>
+#include <QImage>
 #include <QMenu>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPalette>
 #include <QProxyStyle>
 #include <QStyleFactory>
+#include <QTemporaryDir>
 
 namespace zen::ui {
 
@@ -18,7 +24,10 @@ public:
     ZenStyle() : QProxyStyle(QStyleFactory::create(QStringLiteral("Fusion"))) {}
 
     void polish(QWidget* widget) override {
-        if (qobject_cast<QMenu*>(widget)) {
+        // Menus, the popup of combo boxes and tool tips: only the rounded shape from the style sheet
+        // is visible.
+        if (qobject_cast<QMenu*>(widget) || widget->inherits("QComboBoxPrivateContainer") ||
+            widget->inherits("QTipLabel")) {
             widget->setAttribute(Qt::WA_TranslucentBackground);
             widget->setWindowFlag(Qt::FramelessWindowHint);
             widget->setWindowFlag(Qt::NoDropShadowWindowHint);
@@ -48,6 +57,56 @@ std::optional<QColor> g_accent;
 bool g_systemTitleBar = false;
 
 std::uint32_t argbOf(const QColor& c) { return c.rgba(); }
+
+enum class Glyph { Chevron, Check, Dot };
+
+/// Small glyphs for the style sheet (drop-down arrow, check mark, radio dot) as PNG in the theme
+/// color, 1x and @2x. Style sheets need image files; they live in a temporary folder for the session.
+QString glyphImage(Glyph glyph, const QColor& color) {
+    static QTemporaryDir dir;
+    if (!dir.isValid()) {
+        return {};
+    }
+    static const char* const names[] = {"chevron", "check", "dot"};
+    const QSize size = glyph == Glyph::Chevron ? QSize(10, 6) : QSize(16, 16);
+    const QString base = QStringLiteral("%1-%2")
+                             .arg(QLatin1String(names[int(glyph)]))
+                             .arg(color.rgba(), 8, 16, QLatin1Char('0'));
+    const QString path = dir.filePath(base + QStringLiteral(".png"));
+    if (!QFile::exists(path)) {
+        for (const int scale : {1, 2}) {
+            QImage image(size * scale, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter p(&image);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.scale(scale, scale);
+            p.setPen(QPen(color, glyph == Glyph::Check ? 2.0 : 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            QPainterPath path2;
+            switch (glyph) {
+            case Glyph::Chevron:
+                path2.moveTo(1.5, 1.5);
+                path2.lineTo(5.0, 4.75);
+                path2.lineTo(8.5, 1.5);
+                p.drawPath(path2);
+                break;
+            case Glyph::Check:
+                path2.moveTo(4.0, 8.3);
+                path2.lineTo(6.9, 11.0);
+                path2.lineTo(12.0, 5.2);
+                p.drawPath(path2);
+                break;
+            case Glyph::Dot:
+                p.setPen(Qt::NoPen);
+                p.setBrush(color);
+                p.drawEllipse(QPointF(8, 8), 3.5, 3.5);
+                break;
+            }
+            p.end();
+            image.save(scale == 1 ? path : dir.filePath(base + QStringLiteral("@2x.png")));
+        }
+    }
+    return QDir::fromNativeSeparators(path);
+}
 
 QColor mix(const QColor& a, const QColor& b, double t) {
     return QColor::fromRgbF(float(a.redF() * (1 - t) + b.redF() * t), float(a.greenF() * (1 - t) + b.greenF() * t),
@@ -207,9 +266,17 @@ QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border-
 QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: %textDisabled; }
 QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
     width: 0; border: none; }
+QComboBox { padding-right: 4px; combobox-popup: 0; }
 QComboBox::drop-down { border: none; width: 22px; }
+QComboBox::down-arrow { image: url(@chevron); width: 10px; height: 6px; }
+QComboBox::down-arrow:disabled { image: url(@chevronDisabled); }
+QComboBoxPrivateContainer { background: transparent; border: none; }
 QComboBox QAbstractItemView { background: %bgElevated; border: 1px solid %borderSubtle; border-radius: 8px;
-    padding: 4px; outline: 0; selection-background-color: %bgSelected; selection-color: %accentFg; }
+    padding: 4px; outline: 0; }
+QComboBox QAbstractItemView::item { border: none; border-radius: 6px; padding: 4px 8px; min-height: 20px;
+    color: %textPrimary; }
+QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected { background: %bgSelected;
+    color: %accentFg; }
 
 QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
 QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
@@ -228,11 +295,27 @@ QSlider::handle:horizontal:hover { border-color: %accent; }
 QSlider::sub-page:horizontal:disabled { background: %borderControl; }
 QSlider::handle:horizontal:disabled { background: %bgControl; border-color: %borderSubtle; }
 QCheckBox:disabled, QRadioButton:disabled { color: %textDisabled; }
+QCheckBox, QRadioButton { spacing: 8px; }
+QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; border: 1.5px solid %borderControl;
+    background: %bgControl; }
+QCheckBox::indicator { border-radius: 5px; }
+QRadioButton::indicator { border-radius: 9px; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: %accent; }
+QCheckBox::indicator:checked, QCheckBox::indicator:indeterminate { background: %accent; border-color: %accent;
+    image: url(@check); }
+QRadioButton::indicator:checked { background: %accent; border-color: %accent; image: url(@dot); }
+QCheckBox::indicator:checked:hover, QRadioButton::indicator:checked:hover { background: %accentHover;
+    border-color: %accentHover; }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { background: %bgSubtle; border-color: %borderSubtle; }
+QCheckBox::indicator:checked:disabled, QRadioButton::indicator:checked:disabled { background: %borderControl;
+    border-color: %borderControl; }
 
 QListWidget#settingsNav { background: transparent; border: none; outline: 0; }
 QListWidget#settingsNav::item { padding: 7px 8px; border-radius: 8px; color: %textPrimary; }
 QListWidget#settingsNav::item:hover { background: %bgControlHover; }
 QListWidget#settingsNav::item:selected { background: %bgSelected; color: %accentFg; }
+QScrollArea[flat="true"], QScrollArea[flat="true"] > QWidget > QWidget { background: transparent; }
+QFrame#infoCard { background: %bgSubtle; border: 1px solid %borderSubtle; border-radius: 10px; }
 QLabel[role="secondary"] { color: %textSecondary; }
 QLabel[role="secondary"]:disabled { color: %textDisabled; }
 QLabel[role="small"] { color: %textSecondary; font-size: @smallpx; }
@@ -251,6 +334,10 @@ QLabel[role="small"] { color: %textSecondary; font-size: @smallpx; }
     for (const auto& [name, value] : colorVars) {
         s.replace(QLatin1String(name), css(value));
     }
+    s.replace(QLatin1String("@chevronDisabled"), glyphImage(Glyph::Chevron, fromArgb(c.textDisabled)));
+    s.replace(QLatin1String("@chevron"), glyphImage(Glyph::Chevron, fromArgb(c.textSecondary)));
+    s.replace(QLatin1String("@check"), glyphImage(Glyph::Check, fromArgb(c.accentText)));
+    s.replace(QLatin1String("@dot"), glyphImage(Glyph::Dot, fromArgb(c.accentText)));
     s.replace(QLatin1String("@buttonRadius"), QString::number(buttonRadius));
     s.replace(QLatin1String("@buttonHeight"), QString::number(buttonHeight));
     s.replace(QLatin1String("@controlRadius"), QString::number(controlRadius));

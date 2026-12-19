@@ -22,7 +22,7 @@ from xml.sax.saxutils import escape
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CONTEXT = "zen"
 LITERAL = r'"(?:[^"\\]|\\.)*"'
-TX = re.compile(r'\btx\(\s*((?:' + LITERAL + r'\s*)+)(?:,\s*(' + LITERAL + r'))?\s*[,)]')
+TX = re.compile(r'\b(?:tx|trNoop)\(\s*((?:' + LITERAL + r'\s*)+)(?:,\s*(' + LITERAL + r'))?\s*[,)]')
 PLAIN = re.compile(LITERAL)
 GROUP = re.compile(r'(?:' + LITERAL + r'\s*)+')
 SKIP_CALLS = re.compile(r'(QStringLiteral|QLatin1String|QLatin1StringView|QByteArrayLiteral|qWarning|qInfo|qDebug|'

@@ -59,7 +59,18 @@ private:
     QListWidget* m_nav;
     QStackedWidget* m_pages;
     QWidget* m_toolsPage = nullptr;
-    QList<std::pair<QString, QString>> m_diagnostics;
+    /// Diagnostics in groups. `label`, `title` and `value` stay English (copied text for bug
+    /// reports); `shown` is the value in the language of the user interface.
+    struct DiagnosticRow {
+        const char* label;
+        QString value;
+        QString shown;
+    };
+    struct DiagnosticGroup {
+        const char* title;
+        QList<DiagnosticRow> rows;
+    };
+    QList<DiagnosticGroup> m_diagnostics;
 };
 
 } // namespace zen::ui

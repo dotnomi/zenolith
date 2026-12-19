@@ -473,7 +473,7 @@ private slots:
         nightly.release.clear();
         QCOMPARE(changelogBadge(nightly), QStringLiteral("Nightly"));
         nightly.commit = QStringLiteral("2eef3d2");
-        QCOMPARE(changelogBadge(nightly), QStringLiteral("Nightly-2eef3d2"));
+        QCOMPARE(changelogBadge(nightly), QStringLiteral("nightly-2eef3d2"));
 
         // By day, newest first; within a day new, improved, fixed, removed
         auto entry = [](const char* date, const char* kind, const char* title, const char* release) {

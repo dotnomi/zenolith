@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Nightly: after every push/merge to main, once CI is green. Replaces the "nightly" pre-release
-# on GitHub with the new packages (version e.g. 2026.12.137-nightly).
+# Nightly: after every push/merge to main, once CI is green. Publishes the packages as a release
+# of their own in the repository <owner>/zenolith-nightly, so that the releases of this repository
+# show only real versions. Nightly builds have no version number: they are named after the commit
+# of main (nightly-<commit>), and every one stays available for download.
+# Needs the secret NIGHTLY_REPO_TOKEN: a fine-grained token with "Contents: read and write" on the
+# nightly repository only.
 name: Nightly
 
 on:
@@ -13,9 +17,9 @@ on:
 permissions:
   contents: read
 
+# One run per commit; runs for different commits may overlap (each publishes its own release).
 concurrency:
-  group: nightly
-  cancel-in-progress: true
+  group: nightly-${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
   prepare:
@@ -43,11 +47,11 @@ jobs:
       version-suffix: ${{ needs.prepare.outputs.suffix }}
 
   publish:
-    name: Replace "nightly" pre-release
+    name: Publish nightly build
     needs: [prepare, packages]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read # publishing uses NIGHTLY_REPO_TOKEN
     steps:
       # Full history: the changelog page links every change to the commit that added it
       - uses: actions/checkout@v4
@@ -67,20 +71,30 @@ jobs:
       - name: Release page from changelog/
         env:
           REF: ${{ needs.prepare.outputs.ref }}
+          NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
         run: |
           python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
-            --dist dist > "$RUNNER_TEMP/page.md"
+            --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" > "$RUNNER_TEMP/page.md"
           cat "$RUNNER_TEMP/page.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publish
+      - name: Publish to the nightly repository
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.NIGHTLY_REPO_TOKEN }}
+          NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
           REF: ${{ needs.prepare.outputs.ref }}
         run: |
-          gh release delete nightly --cleanup-tag --yes || true
-          gh release create nightly dist/* \
-            --target "$REF" \
-            --prerelease \
-            --title "Nightly ($(date -u +%Y-%m-%d), ${REF::7})" \
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Secret NIGHTLY_REPO_TOKEN is missing or expired (token with Contents: read and write on $NIGHTLY_REPO)"
+            exit 1
+          fi
+          tag="nightly-${REF::7}"
+          # A repeated run for the same commit replaces only its own release; all others stay.
+          if gh release view "$tag" -R "$NIGHTLY_REPO" >/dev/null 2>&1; then
+            gh release delete "$tag" -R "$NIGHTLY_REPO" --cleanup-tag --yes
+          fi
+          # The newest nightly build is the "latest" release of the nightly repository.
+          gh release create "$tag" dist/* -R "$NIGHTLY_REPO" \
+            --target main \
+            --latest \
+            --title "$tag ($(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "$REF"))" \
             --notes-file "$RUNNER_TEMP/page.md"

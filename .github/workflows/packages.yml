@@ -109,11 +109,18 @@ jobs:
         run: |
           base=$(python3 tools/scripts/version.py)
           version="$base$ZEN_VERSION_SUFFIX"
+          extra=()
+          if [[ "$ZEN_VERSION_SUFFIX" == -nightly ]]; then
+            # Nightly: named after the commit, which the tarball carries for builds without Git
+            git rev-parse HEAD > "$RUNNER_TEMP/COMMIT"
+            version="nightly-$(cut -c1-7 "$RUNNER_TEMP/COMMIT")"
+            extra=(--add-file="$RUNNER_TEMP/COMMIT")
+          fi
           mkdir dist
           # Without Git history the build takes the version from the VERSION file.
           printf '%s\n' "$base" > "$RUNNER_TEMP/VERSION"
           git archive --format=tar.gz --prefix="zenolith-$version/" \
-            --add-file="$RUNNER_TEMP/VERSION" -o "dist/zenolith-$version.tar.gz" HEAD
+            --add-file="$RUNNER_TEMP/VERSION" "${extra[@]}" -o "dist/zenolith-$version.tar.gz" HEAD
 
       - uses: actions/upload-artifact@v4
         with:

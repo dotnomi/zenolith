@@ -7,6 +7,7 @@
     changelog.py notes <version|unreleased> [--lang en|de]
                                            Markdown list of the changes
     changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
+                      [--release-repo <owner/name>] [--tag <tag>]
                                            GitHub release page and build summary: install
                                            instructions, changes in English and German, downloads
     changelog.py release                   move unreleased/ to the folder of the next version
@@ -196,12 +197,16 @@ def human_size(size: int) -> str:
     return ""
 
 
-def page(version: str, repo: str, sha: str, dist: Path | None) -> str:
-    """Markdown for the GitHub release and the build summary of a release or nightly build."""
+def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str = "", tag: str = "") -> str:
+    """Markdown for the GitHub release and the build summary of a release or nightly build.
+    `repo` holds the code (commit links), `release_repo` and `tag` the release with the downloads
+    (nightly builds: their own repository, tag nightly-<commit>)."""
     nightly = version == UNRELEASED
     release = next((r for r in load() if r.version == ("" if nightly else version)), None)
     entries = release.entries if release else []
     base = f"https://github.com/{repo}"
+    tag = tag or ("nightly-" + sha[:COMMIT_ID_LENGTH] if nightly else "v" + version)
+    downloads = f"https://github.com/{release_repo or repo}/releases/download/{tag}"
     files = sorted(p for p in dist.iterdir() if p.is_file()) if dist and dist.is_dir() else []
     find = lambda suffix: next((p.name for p in files if p.name.endswith(suffix)), None)
     appimage, deb = find(".AppImage"), find(".deb")
@@ -216,8 +221,8 @@ def page(version: str, repo: str, sha: str, dist: Path | None) -> str:
 
     out += ["## Install", ""]
     if appimage:
-        out += [f"**Any distribution (AppImage):** download [`{appimage}`]({base}/releases/download/"
-                f"{'nightly' if nightly else 'v' + version}/{appimage}), make it executable and run it; no "
+        out += [f"**Any distribution (AppImage):** download [`{appimage}`]({downloads}/{appimage}), "
+                "make it executable and run it; no "
                 "installation needed.", "", "```bash", f"chmod +x {appimage}", f"./{appimage}", "```", ""]
     if deb:
         out += ["**Ubuntu 24.04 and systems based on it** (Zorin OS 18, Linux Mint 22 …):", "",
@@ -304,7 +309,8 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd == "page" and rest and "--repo" in rest and "--sha" in rest:
         dist = opt("--dist", None)
-        print(page(rest[0], opt("--repo", ""), opt("--sha", ""), Path(dist) if dist else None))
+        print(page(rest[0], opt("--repo", ""), opt("--sha", ""), Path(dist) if dist else None,
+                   opt("--release-repo", ""), opt("--tag", "")))
         return 0
     if cmd == "notes" and rest:
         print(notes(rest[0], opt("--lang", "en")))

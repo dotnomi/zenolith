@@ -7,6 +7,7 @@
 #include <zen/ui/Translate.h>
 #include <zen/ui/Widgets.h>
 
+#include <QApplication>
 #include <QButtonGroup>
 #include <QDate>
 #include <QFrame>
@@ -369,9 +370,34 @@ WhatsNewDialog::WhatsNewDialog(QWidget* parent)
     m_sticky->setObjectName(QStringLiteral("whatsNewStickyDay"));
     m_sticky->hide();
 
+    // Footer: installed version (so the list can be read against it) and the number of changes
+    auto* footer = new QWidget(this);
+    auto* footerRow = new QHBoxLayout(footer);
+    footerRow->setContentsMargins(0, 0, 0, 0);
+    footerRow->setSpacing(8);
+    if (const QString version = QApplication::applicationVersion(); !version.isEmpty()) {
+        auto* installed = new QLabel(tx("Installed version"), footer);
+        installed->setProperty("role", QStringLiteral("secondary"));
+        auto* badge = new QLabel(version, footer);
+        badge->setObjectName(QStringLiteral("installedVersion"));
+        badge->setStyleSheet(QStringLiteral("QLabel { color: %1; background: %2; border: none; border-radius: 5px;"
+                                            " padding: 0px 7px; }")
+                                 .arg(Theme::color(&ThemeColors::textPrimary).name(),
+                                      Theme::color(&ThemeColors::bgControl).name()));
+        badge->setFont(Theme::font(tokens::font::sizeSmall, tokens::font::weightSemibold));
+        badge->setFixedHeight(20);
+        badge->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        badge->setAccessibleName(tx("Installed version"));
+        auto* separator = new QLabel(QStringLiteral("·"), footer);
+        separator->setProperty("role", QStringLiteral("secondary"));
+        footerRow->addWidget(installed);
+        footerRow->addWidget(badge);
+        footerRow->addWidget(separator);
+    }
     m_count->setProperty("role", QStringLiteral("secondary"));
     m_count->setObjectName(QStringLiteral("whatsNewCount"));
-    setFooterWidget(m_count);
+    footerRow->addWidget(m_count);
+    setFooterWidget(footer);
     addButton(tx("Close"), true, QDialog::Accepted);
 
     connect(m_search, &QLineEdit::textChanged, this, &WhatsNewDialog::rebuild);

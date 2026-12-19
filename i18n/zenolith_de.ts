@@ -5370,72 +5370,77 @@
         <translation>Fertigstellen (Eingabe)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="132"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="133"/>
         <source>Not released yet: included in the nightly builds</source>
         <translation>Noch nicht veröffentlicht: in den Nightly-Builds enthalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="133"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="134"/>
         <source>Released with version %1</source>
         <translation>Veröffentlicht mit Version %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="157"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="158"/>
         <source>%1 changes</source>
         <translation>%1 Änderungen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="157"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="158"/>
         <source>1 change</source>
         <translation>1 Änderung</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="305"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="306"/>
         <source>What changed in %1</source>
         <translation>Was sich in %1 geändert hat</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="313"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="314"/>
         <source>Search changes or versions</source>
         <translation>Änderungen oder Versionen suchen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="328"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="329"/>
         <source>All</source>
         <translation>Alle</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="462"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="379"/>
+        <source>Installed version</source>
+        <translation>Installierte Version</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="488"/>
         <source>MMM d</source>
         <translation>dd.MM.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="462"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="488"/>
         <source>MMM d, yyyy</source>
         <translation>dd.MM.yy</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="466"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="492"/>
         <source>No change matches the search.</source>
         <translation>Keine Änderung passt zur Suche.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="466"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="492"/>
         <source>No entries yet.</source>
         <translation>Noch keine Einträge.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="71"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="72"/>
         <source>Improved</source>
         <translation>Verbessert</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="74"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="75"/>
         <source>Removed</source>
         <translation>Entfernt</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="76"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="77"/>
         <source>Fixed</source>
         <translation>Behoben</translation>
     </message>

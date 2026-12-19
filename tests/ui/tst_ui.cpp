@@ -502,9 +502,17 @@ private slots:
         QCOMPARE(changelogDays(sample, QString(), QStringLiteral("fixed")).size(), 2);     // kind filter
         QVERIFY(changelogDays(sample, QStringLiteral("no such change")).isEmpty());
 
+        // The installed version is shown, so that the list can be read against it
+        const QString previousVersion = QApplication::applicationVersion();
+        QApplication::setApplicationVersion(QStringLiteral("2026.12.23-dev"));
         WhatsNewDialog dialog(nullptr);
+        QApplication::setApplicationVersion(previousVersion);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        auto* installed = dialog.findChild<QLabel*>(QStringLiteral("installedVersion"));
+        QVERIFY(installed && installed->isVisible());
+        QCOMPARE(installed->text(), QStringLiteral("2026.12.23-dev"));
+        maybeSaveShot(dialog, QStringLiteral("whats-new-version"));
         QVERIFY(dialog.findChild<QWidget*>(QStringLiteral("whatsNewList")));
         QVERIFY(dialog.findChild<QWidget*>(QStringLiteral("whatsNewTimeline")));
         QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("badge-new")));

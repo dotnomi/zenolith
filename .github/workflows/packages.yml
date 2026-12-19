@@ -88,6 +88,8 @@ jobs:
       - name: Rename consistently
         run: |
           version=$(zenolith --version | awk '{print $2}')
+          # Nightly builds are named after their commit in file names (nightly-7054c3d)
+          [[ $version == *+nightly.* ]] && version="nightly-${version##*.}"
           mv dist/*.deb "dist/Zenolith-$version-ubuntu24.04-amd64.deb"
 
       - uses: actions/upload-artifact@v4
@@ -107,20 +109,19 @@ jobs:
 
       - name: Create tarball
         run: |
-          base=$(python3 tools/scripts/version.py)
-          version="$base$ZEN_VERSION_SUFFIX"
-          extra=()
           if [[ "$ZEN_VERSION_SUFFIX" == -nightly ]]; then
-            # Nightly: named after the commit, which the tarball carries for builds without Git
-            git rev-parse HEAD > "$RUNNER_TEMP/COMMIT"
-            version="nightly-$(cut -c1-7 "$RUNNER_TEMP/COMMIT")"
-            extra=(--add-file="$RUNNER_TEMP/COMMIT")
+            # Nightly: full version 2026.12.24+nightly.7.7054c3d, file name nightly-7054c3d
+            base=$(python3 tools/scripts/version.py nightly)
+            version="nightly-${base##*.}"
+          else
+            base=$(python3 tools/scripts/version.py)
+            version="$base$ZEN_VERSION_SUFFIX"
           fi
           mkdir dist
           # Without Git history the build takes the version from the VERSION file.
           printf '%s\n' "$base" > "$RUNNER_TEMP/VERSION"
           git archive --format=tar.gz --prefix="zenolith-$version/" \
-            --add-file="$RUNNER_TEMP/VERSION" "${extra[@]}" -o "dist/zenolith-$version.tar.gz" HEAD
+            --add-file="$RUNNER_TEMP/VERSION" -o "dist/zenolith-$version.tar.gz" HEAD
 
       - uses: actions/upload-artifact@v4
         with:

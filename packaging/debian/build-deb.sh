@@ -11,23 +11,21 @@
 #   DEBSIGN_KEYID      key for signing the source package (unsigned otherwise)
 #
 # The package version follows the program version (tools/scripts/version.py): 2026.12.137 →
-# 2026.12.137-1. Nightly builds have no version number (nightly-<commit>); their package version
-# 0~nightly<commit time>+<commit>-1 sorts them by time and below every release.
+# 2026.12.137-1. Nightly builds carry <last release>+nightly.<commits since it>.<commit>, e.g.
+# 2026.12.137+nightly.7.7054c3d-1: after that release, before the next one.
 # Source packages get the series name appended (2026.12.137-1~ppa1~noble1) so that every Ubuntu
 # version has its own package.
 set -euo pipefail
 
 mode=${1:?binary or source}
 root=$(cd "$(dirname "$0")/../.." && pwd)
-project_version=$(python3 "$root/tools/scripts/version.py")
 suffix=${ZEN_VERSION_SUFFIX-}
 if [[ $suffix == -nightly ]]; then
-    # Nightly builds have no version number (they are named nightly-<commit>). The package version
-    # only has to sort them by time and below every release: 0~nightly<commit time>+<commit>.
-    commit=$(git -C "$root" rev-parse HEAD)
-    stamp=$(TZ=UTC git -C "$root" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S HEAD)
-    upstream="0~nightly${stamp}+${commit::7}"
+    # Nightly: <last release>+nightly.<commits since it>.<commit> (version.py nightly)
+    project_version=$(python3 "$root/tools/scripts/version.py" nightly)
+    upstream=$project_version
 else
+    project_version=$(python3 "$root/tools/scripts/version.py")
     upstream="${project_version}${suffix//-/\~}"
 fi
 maintainer=$(sed -n 's/^Maintainer: //p' "$root/debian/control")
@@ -47,7 +45,6 @@ mkdir -p "$src" "$out"
 git -C "$root" ls-files -z --cached --others --exclude-standard | (cd "$root" && xargs -0 cp --parents -t "$src")
 # The copy has no Git history: it carries the version as a file.
 printf '%s\n' "$project_version" > "$src/VERSION"
-[[ $suffix == -nightly ]] && printf '%s\n' "$commit" > "$src/COMMIT"
 tar -C "$work" --exclude="zenolith-$upstream/debian" -cJf "$work/zenolith_$upstream.orig.tar.xz" "zenolith-$upstream"
 
 {

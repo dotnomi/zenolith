@@ -53,11 +53,12 @@ In **Help → What's New** every entry carries a badge: the version it was relea
 is not released yet, `nightly-2eef3d2` with the id of the commit on `main` that added the entry
 (for a pull request its merge commit) or just `Nightly` while the entry is not committed yet.
 
-Nightly builds have no version number: they are a state of `main` and are named after its commit
-(`nightly-2eef3d2`), so the badge of a change names the first nightly build that has it. They are
-published in their own repository, `dotnomi/zenolith-nightly`, one release per build, and are
-never deleted. Inside the .deb they carry `0~nightly<commit time>+<commit>`, which sorts them by
-time and below every release.
+Nightly builds are a state of `main`, not a step towards a version. Their tag and file names
+carry only the commit (`nightly-2eef3d2`), so the badge of a change names the first nightly build
+that has it. Program and package show the full version `<last release>+nightly.<commits since
+it>.<commit>`, for example `2026.12.24+nightly.7.2eef3d2` (`0` before the first release): for apt
+it sorts after that release and before the next one. Nightly builds are published in their own
+repository, `dotnomi/zenolith-nightly`, one release per build, and are never deleted.
 
 On release, `changelog.py release` moves all entries of
 `unreleased/` to the folder of the next version; commit that right away, so the release commit

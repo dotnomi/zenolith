@@ -60,7 +60,10 @@ if [[ -z "$tool" ]]; then
     echo "appimagetool not found – only the AppDir was created: $appdir" >&2
     exit 0
 fi
-target="$out/$name-$version-$arch.AppImage"
+# Nightly builds are named after their commit in file names: 2026.12.24+nightly.7.7054c3d → nightly-7054c3d
+file_version=$version
+[[ $version == *+nightly.* ]] && file_version="nightly-${version##*.}"
+target="$out/$name-$file_version-$arch.AppImage"
 rm -f "$target"
 ARCH=$arch VERSION=$version "$tool" --no-appstream "$appdir" "$target" >&2
 rm -rf "$appdir"

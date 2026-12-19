@@ -43,28 +43,22 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # Version YEAR.MONTH.NUMBER (tools/scripts/version.py): month of the commit and count of commits,
 # or the VERSION file of a source tarball. Suffix: -dev for own builds, -nightly for nightly
-# builds, empty for releases.
+# builds, empty for releases. Nightly builds have no version number of their own: their version
+# is <last release>+nightly.<commits since it>.<commit> (version.py nightly).
 set(ZEN_VERSION_SUFFIX "-dev" CACHE STRING "Suffix appended to the version number: -dev, -nightly, or empty for releases")
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scripts/version.py"
+if(ZEN_VERSION_SUFFIX STREQUAL "-nightly")
+    set(version_args nightly)
+else()
+    set(version_args)
+endif()
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scripts/version.py" ${version_args}
                 OUTPUT_VARIABLE ZEN_VERSION_NUMBER OUTPUT_STRIP_TRAILING_WHITESPACE
                 ERROR_VARIABLE version_error RESULT_VARIABLE version_result)
 if(NOT version_result EQUAL 0)
     message(FATAL_ERROR "Version could not be determined: ${version_error}")
 endif()
 if(ZEN_VERSION_SUFFIX STREQUAL "-nightly")
-    # Nightly builds have no version number: they are a state of main, named after its commit
-    # (nightly-<commit>). Source tarballs without Git history carry the commit in a COMMIT file.
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/COMMIT")
-        file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/COMMIT" ZEN_COMMIT LIMIT_COUNT 1)
-    else()
-        execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse HEAD
-                        OUTPUT_VARIABLE ZEN_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    endif()
-    if(NOT ZEN_COMMIT MATCHES "^[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]")
-        message(FATAL_ERROR "Nightly build: commit unknown (no Git checkout and no COMMIT file)")
-    endif()
-    string(SUBSTRING "${ZEN_COMMIT}" 0 7 ZEN_COMMIT_SHORT)
-    set(ZEN_VERSION "nightly-${ZEN_COMMIT_SHORT}")
+    set(ZEN_VERSION "${ZEN_VERSION_NUMBER}")
 else()
     set(ZEN_VERSION "${ZEN_VERSION_NUMBER}${ZEN_VERSION_SUFFIX}")
 endif()

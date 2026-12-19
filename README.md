@@ -17,6 +17,13 @@ layers, selections, adjustments, effects and `.pdn` files.
 
 </div>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/main-window-dark.png">
+  <img src=".github/images/main-window-light.png" alt="Zenolith main window with an image open">
+</picture>
+
+<p align="center"><a href="https://github.com/dotnomi/zenolith/wiki/Screenshots">More screenshots</a></p>
+
 ## Disclaimer
 
 > [!IMPORTANT]
@@ -28,13 +35,6 @@ layers, selections, adjustments, effects and `.pdn` files.
 > Zenolith is an independent project and is not affiliated with dotPDN LLC. Paint.NET is a
 > trademark of dotPDN LLC. Zenolith is written from scratch; all code, icons and graphics are
 > original work.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/images/main-window-dark.png">
-  <img src=".github/images/main-window-light.png" alt="Zenolith main window with an image open">
-</picture>
-
-<p align="center"><a href="https://github.com/dotnomi/zenolith/wiki/Screenshots">More screenshots</a></p>
 
 ## Contents
 

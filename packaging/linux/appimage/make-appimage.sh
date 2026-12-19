@@ -43,7 +43,13 @@ install -Dm644 "$root/LICENSE" "$appdir/usr/share/licenses/$app_id/LICENSE"
 
 ln -s "usr/share/applications/$app_id.desktop" "$appdir/$app_id.desktop"
 ln -s "usr/share/icons/hicolor/scalable/apps/$app_id.svg" "$appdir/$app_id.svg"
-ln -s "$app_id.svg" "$appdir/.DirIcon"
+# .DirIcon should be a PNG: AppImage tools and file managers cannot all read SVG.
+if command -v rsvg-convert >/dev/null; then
+    rsvg-convert -w 256 -h 256 "$appdir/$app_id.svg" -o "$appdir/.DirIcon"
+else
+    echo "rsvg-convert not found – .DirIcon stays an SVG" >&2
+    ln -s "$app_id.svg" "$appdir/.DirIcon"
+fi
 cat > "$appdir/AppRun" <<APPRUN
 #!/bin/sh
 # Starts $name from the AppImage with the bundled Qt plugins and libraries.

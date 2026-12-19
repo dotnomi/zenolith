@@ -321,7 +321,8 @@ def release(version: str, date: str) -> None:
         subprocess.run(["git", "mv", str(f), str(target / f.name)], cwd=ROOT, check=True)
     subprocess.run(["git", "add", str(target / "_version.md")], cwd=ROOT, check=True)
     print(f"moved {len(files)} entries to changelog/{version}/")
-    print(f'now commit right away, e.g.: git commit -s -m "Release {version}"')
+    print(f'now commit it on release/{version}, open a pull request and merge it before any other;')
+    print(f'then start the Release workflow on main')
 
 
 def main(argv: list[str]) -> int:

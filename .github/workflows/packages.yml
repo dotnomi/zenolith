@@ -26,7 +26,7 @@ jobs:
     name: AppImage
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0 # the version number counts the commits
@@ -54,7 +54,7 @@ jobs:
           app=$(ls dist/*.AppImage)
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-appimage
           path: dist/*.AppImage
@@ -64,7 +64,7 @@ jobs:
     name: Debian package (Ubuntu 24.04)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0 # the version number counts the commits
@@ -92,7 +92,7 @@ jobs:
           [[ $version == *+nightly.* ]] && version="nightly-${version##*.}"
           mv dist/*.deb "dist/Zenolith-$version-ubuntu24.04-amd64.deb"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-deb
           path: dist/*.deb
@@ -102,7 +102,7 @@ jobs:
     name: Source tarball
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0 # the version number counts the commits
@@ -123,7 +123,7 @@ jobs:
           git archive --format=tar.gz --prefix="zenolith-$version/" \
             --add-file="$RUNNER_TEMP/VERSION" -o "dist/zenolith-$version.tar.gz" HEAD
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-source
           path: dist/*.tar.gz

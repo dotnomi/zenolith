@@ -5415,7 +5415,7 @@
         <translation>Behoben</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Widgets.cpp" line="354"/>
+        <location filename="../src/ui/zen/ui/Widgets.cpp" line="356"/>
         <source>Presets</source>
         <translation>Voreinstellungen</translation>
     </message>

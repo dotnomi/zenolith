@@ -294,8 +294,9 @@ void Chip::paintEvent(QPaintEvent* /*event*/) {
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF r(rect());
     QColor bg = Theme::color(m_accent ? &ThemeColors::bgSelected : &ThemeColors::bgControl);
-    if (!m_accent && isEnabled() && (m_hover || isDown())) {
-        bg = Theme::color(isDown() ? &ThemeColors::bgControlPressed : &ThemeColors::bgControlHover);
+    if (isEnabled() && (m_hover || isDown())) {
+        bg = m_accent ? mixColors(bg, Theme::color(&ThemeColors::accent), isDown() ? 0.32 : 0.18)
+                      : Theme::color(isDown() ? &ThemeColors::bgControlPressed : &ThemeColors::bgControlHover);
     }
     p.setPen(Qt::NoPen);
     p.setBrush(bg);
@@ -333,6 +334,7 @@ void Chip::paintEvent(QPaintEvent* /*event*/) {
 OptionSpin::OptionSpin(const QString& label, int minimum, int maximum, const QString& suffix, QWidget* parent)
     : QWidget(parent), m_spin(new QSpinBox(this)) {
     setFixedHeight(m::controlHeight);
+    setAttribute(Qt::WA_Hover); // repaint on enter/leave: hover background like the other chips
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(10, 0, 2, 0);
     layout->setSpacing(4);
@@ -377,7 +379,7 @@ void OptionSpin::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
-    p.setBrush(Theme::color(&ThemeColors::bgControl));
+    p.setBrush(Theme::color(underMouse() && isEnabled() ? &ThemeColors::bgControlHover : &ThemeColors::bgControl));
     p.drawRoundedRect(QRectF(rect()), m::controlRadius, m::controlRadius);
     if (m_spin->hasFocus()) {
         p.setPen(QPen(Theme::color(&ThemeColors::accent), 1.5));
@@ -397,6 +399,7 @@ OptionSlider::OptionSlider(const QString& label, int minimum, int maximum, const
     setFixedHeight(m::controlHeight);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::PointingHandCursor);
+    setAttribute(Qt::WA_Hover);
     setAccessibleName(label);
     setFixedWidth(sizeHint().width());
 }
@@ -473,7 +476,7 @@ void OptionSlider::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
-    p.setBrush(Theme::color(&ThemeColors::bgControl));
+    p.setBrush(Theme::color(underMouse() && isEnabled() ? &ThemeColors::bgControlHover : &ThemeColors::bgControl));
     p.drawRoundedRect(QRectF(rect()), m::controlRadius, m::controlRadius);
     p.setFont(Theme::font(tokens::font::sizeBody));
     p.setPen(Theme::color(&ThemeColors::textSecondary));
@@ -502,6 +505,7 @@ Switch::Switch(QWidget* parent) : QAbstractButton(parent) {
     setCheckable(true);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);
+    setAttribute(Qt::WA_Hover);
 }
 
 void Switch::paintEvent(QPaintEvent* /*event*/) {
@@ -509,7 +513,11 @@ void Switch::paintEvent(QPaintEvent* /*event*/) {
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF r(0, (height() - 20) / 2.0, 36, 20);
     p.setPen(Qt::NoPen);
-    p.setBrush(Theme::color(isChecked() ? &ThemeColors::accent : &ThemeColors::bgControlPressed));
+    const bool hover = underMouse() && isEnabled();
+    p.setBrush(isChecked() ? Theme::color(hover ? &ThemeColors::accentHover : &ThemeColors::accent)
+                           : hover ? mixColors(Theme::color(&ThemeColors::bgControlPressed),
+                                               Theme::color(&ThemeColors::textSecondary), 0.25)
+                                   : Theme::color(&ThemeColors::bgControlPressed));
     if (!isEnabled()) {
         p.setOpacity(0.5);
     }

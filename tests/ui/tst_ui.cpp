@@ -2562,6 +2562,38 @@ private slots:
         const QColor hovered = button.grab().toImage().pixelColor(3, 15);
         QVERIFY(resting != hovered);
 
+        // Everything interactive in the options bar reacts to hovering: sliders, number fields,
+        // switches and the tool chip
+        auto hoverChanges = [](QWidget& widget, QPoint at) {
+            widget.resize(widget.sizeHint().expandedTo(QSize(60, 28)));
+            const QColor before = widget.grab().toImage().pixelColor(at);
+            widget.setAttribute(Qt::WA_UnderMouse, true);
+            const QPointF point(at);
+            QEnterEvent enterEvent(point, point, point);
+            QApplication::sendEvent(&widget, &enterEvent);
+            const QColor after = widget.grab().toImage().pixelColor(at);
+            widget.setAttribute(Qt::WA_UnderMouse, false);
+            return before != after;
+        };
+        OptionSlider slider(QStringLiteral("Hardness"), 0, 100, QStringLiteral(" %"));
+        QVERIFY(hoverChanges(slider, QPoint(4, 14)));
+        OptionSpin spin(QStringLiteral("Size"), 1, 2000, QStringLiteral(" px"));
+        QVERIFY(hoverChanges(spin, QPoint(4, 14)));
+        Switch toggle;
+        toggle.resize(40, 24);
+        QVERIFY(hoverChanges(toggle, QPoint(28, 14))); // track, beside the knob
+        QComboBox combo;
+        combo.addItems({QStringLiteral("System"), QStringLiteral("Dark")});
+        QVERIFY(hoverChanges(combo, QPoint(4, 12)));
+        QLineEdit line;
+        QVERIFY(hoverChanges(line, QPoint(4, 12)));
+        QDoubleSpinBox number;
+        QVERIFY(hoverChanges(number, QPoint(4, 12)));
+        Chip tool;
+        tool.setAccent(true);
+        tool.setLabel(QStringLiteral("Paintbrush"));
+        QVERIFY(hoverChanges(tool, QPoint(4, 14)));
+
         // Tool tips in the colors of the theme, with rounded, transparent corners
         QToolTip::showText(host.mapToGlobal(QPoint(10, 10)), QStringLiteral("Tip text"), &host);
         QWidget* tip = nullptr;

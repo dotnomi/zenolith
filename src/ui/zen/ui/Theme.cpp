@@ -263,6 +263,8 @@ QPushButton:focus { outline: none; }
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
     background: %bgControl; border: 2px solid transparent; border-radius: @controlRadiuspx;
     min-height: 24px; padding: 0 8px; selection-background-color: %accent; selection-color: %accentText; }
+QLineEdit:enabled:hover, QSpinBox:enabled:hover, QDoubleSpinBox:enabled:hover, QComboBox:enabled:hover {
+    background: %bgControlHover; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: %accent; }
 QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: %textDisabled; }
 QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {

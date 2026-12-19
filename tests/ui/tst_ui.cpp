@@ -465,13 +465,101 @@ private slots:
             QVERIFY(!e.title.isEmpty() && !e.text.isEmpty());
             QVERIFY(QDate::fromString(e.date, Qt::ISODate).isValid());
         }
+        // Badges: version of the release, otherwise nightly with the pull request number
+        ChangelogEntry released{QStringLiteral("2026-12-01"), QStringLiteral("fixed"), {}, QStringLiteral("A"),
+                                QStringLiteral("Text"), QStringLiteral("2026.12.40"), QString()};
+        QCOMPARE(changelogBadge(released), QStringLiteral("2026.12.40"));
+        ChangelogEntry nightly = released;
+        nightly.release.clear();
+        QCOMPARE(changelogBadge(nightly), QStringLiteral("Nightly"));
+        nightly.pullRequest = QStringLiteral("123");
+        QCOMPARE(changelogBadge(nightly), QStringLiteral("nightly-123"));
+
+        // By day, newest first; within a day new, improved, fixed, removed
+        auto entry = [](const char* date, const char* kind, const char* title, const char* release) {
+            return ChangelogEntry{QString::fromLatin1(date), QString::fromLatin1(kind), {}, QString::fromLatin1(title),
+                                  QStringLiteral("Some text"), QString::fromLatin1(release), QString()};
+        };
+        const QList<ChangelogRelease> sample = {
+            {QString(), QString(),
+             {entry("2026-12-19", "removed", "Gone", ""), entry("2026-12-19", "fixed", "Repaired", ""),
+              entry("2026-12-19", "new", "Fresh", ""), entry("2026-12-18", "improved", "Better", "")}},
+            {QStringLiteral("2026.11.30"), QStringLiteral("2026-11-28"),
+             {entry("2026-11-28", "fixed", "Old fix", "2026.11.30"), entry("2026-12-19", "improved", "Same day", "2026.11.30")}}};
+        const QList<ChangelogDay> days = changelogDays(sample);
+        QCOMPARE(days.size(), 3);
+        QCOMPARE(days[0].date, QDate(2026, 12, 19));
+        QCOMPARE(days[2].date, QDate(2026, 11, 28));
+        QStringList kinds;
+        for (const ChangelogEntry& e : days[0].entries) {
+            kinds << e.kind;
+        }
+        QCOMPARE(kinds, (QStringList{QStringLiteral("new"), QStringLiteral("improved"), QStringLiteral("fixed"),
+                                     QStringLiteral("removed")}));
+        QCOMPARE(changelogDays(sample, QStringLiteral("REPAIRED")).size(), 1);             // title, case ignored
+        QCOMPARE(changelogDays(sample, QStringLiteral("2026.11.30")).size(), 2);           // release badge
+        QCOMPARE(changelogDays(sample, QStringLiteral("nightly")).front().entries.size(), 3);
+        QCOMPARE(changelogDays(sample, QString(), QStringLiteral("fixed")).size(), 2);     // kind filter
+        QVERIFY(changelogDays(sample, QStringLiteral("no such change")).isEmpty());
+
         WhatsNewDialog dialog(nullptr);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
         QVERIFY(dialog.findChild<QWidget*>(QStringLiteral("whatsNewList")));
+        QVERIFY(dialog.findChild<QWidget*>(QStringLiteral("whatsNewTimeline")));
+        QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("badge-new")));
+        QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("releaseBadge")));
+        const int all = dialog.visibleEntryCount();
+        QVERIFY(all > 0 && dialog.dayCount() > 0);
+        QCOMPARE(dialog.currentDay(), 0);
+        dialog.setFilter(QStringLiteral("no such change at all"), QString());
+        QCOMPARE(dialog.visibleEntryCount(), 0);
+        QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("whatsNewEmpty")));
+        dialog.setFilter(QString(), QStringLiteral("fixed"));
+        QVERIFY(dialog.visibleEntryCount() > 0 && dialog.visibleEntryCount() < all);
+        QVERIFY(dialog.findChild<QPushButton*>(QStringLiteral("filter-fixed"))->isChecked());
+        QVERIFY(!dialog.findChild<QPushButton*>(QStringLiteral("filter-all"))->isChecked());
+        QVERIFY(!dialog.findChild<QLabel*>(QStringLiteral("badge-new")));
+        dialog.setFilter(QString(), QString());
+        QCOMPARE(dialog.visibleEntryCount(), all);
+        QTest::qWait(20);
+        if (dialog.dayCount() > 1) { // click in the timeline: the list jumps to that day
+            dialog.showDay(1);
+            QCOMPARE(dialog.currentDay(), 1);
+            QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("whatsNewStickyDay"))->isVisible() ||
+                    dialog.findChild<QScrollArea*>(QStringLiteral("whatsNewList"))->verticalScrollBar()->value() > 0);
+            dialog.showDay(0);
+            QCOMPARE(dialog.currentDay(), 0);
+        }
+        // Badges by kind: new green, improved yellow, fixed blue, removed red; readable in both themes
+        for (bool dark : {false, true}) {
+            const QColor fresh = kindBadgeColors(QStringLiteral("new"), dark).text;
+            const QColor improved = kindBadgeColors(QStringLiteral("improved"), dark).text;
+            const QColor fixed = kindBadgeColors(QStringLiteral("fixed"), dark).text;
+            const QColor removed = kindBadgeColors(QStringLiteral("removed"), dark).text;
+            QVERIFY(fresh.hue() > 100 && fresh.hue() < 160);
+            QVERIFY(improved.hue() > 35 && improved.hue() < 60);
+            QVERIFY(fixed.hue() > 200 && fixed.hue() < 230);
+            QVERIFY(removed.hue() < 10 || removed.hue() > 340);
+            QVERIFY(dark ? fixed.lightness() > 150 : fixed.lightness() < 110);
+        }
         const QString dir = qEnvironmentVariable("ZEN_SCREENSHOT_DIR");
         if (!dir.isEmpty()) {
             dialog.grab().save(dir + QStringLiteral("/dialog-whats-new.png"));
+            Theme::apply(ThemeKind::Dark);
+            WhatsNewDialog darkDialog(nullptr);
+            darkDialog.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&darkDialog));
+            QTest::qWait(20);
+            darkDialog.grab().save(dir + QStringLiteral("/dialog-whats-new-dark.png"));
+            darkDialog.showDay(1);
+            darkDialog.findChild<QScrollArea*>(QStringLiteral("whatsNewList"))->verticalScrollBar()->setValue(
+                darkDialog.findChild<QScrollArea*>(QStringLiteral("whatsNewList"))->verticalScrollBar()->value() + 60);
+            QTest::qWait(20);
+            darkDialog.grab().save(dir + QStringLiteral("/dialog-whats-new-dark-scrolled.png"));
+            darkDialog.setFilter(QStringLiteral("nightly"), QStringLiteral("fixed"));
+            darkDialog.grab().save(dir + QStringLiteral("/dialog-whats-new-dark-filtered.png"));
+            Theme::apply(ThemeKind::Light);
         }
         MainWindow w({false});
         QVERIFY(w.actions().action(QStringLiteral("HELP-NEWS")));

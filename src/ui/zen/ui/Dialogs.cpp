@@ -202,11 +202,17 @@ ModernDialog::ModernDialog(const QString& title, QWidget* parent)
     auto* footer = new QWidget(this);
     footer->setFixedHeight(m_footerHeight);
     auto* footerLayout = new QHBoxLayout(footer);
+    m_footer = footerLayout;
     footerLayout->setContentsMargins(pad, 16, pad, 16);
     footerLayout->addStretch(1);
     m_buttons->setSpacing(8);
     footerLayout->addLayout(m_buttons);
     root->addWidget(footer);
+}
+
+void ModernDialog::setFooterWidget(QWidget* widget) {
+    widget->setParent(this);
+    m_footer->insertWidget(0, widget, 0, Qt::AlignVCenter);
 }
 
 void ModernDialog::setSubtitle(const QString& subtitle) {

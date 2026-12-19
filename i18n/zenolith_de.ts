@@ -3596,42 +3596,57 @@
         <translation>Kein Datenverzeichnis</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1021"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1000"/>
+        <source>Tilt</source>
+        <translation>Kippen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1001"/>
+        <source>Pan horizontal</source>
+        <translation>Verschieben waagerecht</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1002"/>
+        <source>Pan vertical</source>
+        <translation>Verschieben senkrecht</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1027"/>
         <source>Pan / Rotate</source>
         <translation>Kippen / Rotieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1026"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1032"/>
         <source>None</source>
         <translation>Keine</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1034"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1040"/>
         <source>Tiling</source>
         <translation>Kachelmodus</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1131"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1137"/>
         <source> Save Configuration</source>
         <translation> speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1141"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1147"/>
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1143"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1149"/>
         <source>Defaults</source>
         <translation>Standardwerte</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1158"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1164"/>
         <source>Preview</source>
         <translation>Vorschau</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1164"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1170"/>
         <source>File size: …</source>
         <translation>Dateigröße: …</translation>
     </message>
@@ -3641,77 +3656,77 @@
         <translation> px</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1246"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1252"/>
         <source>File size: error</source>
         <translation>Dateigröße: Fehler</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1252"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1258"/>
         <source>File size: </source>
         <translation>Dateigröße: </translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1296"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1302"/>
         <source>About </source>
         <translation>Über </translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1305"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1311"/>
         <source>Version %1 · Qt %2</source>
         <translation>Version %1 · Qt %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1316"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1322"/>
         <source>License</source>
         <translation>Lizenz</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1318"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1324"/>
         <source>Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Without any warranty.</source>
         <translation>Freie Software unter der GNU General Public License, Version 3 oder neuer (GPL-3.0-or-later). Ohne jede Gewährleistung.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1324"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1330"/>
         <source>Third parties</source>
         <translation>Drittanbieter</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1325"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1331"/>
         <source>Qt (LGPL-3.0) · libpng (libpng-2.0) · libjpeg-turbo (IJG/BSD-3-Clause) · zlib (Zlib) · Inter (OFL-1.1)</source>
         <translation>Qt (LGPL-3.0) · libpng (libpng-2.0) · libjpeg-turbo (IJG/BSD-3-Clause) · zlib (Zlib) · Inter (OFL-1.1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1333"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1339"/>
         <source>Independent project, not affiliated with dotPDN LLC. Paint.NET is a trademark of dotPDN LLC.</source>
         <translation>Unabhängiges Projekt, nicht verbunden mit dotPDN LLC. Paint.NET ist eine Marke von dotPDN LLC.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1340"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1346"/>
         <source>What's New</source>
         <translation>Neuigkeiten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1352"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1358"/>
         <source>Top: new color · bottom: previous color (click to restore)</source>
         <translation>Oben: neue Farbe · unten: bisherige Farbe (Klick setzt zurück)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1392"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1398"/>
         <source>New / Old</source>
         <translation>Neu / Alt</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1398"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1404"/>
         <source>Pick a color from the screen</source>
         <translation>Farbe vom Bildschirm aufnehmen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1442"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1448"/>
         <source>Less &lt;&lt;</source>
         <translation>Weniger &lt;&lt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1442"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1448"/>
         <source>More &gt;&gt;</source>
         <translation>Mehr &gt;&gt;</translation>
     </message>
@@ -3721,29 +3736,24 @@
         <translation>%1 B</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1479"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1485"/>
         <source>(unnamed)</source>
         <translation>(ohne Namen)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1483"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1489"/>
         <source>Color Profile</source>
         <translation>Farbprofil</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1488"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1494"/>
         <source>Current:</source>
         <translation>Aktuell:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1492"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1498"/>
         <source>New:</source>
         <translation>Neu:</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1494"/>
-        <source>New color profile</source>
-        <translation>Neues Farbprofil</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/Dialogs.cpp" line="150"/>
@@ -3751,34 +3761,29 @@
         <translation> KB</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1507"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1500"/>
+        <source>New color profile</source>
+        <translation>Neues Farbprofil</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1513"/>
         <source>Load profile from file</source>
         <translation>Profil aus Datei laden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1510"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1516"/>
         <source>Save current profile</source>
         <translation>Aktuelles Profil speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1518"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1524"/>
         <source>Load Color Profile</source>
         <translation>Farbprofil laden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1519"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1525"/>
         <source>Color profiles (*.icc *.icm);;All files (*)</source>
         <translation>Farbprofile (*.icc *.icm);;Alle Dateien (*)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1526"/>
-        <source>Color profile not supported</source>
-        <translation>Farbprofil wird nicht unterstützt</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1527"/>
-        <source>“%1” is not an RGB matrix profile.</source>
-        <translation>„%1“ ist kein RGB-Matrix-Profil.</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/Dialogs.cpp" line="153"/>
@@ -3786,29 +3791,24 @@
         <translation> MB</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1535"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1532"/>
+        <source>Color profile not supported</source>
+        <translation>Farbprofil wird nicht unterstützt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1533"/>
+        <source>“%1” is not an RGB matrix profile.</source>
+        <translation>„%1“ ist kein RGB-Matrix-Profil.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1541"/>
         <source>Save Color Profile</source>
         <translation>Farbprofil speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1537"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1543"/>
         <source>Color profiles (*.icc)</source>
         <translation>Farbprofile (*.icc)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1544"/>
-        <source>Color profile could not be saved</source>
-        <translation>Farbprofil konnte nicht gespeichert werden</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1547"/>
-        <source>Convert</source>
-        <translation>Konvertieren</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1549"/>
-        <source>Assign</source>
-        <translation>Zuweisen</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/Dialogs.cpp" line="155"/>
@@ -3816,177 +3816,192 @@
         <translation> GB</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="235"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1550"/>
+        <source>Color profile could not be saved</source>
+        <translation>Farbprofil konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1553"/>
+        <source>Convert</source>
+        <translation>Konvertieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="1555"/>
+        <source>Assign</source>
+        <translation>Zuweisen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="241"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="236"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="242"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="288"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="294"/>
         <source>Save changes?</source>
         <translation>Änderungen speichern?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="289"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="295"/>
         <source>“%1” has unsaved changes. Do you want to save them before closing?</source>
         <translation>„%1“ enthält ungespeicherte Änderungen. Sollen sie vor dem Schließen gespeichert werden?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="291"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="297"/>
         <source>Don't Save</source>
         <translation>Nicht speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="291"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="297"/>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="347"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="353"/>
         <source>Unsaved Changes</source>
         <translation>Nicht gespeicherte Änderungen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="350"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="356"/>
         <source>These images have unsaved changes. Click a thumbnail to show it in the main window.</source>
         <translation>Diese Bilder enthalten ungespeicherte Änderungen. Ein Klick auf ein Vorschaubild zeigt es im Hauptfenster.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="391"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="397"/>
         <source>Flatten image?</source>
         <translation>Bild reduzieren?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="392"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="398"/>
         <source>This file format does not support layers. Saving flattens all layers into one. You can undo this in the History window.</source>
         <translation>Dieses Dateiformat unterstützt keine Ebenen. Zum Speichern werden alle Ebenen auf eine reduziert. Das lässt sich im Verlauf rückgängig machen.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="403"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="409"/>
         <source>New</source>
         <translation>Neu</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="416"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="422"/>
         <source>Width in pixels</source>
         <translation>Breite in Pixeln</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="417"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="423"/>
         <source>Height in pixels</source>
         <translation>Höhe in Pixeln</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="420"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="426"/>
         <source>Pixel size</source>
         <translation>Pixelgröße</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="433"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="439"/>
         <source>Print size</source>
         <translation>Druckgröße</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="440"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="446"/>
         <source>Resolution</source>
         <translation>Auflösung</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="441"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="447"/>
         <source>Pixels/cm</source>
         <translation>Pixel/cm</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="441"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="447"/>
         <source>Pixels/inch</source>
         <translation>Pixel/Zoll</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="442"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="448"/>
         <source>Resolution unit</source>
         <translation>Einheit der Auflösung</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="448"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="454"/>
         <source>Print size unit</source>
         <translation>Einheit der Druckgröße</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="449"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="455"/>
         <source>Unit</source>
         <translation>Einheit</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="451"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="457"/>
         <source>Print width</source>
         <translation>Druckbreite</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="452"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="458"/>
         <source>Print height</source>
         <translation>Druckhöhe</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="589"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="595"/>
         <source> cm</source>
         <translation> cm</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="589"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="595"/>
         <source> in</source>
         <translation> Zoll</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="599"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="605"/>
         <source>%1 × %2 px · %3</source>
         <translation>%1 × %2 px · %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="611"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="617"/>
         <source>By percentage</source>
         <translation>Prozentual</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="612"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="618"/>
         <source>By absolute size</source>
         <translation>Absolut</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="646"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="652"/>
         <source>Options</source>
         <translation>Optionen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="768"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="774"/>
         <source>Fill</source>
         <translation>Fülleffekt</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="769"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="775"/>
         <source>Primary color</source>
         <translation>Grundfarbe</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="770"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="776"/>
         <source>Black</source>
         <translation>Schwarz</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="770"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="776"/>
         <source>White</source>
         <translation>Weiß</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="831"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="837"/>
         <source>Visible</source>
         <translation>Sichtbar</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="839"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="845"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
@@ -3996,34 +4011,19 @@
         <translation>Seitenverhältnis beibehalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="905"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="911"/>
         <source>Drag to tilt the layer</source>
         <translation>Ziehen, um die Ebene zu kippen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="992"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="998"/>
         <source>Rotate</source>
         <translation>Rotieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="993"/>
+        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="999"/>
         <source>Tilt direction</source>
         <translation>Kipprichtung</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="994"/>
-        <source>Tilt</source>
-        <translation>Kippen</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="995"/>
-        <source>Pan horizontal</source>
-        <translation>Verschieben waagerecht</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/Dialogs.cpp" line="996"/>
-        <source>Pan vertical</source>
-        <translation>Verschieben senkrecht</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/DisplayProfile.cpp" line="71"/>
@@ -5345,34 +5345,74 @@
         <translation>Fertigstellen (Eingabe)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="100"/>
-        <source>Version %1 · %2</source>
-        <translation>Version %1 · %2</translation>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="132"/>
+        <source>Not released yet: included in the nightly builds</source>
+        <translation>Noch nicht veröffentlicht: in den Nightly-Builds enthalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="124"/>
-        <source>No entries yet.</source>
-        <translation>Noch keine Einträge.</translation>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="133"/>
+        <source>Released with version %1</source>
+        <translation>Veröffentlicht mit Version %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="56"/>
-        <source>Improved</source>
-        <translation>Verbessert</translation>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="157"/>
+        <source>%1 changes</source>
+        <translation>%1 Änderungen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="58"/>
-        <source>Fixed</source>
-        <translation>Behoben</translation>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="157"/>
+        <source>1 change</source>
+        <translation>1 Änderung</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="89"/>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="305"/>
         <source>What changed in %1</source>
         <translation>Was sich in %1 geändert hat</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="99"/>
-        <source>In development (%1)</source>
-        <translation>In Entwicklung (%1)</translation>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="313"/>
+        <source>Search changes or versions</source>
+        <translation>Änderungen oder Versionen suchen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="328"/>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="462"/>
+        <source>MMM d</source>
+        <translation>dd.MM.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="462"/>
+        <source>MMM d, yyyy</source>
+        <translation>dd.MM.yy</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="466"/>
+        <source>No change matches the search.</source>
+        <translation>Keine Änderung passt zur Suche.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="466"/>
+        <source>No entries yet.</source>
+        <translation>Noch keine Einträge.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="71"/>
+        <source>Improved</source>
+        <translation>Verbessert</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="74"/>
+        <source>Removed</source>
+        <translation>Entfernt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/WhatsNew.cpp" line="76"/>
+        <source>Fixed</source>
+        <translation>Behoben</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/Widgets.cpp" line="354"/>
@@ -5384,12 +5424,20 @@
         <translation type="vanished">%1x (%2 DPI)</translation>
     </message>
     <message>
+        <source>In development (%1)</source>
+        <translation type="vanished">In Entwicklung (%1)</translation>
+    </message>
+    <message>
         <source>Item</source>
         <translation type="vanished">Item</translation>
     </message>
     <message>
         <source>Value</source>
         <translation type="vanished">Value</translation>
+    </message>
+    <message>
+        <source>Version %1 · %2</source>
+        <translation type="vanished">Version %1 · %2</translation>
     </message>
     <message>
         <source>“Default” follows the system appearance and accent color.</source>

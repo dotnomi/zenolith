@@ -50,6 +50,8 @@ public:
     QPushButton* addButton(const QString& text, bool primary, int result);
     /// OK + Cancel.
     void addOkCancel();
+    /// Widget at the left end of the footer (e.g. a note or a count).
+    void setFooterWidget(QWidget* widget);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -61,6 +63,7 @@ private:
     QLabel* m_subtitle;
     QVBoxLayout* m_content;
     QHBoxLayout* m_buttons;
+    QHBoxLayout* m_footer = nullptr;
     int m_footerHeight = 64;
 };
 

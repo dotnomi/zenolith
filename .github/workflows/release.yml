@@ -85,7 +85,6 @@ jobs:
         run: |
           python3 tools/scripts/changelog.py page "$VERSION" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" \
             --dist dist > notes.md
-          cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create release
         env:
@@ -101,3 +100,8 @@ jobs:
             --title "Zenolith $VERSION" \
             --notes-file notes.md \
             "${flags[@]}"
+          url=$(gh release view "v$VERSION" --json url -q .url)
+          title="Published v$VERSION"
+          [[ "$DRAFT" == true ]] && title="Draft release v$VERSION created"
+          python3 tools/scripts/changelog.py summary "$title" --url "$url" --version "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --dist dist >> "$GITHUB_STEP_SUMMARY"

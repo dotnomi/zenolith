@@ -8,10 +8,13 @@
                                            Markdown list of the changes
     changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
                       [--release-repo <owner/name>] [--tag <tag>]
-                                           GitHub release page and build summary: install
-                                           instructions, changes (English), downloads
+                                           GitHub release page: install instructions,
+                                           changes (English), downloads
+    changelog.py summary <title> --url <release page> --version <version> --repo <owner/name>
+                         --sha <commit> --dist <dir>
+                                           short build summary: link, version, files, checksums
     changelog.py release                   move unreleased/ to the folder of the next version
-                                           (tools/scripts/version.py next); commit right after
+                                           (tools/scripts/version.py next); merge it as a release pull request
 
 Entries that are not released yet show as nightly, with the short id of the commit on main that
 added the file (for a pull request its merge commit), taken from the Git history.
@@ -215,7 +218,7 @@ def commit_date(sha: str) -> str:
 
 
 def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str = "", tag: str = "") -> str:
-    """Markdown for the GitHub release and the build summary of a release or nightly build.
+    """Markdown for the GitHub release of a release or nightly build.
     `repo` holds the code (commit links), `release_repo` and `tag` the release with the downloads
     (nightly builds: their own repository, tag nightly-<commit>). English only: the program shows
     the German text."""
@@ -298,6 +301,26 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     return "\n".join(out)
 
 
+def summary(title: str, url: str, version: str, repo: str, sha: str, dist: Path) -> str:
+    """Short Markdown for the build summary in GitHub Actions: what came out of the build. The
+    release page itself has the install instructions and the changes."""
+    sums = {}
+    sums_file = dist / "SHA256SUMS"
+    if sums_file.is_file():
+        for line in sums_file.read_text().splitlines():
+            digest, _, name = line.partition("  ")
+            sums[name.strip()] = digest
+    files = sorted(p for p in dist.iterdir() if p.is_file() and p.name != "SHA256SUMS")
+    out = [f"### {title}", "",
+           f"[Release page]({url}) · version `{version}` · "
+           f"commit [`{sha[:COMMIT_ID_LENGTH]}`](https://github.com/{repo}/commit/{sha})", ""]
+    if files:
+        out += ["| File | Size | SHA-256 |", "|---|---|---|"]
+        out += [f"| `{p.name}` | {human_size(p.stat().st_size)} | `{sums.get(p.name, '')}` |" for p in files]
+        out.append("")
+    return "\n".join(out)
+
+
 def next_version() -> str:
     result = subprocess.run([sys.executable, str(ROOT / "tools/scripts/version.py"), "next"],
                             capture_output=True, text=True)
@@ -340,6 +363,10 @@ def main(argv: list[str]) -> int:
         dist = opt("--dist", None)
         print(page(rest[0], opt("--repo", ""), opt("--sha", ""), Path(dist) if dist else None,
                    opt("--release-repo", ""), opt("--tag", "")))
+        return 0
+    if cmd == "summary" and rest and all(name in rest for name in ("--url", "--version", "--repo", "--sha", "--dist")):
+        print(summary(rest[0], opt("--url", ""), opt("--version", ""), opt("--repo", ""), opt("--sha", ""),
+                      Path(opt("--dist", ""))))
         return 0
     if cmd == "notes" and rest:
         print(notes(rest[0], opt("--lang", "en")))

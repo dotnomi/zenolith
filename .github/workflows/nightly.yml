@@ -112,7 +112,6 @@ jobs:
         run: |
           python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
             --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" > "$RUNNER_TEMP/page.md"
-          cat "$RUNNER_TEMP/page.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to the nightly repository
         env:
@@ -135,3 +134,14 @@ jobs:
             --latest \
             --title "$tag ($(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "$REF"))" \
             --notes-file "$RUNNER_TEMP/page.md"
+
+      - name: Build summary
+        env:
+          NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
+          REF: ${{ needs.prepare.outputs.ref }}
+        run: |
+          tag="nightly-${REF::7}"
+          python3 tools/scripts/changelog.py summary "Published $tag" \
+            --url "https://github.com/$NIGHTLY_REPO/releases/tag/$tag" \
+            --version "$(python3 tools/scripts/version.py nightly)" \
+            --repo "$GITHUB_REPOSITORY" --sha "$REF" --dist dist >> "$GITHUB_STEP_SUMMARY"

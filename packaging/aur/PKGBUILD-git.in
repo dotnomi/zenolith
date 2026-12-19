@@ -17,16 +17,17 @@ conflicts=('zenolith')
 source=("$pkgname::git+@HOMEPAGE@.git#branch=main")
 sha256sums=('SKIP')
 
+# <last release>.r<commits since it>.g<commit>, from the nightly version <release>+nightly.<n>.<commit>
 pkgver() {
   cd "$pkgname"
-  printf '%s.g%s' "$(python3 tools/scripts/version.py)" "$(git rev-parse --short HEAD)"
+  python3 tools/scripts/version.py nightly | sed -E 's/\+nightly\.([0-9]+)\.([0-9a-f]+)$/.r\1.g\2/'
 }
 
 build() {
   cmake -S "$pkgname" -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DZEN_VERSION_SUFFIX="-git.$(git -C "$pkgname" rev-parse --short HEAD)" \
+    -DZEN_VERSION_SUFFIX=-nightly \
     -DZEN_BUILD_TOOLS=OFF
   cmake --build build
 }

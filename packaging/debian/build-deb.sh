@@ -50,7 +50,11 @@ trap 'rm -rf "$work"' EXIT
 src="$work/zenolith-$upstream"
 mkdir -p "$src" "$out"
 # Only versioned files (as in the release tarball); uncommitted changes are included.
-git -C "$root" ls-files -z --cached --others --exclude-standard | (cd "$root" && xargs -0 cp --parents -t "$src")
+# Never the output folder itself, should it lie inside the checkout.
+skip=${out#"$root"/}
+git -C "$root" ls-files -z --cached --others --exclude-standard |
+    { if [[ $skip != "$out" ]]; then grep -zv "^$skip/" || true; else cat; fi; } |
+    (cd "$root" && xargs -0 cp --parents -t "$src")
 # The copy has no Git history: it carries the version as a file.
 printf '%s\n' "$project_version" > "$src/VERSION"
 # The PPA takes one upstream tarball per version for all Ubuntu series: build it reproducibly and

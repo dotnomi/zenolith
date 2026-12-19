@@ -1,9 +1,28 @@
-<img src="packaging/linux/icons/app.svg" width="96" alt="Zenolith logo: an ensō with a stone" align="right">
+<div align="center">
+
+<img src="packaging/linux/icons/app.svg" width="112" alt="Zenolith logo: an ensō with a stone">
 
 # Zenolith
 
-A fast, native image editor for Linux with the familiar Paint.NET workflow: layers, selections,
-adjustments, effects and `.pdn` files.
+A fast, native image editor for Linux with the familiar Paint.NET workflow:
+layers, selections, adjustments, effects and `.pdn` files.
+
+[![CI](https://github.com/dotnomi/zenolith/actions/workflows/ci.yml/badge.svg)](https://github.com/dotnomi/zenolith/actions/workflows/ci.yml)
+[![Latest nightly](https://img.shields.io/github/v/release/dotnomi/zenolith-nightly?label=latest%20nightly&color=7c3aed)](https://github.com/dotnomi/zenolith-nightly/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Linux-555555)](#install)
+[![Built with generative AI](https://img.shields.io/badge/built%20with-generative%20AI-c28a00)](#disclaimer)
+[![License](https://img.shields.io/github/license/dotnomi/zenolith)](LICENSE)
+
+**[Download nightly](https://github.com/dotnomi/zenolith-nightly/releases/latest)** · [User guide](https://github.com/dotnomi/zenolith/wiki) · [Screenshots](https://github.com/dotnomi/zenolith/wiki/Screenshots) · [Roadmap](https://github.com/dotnomi/zenolith/wiki/Roadmap) · [Report a bug](https://github.com/dotnomi/zenolith/issues)
+
+</div>
+
+## Disclaimer
+
+> [!IMPORTANT]
+> **Zenolith is built with generative AI.** Its code is written with Claude by Anthropic. Every
+> change is tested and reviewed by a human before it lands, backed by unit, UI, image comparison
+> and sanitizer tests. Direction, design and decisions are made by people.
 
 > [!NOTE]
 > Zenolith is an independent project and is not affiliated with dotPDN LLC. Paint.NET is a
@@ -15,28 +34,67 @@ adjustments, effects and `.pdn` files.
   <img src=".github/images/main-window-light.png" alt="Zenolith main window with an image open">
 </picture>
 
-## Status
+<p align="center"><a href="https://github.com/dotnomi/zenolith/wiki/Screenshots">More screenshots</a></p>
 
-**Early development, no stable release yet.** Most of the editor already works:
+## Contents
 
-- **Images and layers:** multiple images in tabs, layers with all 14 blend modes, layer
-  properties, history with unlimited undo, crash recovery.
-- **Tools:** all selection tools and modes, move selection and selected pixels (rotate, scale),
-  paintbrush, pencil, eraser, paint bucket, gradient, line/curve, 29 shapes, text, clone stamp,
-  recolor, color picker, zoom and pan.
-- **Adjustments and effects:** all 13 adjustments and 48 effects of the original, with live preview
-  on the canvas.
-- **File formats:** PDN (with layers), PNG, JPEG, BMP, GIF, TIFF, TGA, WebP and DDS, with the same
-  save options as the original. Color profiles, EXIF and XMP are preserved.
-- **Desktop integration:** light and dark theme following the system, drag and drop, printing,
-  scanning (SANE), thumbnails for `.pdn` files, HiDPI, pen pressure, English and German UI.
+- [Disclaimer](#disclaimer)
+- [Features](#features)
+- [Install](#install)
+- [Build from source](#build-from-source)
+- [Report a bug](#report-a-bug)
+- [Contributing](#contributing)
+- [License](#license)
 
-Still missing before 1.0: HEIC, AVIF, JPEG XL and JPEG XR; checking every effect pixel by pixel
-against the original; packages (AppImage, PPA, AUR). After 1.0, a plugin API is planned.
+## Features
+
+Zenolith is in early development and has no stable release yet. This is what you can already do
+with the current nightly build:
+
+- **Open and save your images** as PNG, JPEG, WebP, GIF, TIFF, BMP, TGA, DDS or Paint.NET `.pdn`
+  with all layers. Color profiles and photo metadata stay intact.
+- **Work in layers** with blend modes, opacity and several images open side by side in tabs.
+- **Paint and draw** with brush, pencil, eraser, fill, gradients, lines, curves, shapes and text,
+  with pen pressure on drawing tablets.
+- **Select and transform** with rectangle, ellipse, lasso and magic wand, then move, rotate or scale
+  the selection or its pixels.
+- **Retouch and adjust** with clone stamp, recolor, curves, levels, hue and saturation and many more
+  adjustments.
+- **Apply effects** like blurs, distortions, noise and artistic filters, previewed live on the
+  canvas while you move the sliders.
+- **Undo anything** in the history panel, and get your unsaved images back after a crash.
+- **Feel at home on Linux:** light and dark theme, accent colors, thumbnails for `.pdn` files in the
+  file manager, drag and drop, printing, scanning, HiDPI screens, English and German.
+
+How everything works is explained in the [user guide](https://github.com/dotnomi/zenolith/wiki), and
+what comes next in the [roadmap](https://github.com/dotnomi/zenolith/wiki/Roadmap).
+
+## Install
+
+Until the first stable release, try the [latest nightly build](https://github.com/dotnomi/zenolith-nightly/releases/latest).
+It is built from every change on `main`.
+
+| File | Use it on |
+|---|---|
+| `…-x86_64.AppImage` | any Linux, no installation needed |
+| `…-ubuntu24.04-amd64.deb` | Ubuntu 24.04, Zorin OS 18, Linux Mint 22 |
+
+**AppImage**
+
+```bash
+chmod +x Zenolith-nightly-*-x86_64.AppImage
+./Zenolith-nightly-*-x86_64.AppImage
+```
+
+**Debian package**
+
+```bash
+sudo apt install ./Zenolith-nightly-*-ubuntu24.04-amd64.deb
+```
 
 ## Build from source
 
-On Ubuntu 24.04 and derivatives (e.g. Zorin OS 18), the system packages are enough:
+On Ubuntu 24.04 and derivatives, the system packages are enough:
 
 ```bash
 sudo apt install cmake ninja-build g++ pkgconf qt6-base-dev libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev
@@ -56,31 +114,24 @@ ctest --preset dev
 ./build/dev/src/app/zenolith
 ```
 
-Useful options: `--theme light|dark|system`, `--system-titlebar` (use the system title bar),
-`--new-instance` (always open a new window). Other presets: `release`, `asan` (AddressSanitizer and
-UBSan), `ci-gcc`, `ci-clang`.
+<details><summary>Options and presets</summary>
 
-**Portable single file** (for trying Zenolith on other machines without installing it):
+- `--theme light|dark|system`: color scheme
+- `--system-titlebar`: use the system title bar
+- `--new-instance`: always open a new window
 
-```bash
-packaging/linux/portable/make-portable.sh
-```
+Presets: `dev`, `release`, `asan` (AddressSanitizer and UBSan), `ci-gcc`, `ci-clang`.
 
-This creates `build/portable/Zenolith-<version>-x86_64`, a regular program you can start with a
-double click. It contains Zenolith, Qt and the other libraries that are not part of a standard
-system; graphics drivers, glibc, X11/Wayland and GTK come from the system.
+To try Zenolith on another machine without installing it, `packaging/linux/portable/make-portable.sh`
+creates `build/portable/Zenolith-<version>-x86_64`, a single file that starts with a double click.
 
-## Reporting bugs
+</details>
 
-Please open an [issue](https://github.com/dotnomi/zenolith/issues) with the Zenolith version
-(**Help → About**), your distribution and the steps that lead to the problem. A small image that
-shows it helps a lot.
+## Report a bug
 
-## How it's made
-
-Zenolith is developed by DotNomi with the help of AI (Claude by Anthropic). The AI writes code
-alongside me; direction, design and decisions are mine, and I review every change before it lands.
-Unit tests, UI tests, image comparison tests and sanitizer runs back this up.
+Open an [issue](https://github.com/dotnomi/zenolith/issues) with your Zenolith version
+(*Help → What's New*, or `zenolith --version`), your distribution and the steps that lead to the
+problem. A small image that shows it helps a lot.
 
 ## Contributing
 

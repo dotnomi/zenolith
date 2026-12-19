@@ -1,11 +1,32 @@
+<div align="center">
+
 # Contributing to Zenolith
 
-Thank you for your interest! Right now these contributions are very welcome:
+Thank you for your interest! Bug reports, ideas and translations are very welcome.
+For code changes, please open an issue first and wait for a go-ahead.
 
-- **Bug reports and ideas** as [issues](https://github.com/dotnomi/zenolith/issues).
-- **Translations** (see below).
-- **Code changes:** please open an issue first and wait for a go-ahead, so that nobody does work
-  that does not fit the project.
+[Report a bug](https://github.com/dotnomi/zenolith/issues) · [Suggest an idea](https://github.com/dotnomi/zenolith/issues) · [Roadmap](https://github.com/dotnomi/zenolith/wiki/Roadmap) · [README](README.md)
+
+</div>
+
+## Contents
+
+- [Ways to help](#ways-to-help)
+- [Your own work only](#your-own-work-only)
+- [Building and testing](#building-and-testing)
+- [Pull requests](#pull-requests)
+- [Code style](#code-style)
+- [Translations](#translations)
+- [Code of conduct](#code-of-conduct)
+
+## Ways to help
+
+| You want to | Do this |
+|---|---|
+| Report a bug | Open an [issue](https://github.com/dotnomi/zenolith/issues) with your version, distribution and the steps to reproduce it |
+| Suggest an idea | Open an [issue](https://github.com/dotnomi/zenolith/issues) and describe what you want to do with it |
+| Translate | Open an issue for your language, then send the `.ts` file (see [Translations](#translations)) |
+| Change code | Open an issue first, so that nobody does work that does not fit the project |
 
 ## Your own work only
 
@@ -14,9 +35,11 @@ and don't use decompiled or disassembled proprietary programs as a reference. Al
 textbooks, papers or open source projects under a compatible license are fine; name the source in a
 comment.
 
-AI tools are welcome. Zenolith itself is built with AI help (see the README). The same rules apply
-as for code you type yourself: you have read and understood every line, you have tested the change,
-and you are responsible for it. Please mention in the pull request what you used AI for.
+> [!NOTE]
+> AI tools are welcome. Zenolith itself is built with generative AI (see the
+> [disclaimer](README.md#disclaimer)). The same rules apply as for code you type yourself: you have
+> read and understood every line, you have tested the change, and you are responsible for it.
+> Please mention in the pull request what you used AI for.
 
 Every commit is signed off with `git commit -s` ([Developer Certificate of Origin](https://developercertificate.org/)).
 With it you confirm that you may contribute the change under the project's license.
@@ -39,7 +62,7 @@ formatted with `clang-format`. CI builds with GCC and Clang (`-Werror`) and runs
 1. Branch from `main`, e.g. `brush-hardness` or `gradient-dither-fix`.
 2. Keep pull requests small and focused. For UI changes, attach screenshots in the light and dark
    theme.
-3. Commit messages are in English. The first line is a short sentence in the imperative mood
+3. Write commit messages in English. The first line is a short sentence in the imperative mood
    ("Add …", "Fix …", "Keep …"), without a type prefix and without a full stop. After a blank
    line, explain what changed and why, if that is not obvious:
 
@@ -53,9 +76,11 @@ formatted with `clang-format`. CI builds with GCC and Clang (`-Werror`) and runs
 
 4. Every user-visible change gets a small file in `changelog/unreleased/` in the same commit
    (format: [changelog/README.md](changelog/README.md)). It feeds **Help → What's New** and the
-   release notes.
+   release pages.
 
 ## Code style
+
+<details><summary>Rules for C++ code, files and icons</summary>
 
 - **C++20**, formatted with `clang-format` (configuration in the repository: LLVM based, 4 spaces,
   120 columns).
@@ -74,13 +99,15 @@ formatted with `clang-format`. CI builds with GCC and Clang (`-Werror`) and runs
 - New icons are SVGs on a 16 px grid with monochrome 1.5 px lines and `currentColor`, licensed
   under CC BY-SA 4.0.
 
+</details>
+
 ## Translations
 
 The UI texts are English in the code. Translations live in `i18n/zenolith_<language>.ts` and can be
 edited with Qt Linguist or any text editor. To improve the German translation or add a new
 language, please open an issue first; then send a pull request with the `.ts` file.
 
-For developers:
+<details><summary>For developers</summary>
 
 - Write visible texts in English and translate them with `tx("…")` (`zen/ui/Translate.h`) in the
   UI, or `zen::core::tr("…")` in the Qt-free core. Texts in tables (tools, effects, options) are
@@ -91,6 +118,8 @@ For developers:
   lists untranslated texts (test `translations_complete`).
 - `ZEN_LANGUAGE=de` starts with a language regardless of the settings, `ZEN_TR_MISSING=1` reports
   texts without a translation at runtime.
+
+</details>
 
 ## Code of conduct
 

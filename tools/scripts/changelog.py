@@ -9,7 +9,7 @@
     changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
                       [--release-repo <owner/name>] [--tag <tag>]
                                            GitHub release page and build summary: install
-                                           instructions, changes in English and German, downloads
+                                           instructions, changes (English), downloads
     changelog.py release                   move unreleased/ to the folder of the next version
                                            (tools/scripts/version.py next); commit right after
 
@@ -237,22 +237,16 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     if not entries:
         out += ["No user-visible changes.", ""]
 
-    def changes(de: bool) -> list[str]:
-        lines = []
-        for kind, (name_en, name_de) in TYPES.items():
-            items = [e for e in entries if e.type == kind]
-            if not items:
-                continue
-            lines += [f"### {name_de if de else name_en}", ""]
-            for e in items:
-                link = f" ([`{e.commit}`]({base}/commit/{e.commit}))" if nightly and e.commit else ""
-                lines.append(f"- **{e.title_de if de else e.title_en}**{link}: {e.text_de if de else e.text_en}")
-            lines.append("")
-        return lines
-
-    out += changes(False)
-    if entries:
-        out += ["<details><summary>Deutsch</summary>", ""] + changes(True) + ["</details>", ""]
+    # GitHub pages are English only; the program shows the German text.
+    for kind, (name_en, _) in TYPES.items():
+        items = [e for e in entries if e.type == kind]
+        if not items:
+            continue
+        out += [f"### {name_en}", ""]
+        for e in items:
+            link = f" ([`{e.commit}`]({base}/commit/{e.commit}))" if nightly and e.commit else ""
+            out.append(f"- **{e.title_en}**{link}: {e.text_en}")
+        out.append("")
 
     if files:
         sums = {}

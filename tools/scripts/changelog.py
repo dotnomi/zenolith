@@ -234,7 +234,9 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     date = commit_date(sha) if nightly else (release.date if release else "")
 
     # Header: title, one sentence, badges, quick links
-    out = ['<div align="center">', "", f"# Zenolith {tag if nightly else version}", ""]
+    # GitHub shows the release title above, and turns every line break of a release body into a
+    # visible one: no heading of its own, one line per paragraph.
+    out = ['<div align="center">', ""]
     intro = ("Nightly build of the current state of `main`. Zenolith is a native image editor for Linux."
              if nightly else "Stable release of Zenolith, a native image editor for Linux.")
     out += [intro, ""]
@@ -251,10 +253,10 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
         links.append(f"[Debian package]({downloads}/{deb})")
     links += [f"[All nightly builds]({releases})" if nightly else f"[All releases]({releases})",
               f"[Main repository]({base})", f"[Report a bug]({base}/issues)"]
-    out += [" ·\n".join(links), "", "</div>", ""]
+    out += [" · ".join(links), "", "</div>", ""]
     if nightly:
         out += ["> [!WARNING]", "> Nightly builds contain the newest changes and can be unstable. Keep backups "
-                "of your images.", f"> For everyday use, install a [stable release]({base}/releases).", ""]
+                f"of your images. For everyday use, install a [stable release]({base}/releases).", ""]
 
     out += ["## Contents", "", "- [Install](#install)", "- [What's new](#whats-new)", ""]
 

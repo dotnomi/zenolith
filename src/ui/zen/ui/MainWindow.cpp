@@ -12,6 +12,7 @@
 #include <zen/tools/ZoomLevels.h>
 #include <zen/ui/ActionCatalog.h>
 #include <zen/ui/BuildInfo.h>
+#include <zen/ui/CrashReport.h>
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/DisplayProfile.h>
 #include <zen/ui/EffectDialog.h>
@@ -824,6 +825,7 @@ void MainWindow::setTool(const QString& id) {
     if (!tool) {
         return;
     }
+    crash::recordAction(QStringLiteral("tool %1").arg(id));
     if (id != m_toolId && !m_toolId.isEmpty()) {
         m_previousToolId = m_toolId;
     }
@@ -860,6 +862,15 @@ void MainWindow::addDocument(std::unique_ptr<core::Document> document, const QSt
         }
     });
     d->history().setListener([this, d, raw] {
+        // SHELL-16: history steps with image size and layer count for crash reports
+        const core::History& h = d->history();
+        crash::recordAction(QStringLiteral("history %1/%2 %3 (%4x%5, %6 layers)")
+                                .arg(h.position())
+                                .arg(h.count())
+                                .arg(QString::fromStdString(h.position() > 0 ? h.item(h.position() - 1).name() : h.baseName()))
+                                .arg(d->size().width)
+                                .arg(d->size().height)
+                                .arg(d->layerCount()));
         scheduleAutosave(*raw);
         if (d == m_document) {
             onHistoryChanged();

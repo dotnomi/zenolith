@@ -29,7 +29,7 @@ SKIP_CALLS = re.compile(r'(QStringLiteral|QLatin1String|QLatin1StringView|QByteA
                         r'qCritical|qFatal|QFINDTESTDATA|setObjectName|lineIcon|catalogInfo|byId|findChild|u8|'
                         r'static_assert|PNG_LIBPNG_VER_STRING|setValue|value|choice|integer|flag|number|doubleValue|'
                         r'point|beginGroup|getenv|fopen|memcmp|strcmp|starts_with|ends_with|find|rfind|compare|png_|'
-                        r'TIFF|WebP|jpeg_)\s*\(\s*$')
+                        r'TIFF|WebP|jpeg_|english)\s*\(\s*$')
 
 ESCAPES = {'n': '\n', 't': '\t', '\\': '\\', '"': '"', "'": "'", '0': '\0', 'r': '\r'}
 

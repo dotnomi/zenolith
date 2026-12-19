@@ -62,7 +62,8 @@ with the current nightly build:
   adjustments.
 - **Apply effects** like blurs, distortions, noise and artistic filters, previewed live on the
   canvas while you move the sliders.
-- **Undo anything** in the history panel, and get your unsaved images back after a crash.
+- **Undo anything** in the history panel, and get your unsaved images back after a crash. If
+  Zenolith crashes, it offers a prefilled bug report.
 - **Feel at home on Linux:** light and dark theme, accent colors, thumbnails for `.pdn` files in the
   file manager, drag and drop, printing, scanning, HiDPI screens, English and German.
 
@@ -132,6 +133,10 @@ creates `build/portable/Zenolith-<version>-x86_64`, a single file that starts wi
 Open an [issue](https://github.com/dotnomi/zenolith/issues) with your Zenolith version
 (*Help → What's New*, or `zenolith --version`), your distribution and the steps that lead to the
 problem. A small image that shows it helps a lot.
+
+After a crash, Zenolith shows a dialog: **Report on GitHub** opens a filled-in issue and the report
+zip to attach. Reports stay on your computer (`~/.local/state/zenolith/crashes`) until you share
+them.
 
 ## Contributing
 

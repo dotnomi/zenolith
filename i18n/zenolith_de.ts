@@ -5,70 +5,70 @@
     <name>zen</name>
     <message>
         <location filename="../src/app/main.cpp" line="100"/>
+        <source>Window size, e.g. 1440x900.</source>
+        <translation>Fenstergröße, z. B. 1440x900.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="101"/>
         <source>WxH</source>
         <translation>BxH</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="101"/>
+        <location filename="../src/app/main.cpp" line="102"/>
         <source>Initial zoom in percent.</source>
         <translation>Anfangszoom in Prozent.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="104"/>
+        <location filename="../src/app/main.cpp" line="105"/>
         <source>Always start a new program window.</source>
         <translation>Immer ein neues Programmfenster starten.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="36"/>
+        <location filename="../src/app/main.cpp" line="37"/>
         <source>Saving failed</source>
         <translation>Speichern fehlgeschlagen</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="36"/>
+        <location filename="../src/app/main.cpp" line="37"/>
         <source>Screenshot saved</source>
         <translation>Bildschirmfoto gespeichert</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="46"/>
+        <location filename="../src/app/main.cpp" line="47"/>
         <source>Usage: %s --thumbnail &lt;input&gt; &lt;output.png&gt; &lt;size&gt;
 </source>
         <translation>Aufruf: %s --thumbnail &lt;eingabe&gt; &lt;ausgabe.png&gt; &lt;größe&gt;
 </translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="86"/>
+        <location filename="../src/app/main.cpp" line="87"/>
         <source>Free image editing for Linux.</source>
         <translation>Freie Bildbearbeitung für Linux.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="89"/>
+        <location filename="../src/app/main.cpp" line="90"/>
         <source>Images to open.</source>
         <translation>Zu öffnende Bilder.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="90"/>
+        <location filename="../src/app/main.cpp" line="91"/>
         <source>[files…]</source>
         <translation>[Dateien…]</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="92"/>
+        <location filename="../src/app/main.cpp" line="93"/>
         <source>Appearance: light, dark or system (default: from the settings).</source>
         <translation>Erscheinungsbild: light, dark oder system (Standard: aus den Einstellungen).</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="95"/>
+        <location filename="../src/app/main.cpp" line="96"/>
         <source>Use the system title bar instead of the built-in one.</source>
         <translation>Titelleiste des Systems statt der eigenen verwenden.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="97"/>
+        <location filename="../src/app/main.cpp" line="98"/>
         <source>Save a screenshot of the window and quit.</source>
         <translation>Bildschirmfoto des Fensters speichern und beenden.</translation>
-    </message>
-    <message>
-        <location filename="../src/app/main.cpp" line="99"/>
-        <source>Window size, e.g. 1440x900.</source>
-        <translation>Fenstergröße, z. B. 1440x900.</translation>
     </message>
     <message>
         <location filename="../src/core/zen/core/Clipboard.cpp" line="141"/>
@@ -3115,429 +3115,429 @@
         <translation>Ziehen zeichnet die Form. Umschalt: gleiche Seiten, Alt: vom Mittelpunkt aus. Eingabe stellt fertig.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="101"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="100"/>
+        <source>&amp;Flatten</source>
+        <translation>&amp;Zusammenfassen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="102"/>
         <source>&amp;Add New Layer</source>
         <translation>Neue Ebene &amp;hinzufügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="102"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="103"/>
         <source>&amp;Delete Layer</source>
         <translation>Ebene &amp;löschen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="103"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="104"/>
         <source>D&amp;uplicate Layer</source>
         <translation>Ebene &amp;verdoppeln</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="104"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="105"/>
         <source>&amp;Merge Layer Down</source>
         <translation>Ebene nach unten &amp;zusammenführen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="105"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="106"/>
         <source>Toggle Layer Visibility</source>
         <translation>Ebenen-Sichtbarkeit umschalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="106"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="107"/>
         <source>&amp;Import from File…</source>
         <translation>Aus Datei &amp;importieren …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="110"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="111"/>
         <source>Rotate / Zoom…</source>
         <translation>Drehen / Zoomen …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="111"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="112"/>
         <source>Layer &amp;Properties…</source>
         <translation>Ebenen-&amp;Eigenschaften …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="112"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="113"/>
         <source>Go to Top Layer</source>
         <translation>Gehe zur obersten Ebene</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="113"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="114"/>
         <source>Go to Layer Above</source>
         <translation>Gehe zu Ebene oben</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="114"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="115"/>
         <source>Go to Layer Below</source>
         <translation>Gehe zu Ebene unten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="115"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="116"/>
         <source>Go to Bottom Layer</source>
         <translation>Gehe zur untersten Ebene</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="118"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="119"/>
         <source>Move Layer Dow&amp;n</source>
         <translation>Ebene nach &amp;unten verschieben</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="120"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="121"/>
         <source>Repeat</source>
         <translation>Wiederholen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="122"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="123"/>
         <source>Tools</source>
         <translation>Werkzeuge</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="123"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="124"/>
         <source>History</source>
         <translation>Verlauf</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="124"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="125"/>
         <source>Layers</source>
         <translation>Ebenen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="126"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="127"/>
         <source>Settings…</source>
         <translation>Einstellungen …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="127"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="128"/>
         <source>Help</source>
         <translation>Hilfe</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="128"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="129"/>
         <source>What's New …</source>
         <translation>Neuigkeiten …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="129"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="130"/>
         <source>About Zenolith…</source>
         <translation>Über Zenolith …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="145"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="146"/>
         <source>&amp;File</source>
         <translation>&amp;Datei</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="146"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="147"/>
         <source>Open Recent</source>
         <translation>Zuletzt geöffnete Dateien</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="147"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="148"/>
         <source>Acquire</source>
         <translation>Erfassen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="149"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="150"/>
         <source>&amp;Edit</source>
         <translation>&amp;Bearbeiten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="156"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="157"/>
         <source>&amp;View</source>
         <translation>&amp;Ansicht</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="161"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="162"/>
         <source>&amp;Image</source>
         <translation>B&amp;ild</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="164"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="165"/>
         <source>&amp;Layers</source>
         <translation>&amp;Ebenen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="169"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="170"/>
         <source>&amp;Adjustments</source>
         <translation>&amp;Korrekturen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="170"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="171"/>
         <source>Effe&amp;cts</source>
         <translation>Effe&amp;kte</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="184"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="185"/>
         <source>%1…</source>
         <translation>%1 …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="252"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="257"/>
         <source>(None)</source>
         <translation>(Keine)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="42"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="43"/>
         <source>&amp;New…</source>
         <translation>&amp;Neu …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="43"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="44"/>
         <source>&amp;Open…</source>
         <translation>Ö&amp;ffnen …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="44"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="45"/>
         <source>Clear List</source>
         <translation>Liste leeren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="45"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="46"/>
         <source>From Scanner or Camera…</source>
         <translation>Von Scanner oder Kamera …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="46"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="47"/>
         <source>&amp;Save</source>
         <translation>&amp;Speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="47"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="48"/>
         <source>Save &amp;As…</source>
         <translation>Speichern &amp;unter …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="48"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="49"/>
         <source>Save All</source>
         <translation>Alles speichern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="49"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="50"/>
         <source>&amp;Print…</source>
         <translation>&amp;Drucken …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="50"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="51"/>
         <source>&amp;Close</source>
         <translation>Schl&amp;ießen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="51"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="52"/>
         <source>Close All</source>
         <translation>Alle schließen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="52"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="53"/>
         <source>E&amp;xit</source>
         <translation>&amp;Beenden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="54"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="55"/>
         <source>&amp;Undo</source>
         <translation>&amp;Rückgängig</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="55"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="56"/>
         <source>&amp;Redo</source>
         <translation>&amp;Wiederholen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="56"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="57"/>
         <source>Cu&amp;t</source>
         <translation>&amp;Ausschneiden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="57"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="58"/>
         <source>&amp;Copy</source>
         <translation>&amp;Kopieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="58"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="59"/>
         <source>Copy Merged</source>
         <translation>Reduziert kopieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="59"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="60"/>
         <source>Copy Selection</source>
         <translation>Auswahl kopieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="60"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="61"/>
         <source>&amp;Paste</source>
         <translation>&amp;Einfügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="61"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="62"/>
         <source>Paste into New Layer</source>
         <translation>In neue Ebene einfügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="62"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="63"/>
         <source>Paste into New Image</source>
         <translation>In neues Bild einfügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="63"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="64"/>
         <source>Replace</source>
         <translation>Ersetzen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="64"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="65"/>
         <source>Union</source>
         <translation>Vereinigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="65"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="66"/>
         <source>Exclude</source>
         <translation>Ausschließen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="66"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="67"/>
         <source>Intersect</source>
         <translation>Schnittmenge</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="67"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="68"/>
         <source>Invert (XOR)</source>
         <translation>Umkehren (XOR)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="68"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="69"/>
         <source>Select &amp;All</source>
         <translation>Alles a&amp;uswählen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="69"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="70"/>
         <source>&amp;Deselect All</source>
         <translation>Auswahl auf&amp;heben</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="70"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="71"/>
         <source>&amp;Erase Selection</source>
         <translation>Auswahl &amp;löschen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="71"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="72"/>
         <source>&amp;Fill Selection</source>
         <translation>Auswahl &amp;füllen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="71"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="72"/>
         <source>Backspace</source>
         <translation>Backspace</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="72"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="73"/>
         <source>&amp;Invert Selection</source>
         <translation>Auswahl umk&amp;ehren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="73"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="74"/>
         <source>Save Current Palette As…</source>
         <translation>Aktuelle Palette speichern unter …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="74"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="75"/>
         <source>Reset to Default Palette</source>
         <translation>Standardpalette wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="75"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="76"/>
         <source>Open Palettes Folder…</source>
         <translation>Palettenordner öffnen …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="77"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="78"/>
         <source>Zoom &amp;In</source>
         <translation>&amp;Vergrößern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="78"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="79"/>
         <source>Zoom &amp;Out</source>
         <translation>Ver&amp;kleinern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="79"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="80"/>
         <source>Zoom to &amp;Window</source>
         <translation>&amp;Ganzes Bild</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="80"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="81"/>
         <source>Zoom to Selection</source>
         <translation>Auf Auswahl zoomen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="81"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="82"/>
         <source>&amp;Actual Size</source>
         <translation>&amp;Originalgröße</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="82"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="83"/>
         <source>&amp;Pixel Grid</source>
         <translation>&amp;Pixel-Raster</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="83"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="84"/>
         <source>&amp;Rulers</source>
         <translation>&amp;Lineale</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="84"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="85"/>
         <source>Pixels</source>
         <translation>Pixel</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="85"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="86"/>
         <source>Inches</source>
         <translation>Zoll</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="86"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="87"/>
         <source>Centimeters</source>
         <translation>Zentimeter</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="87"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="88"/>
         <source>Full Screen</source>
         <translation>Vollbild</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="88"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="89"/>
         <source>Reset Window Positions</source>
         <translation>Fensterpositionen zurücksetzen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="90"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="91"/>
         <source>Crop to Se&amp;lection</source>
         <translation>Auf Markierung &amp;zuschneiden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="91"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="92"/>
         <source>&amp;Resize…</source>
         <translation>&amp;Größe ändern …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="92"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="93"/>
         <source>Canvas Si&amp;ze…</source>
         <translation>&amp;Leinwandgröße …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="93"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="94"/>
         <source>Flip &amp;Horizontal</source>
         <translation>&amp;Horizontal spiegeln</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="94"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="95"/>
         <source>Flip &amp;Vertical</source>
         <translation>&amp;Vertikal spiegeln</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="98"/>
+        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="99"/>
         <source>Color Profile…</source>
         <translation>Farbprofil …</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/ActionCatalog.cpp" line="99"/>
-        <source>&amp;Flatten</source>
-        <translation>&amp;Zusammenfassen</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="305"/>
@@ -3584,6 +3584,51 @@
         <location filename="../src/ui/zen/ui/ColorEditor.cpp" line="83"/>
         <source>Color wheel</source>
         <translation>Farbrad</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="413"/>
+        <source>%1 closed unexpectedly</source>
+        <translation>%1 wurde unerwartet beendet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="422"/>
+        <source>Sorry, %1 stopped because of an error. A report was saved on your computer; nothing has been sent.</source>
+        <translation>Entschuldigung, %1 wurde wegen eines Fehlers beendet. Ein Bericht wurde auf Ihrem Computer gespeichert; nichts wurde gesendet.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="425"/>
+        <source>The report file could not be written. You can still report the crash; the issue is filled in with the details below.</source>
+        <translation>Die Berichtsdatei konnte nicht geschrieben werden. Sie können den Absturz trotzdem melden; das Issue wird mit den Angaben unten ausgefüllt.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="426"/>
+        <source>“Report on GitHub” opens a prefilled issue in your browser and shows the report file. Drag the file into the issue to attach it. You need a GitHub account.</source>
+        <translation>„Auf GitHub melden“ öffnet ein ausgefülltes Issue im Browser und zeigt die Berichtsdatei. Ziehen Sie die Datei ins Issue, um sie anzuhängen. Dafür brauchen Sie ein GitHub-Konto.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="427"/>
+        <source>If you had unsaved images, %1 offers to recover them at the next start.</source>
+        <translation>Hatten Sie ungespeicherte Bilder, bietet %1 beim nächsten Start an, sie wiederherzustellen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="437"/>
+        <source>Report contents</source>
+        <translation>Inhalt des Berichts</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="438"/>
+        <source>Show what the report contains</source>
+        <translation>Inhalt des Berichts anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="443"/>
+        <source>Hide what the report contains</source>
+        <translation>Inhalt des Berichts ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="451"/>
+        <source>Report on GitHub</source>
+        <translation>Auf GitHub melden</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/CurveEditors.cpp" line="37"/>
@@ -4176,191 +4221,191 @@
         <translation>Ungültiger Pfad: </translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1011"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1005"/>
+        <source>Image could not be recovered</source>
+        <translation>Bild konnte nicht wiederhergestellt werden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1022"/>
         <source>• %1 (never saved), as of %2</source>
         <translation>• %1 (nie gespeichert), Stand %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1012"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1023"/>
         <source>• %1, as of %2
    %3</source>
         <translation>• %1, Stand %2
    %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1015"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1026"/>
         <source>%1 did not shut down properly. This image had unsaved changes and can be recovered:</source>
         <translation>%1 wurde nicht ordnungsgemäß beendet. Dieses Bild hatte ungespeicherte Änderungen und kann wiederhergestellt werden:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1016"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1027"/>
         <source>%1 did not shut down properly. These images had unsaved changes and can be recovered:</source>
         <translation>%1 wurde nicht ordnungsgemäß beendet. Diese Bilder hatten ungespeicherte Änderungen und können wiederhergestellt werden:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1017"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1028"/>
         <source>Recover images?</source>
         <translation>Bilder wiederherstellen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1020"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1031"/>
         <source>Discard</source>
         <translation>Verwerfen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1020"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1031"/>
         <source>Later</source>
         <translation>Später</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1020"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1031"/>
         <source>Restore</source>
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1125"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1136"/>
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1129"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1140"/>
         <source>The clipboard does not contain an image.</source>
         <translation>Die Zwischenablage enthält kein Bild.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1141"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1152"/>
         <source>The image being pasted is larger than the canvas. What would you like to do?</source>
         <translation>Das einzufügende Bild ist größer als die Leinwand. Wie möchten Sie vorgehen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1142"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1153"/>
         <source>Expand canvas</source>
         <translation>Leinwand vergrößern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1143"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1154"/>
         <source>Keep canvas size</source>
         <translation>Leinwandgröße beibehalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1236"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1247"/>
         <source>Untitled</source>
         <translation>Unbenannt</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1302"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1313"/>
         <source>The palette could not be opened</source>
         <translation>Palette konnte nicht geöffnet werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1308"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1319"/>
         <source>Save Palette As</source>
         <translation>Palette speichern unter</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1310"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1321"/>
         <source>Palettes (*.txt)</source>
         <translation>Paletten (*.txt)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1324"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1335"/>
         <source>The palette could not be saved</source>
         <translation>Palette konnte nicht gespeichert werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1350"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1361"/>
         <source>This color profile cannot be converted (RGB matrix profiles only).</source>
         <translation>Dieses Farbprofil kann nicht umgerechnet werden (nur RGB-Matrix-Profile).</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1412"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1423"/>
         <source>Repeat %1</source>
         <translation>Wiederholen: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1433"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1444"/>
         <source>Import from File</source>
         <translation>Aus Datei importieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1458"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1469"/>
         <source>The image is larger than the canvas. What would you like to do?</source>
         <translation>Das Bild ist größer als die Leinwand. Wie möchten Sie vorgehen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1460"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1471"/>
         <source>Keep canvas</source>
         <translation>Leinwand beibehalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1472"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1483"/>
         <source>The file could not be imported</source>
         <translation>Datei konnte nicht importiert werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1524"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1535"/>
         <source>Open or Import</source>
         <translation>Öffnen oder importieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1526"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1537"/>
         <source>Do you want to open the image, or add it as a new layer to the current image?</source>
         <translation>Möchten Sie das Bild öffnen oder als neue Ebene zum aktuellen Bild hinzufügen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1527"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1538"/>
         <source>Do you want to open the images, or add them as new layers to the current image?</source>
         <translation>Möchten Sie die Bilder öffnen oder als neue Ebenen zum aktuellen Bild hinzufügen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1528"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1539"/>
         <source>Add as Layers</source>
         <translation>Als Ebenen hinzufügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1686"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1697"/>
         <source>All Images (%1)</source>
         <translation>Alle Bilder (%1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1687"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1698"/>
         <source>All Files (*)</source>
         <translation>Alle Dateien (*)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1727"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1738"/>
         <source>The file could not be opened</source>
         <translation>Datei konnte nicht geöffnet werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1806"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1817"/>
         <source>Untitled.</source>
         <translation>Unbenannt.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1815"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1826"/>
         <source>Save As</source>
         <translation>Speichern unter</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1834"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1845"/>
         <source>Confirm Save As</source>
         <translation>Speichern unter bestätigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1835"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1846"/>
         <source>"%1" already exists. Do you want to replace it?</source>
         <translation>„%1“ ist bereits vorhanden. Möchten Sie die Datei ersetzen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1868"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1879"/>
         <source>The file could not be saved</source>
         <translation>Datei konnte nicht gespeichert werden</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="994"/>
-        <source>Image could not be recovered</source>
-        <translation>Bild konnte nicht wiederhergestellt werden</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/Panels.cpp" line="138"/>

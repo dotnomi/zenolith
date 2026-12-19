@@ -25,15 +25,23 @@ body:
     validations:
       required: true
   - type: textarea
+    id: report
+    attributes:
+      label: Crash report
+      description: >-
+        Filled in when you click **Report on GitHub** in Zenolith's crash dialog. Drag the zip file
+        it shows into the box below.
+      render: text
+  - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Settings → Diagnostics → **Copy to Clipboard**, then paste it here.
+      description: Filled in by the crash dialog. Otherwise Settings → Diagnostics → **Copy to Clipboard**.
       render: text
     validations:
       required: true
   - type: textarea
     id: extra
     attributes:
-      label: Anything else?
-      description: Optional. A small image that causes it, a screenshot, or terminal output.
+      label: Zip file and anything else
+      description: Drop the zip from the crash dialog here. Optional, a small image that causes it or a screenshot.

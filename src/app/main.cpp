@@ -4,6 +4,7 @@
 #include <zen/io/Thumbnail.h>
 #include <zen/render/CanvasView.h>
 #include <zen/ui/BuildInfo.h>
+#include <zen/ui/CrashReport.h>
 #include <zen/ui/DesktopIntegration.h>
 #include <zen/ui/Integration.h>
 #include <zen/ui/Language.h>
@@ -102,14 +103,19 @@ int main(int argc, char* argv[]) {
                                         QStringLiteral("percent"));
     const QCommandLineOption newInstanceOption(
         QStringLiteral("new-instance"), tx("Always start a new program window."));
-    parser.addOptions({themeOption, systemTitleBarOption, screenshotOption, sizeOption, zoomOption, newInstanceOption});
+    // SHELL-16: started by the crash handler; --crash-test crashes on purpose (tests)
+    QCommandLineOption crashReportOption(QStringLiteral("crash-report"), QStringLiteral("Show a crash report."),
+                                         QStringLiteral("file"));
+    QCommandLineOption crashTestOption(QStringLiteral("crash-test"), QStringLiteral("Crash on purpose."),
+                                       QStringLiteral("kind"));
+    crashReportOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    crashTestOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOptions({themeOption, systemTitleBarOption, screenshotOption, sizeOption, zoomOption, newInstanceOption,
+                       crashReportOption, crashTestOption});
     parser.process(app);
-
-    // SHELL-14: hand files over to an already running instance.
-    const bool separate = parser.isSet(newInstanceOption) || parser.isSet(screenshotOption);
-    zen::ui::SingleInstance instance(QString::fromUtf8(zen::ui::build::kAppId));
-    if (!separate && instance.forward(parser.positionalArguments())) {
-        return 0;
+    const bool crashReport = parser.isSet(crashReportOption);
+    if (!crashReport) {
+        zen::ui::crash::install();
     }
 
     // Color scheme from the settings; --theme light/dark overrides it.
@@ -126,6 +132,17 @@ int main(int argc, char* argv[]) {
     zen::ui::Theme::setSystemTitleBar(parser.isSet(systemTitleBarOption));
     zen::ui::Theme::apply(resolved.kind, resolved.accent);
     zen::ui::installAccessibleNameFallback();
+    if (crashReport) {
+        return zen::ui::crash::runReportProcess(parser.value(crashReportOption));
+    }
+
+    // SHELL-14: hand files over to an already running instance.
+    const bool separate = parser.isSet(newInstanceOption) || parser.isSet(screenshotOption) ||
+                          parser.isSet(crashTestOption);
+    zen::ui::SingleInstance instance(QString::fromUtf8(zen::ui::build::kAppId));
+    if (!separate && instance.forward(parser.positionalArguments())) {
+        return 0;
+    }
 
     zen::ui::MainWindow::Options options;
     options.clientSideDecorations = !zen::ui::Theme::systemTitleBar();
@@ -150,9 +167,14 @@ int main(int argc, char* argv[]) {
     }
     if (parser.isSet(screenshotOption)) {
         scheduleScreenshot(window, parser.value(screenshotOption));
+    } else if (parser.isSet(crashTestOption)) {
+        const QString kind = parser.value(crashTestOption);
+        QTimer::singleShot(300, &window, [kind] { zen::ui::crash::crashForTest(kind); });
     } else {
-        // SHELL-13: offer the recovered images after a crash
-        QTimer::singleShot(0, &window, [&window] { window.offerRecovery(); });
+        QTimer::singleShot(0, &window, [&window] {
+            zen::ui::crash::offerPendingReports(&window); // SHELL-16: crashes no report process took
+            window.offerRecovery();                       // SHELL-13: offer the recovered images
+        });
     }
     return QApplication::exec();
 }

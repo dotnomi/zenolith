@@ -9,5 +9,7 @@ inline constexpr const char* kProjectName = "@ZEN_PROJECT_NAME@";
 inline constexpr const char* kTechnicalName = "@ZEN_EXECUTABLE_NAME@";
 inline constexpr const char* kAppId = "@ZEN_APP_ID@";
 inline constexpr const char* kVersion = "@ZEN_VERSION@";
+/// Project page on GitHub (issues, releases)
+inline constexpr const char* kHomepage = "@ZEN_HOMEPAGE@";
 
 } // namespace zen::ui::build

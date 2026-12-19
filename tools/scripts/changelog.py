@@ -23,6 +23,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.parse
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -197,70 +198,101 @@ def human_size(size: int) -> str:
     return ""
 
 
+KIND_COLORS = {"new": "2e8b4a", "improved": "c28a00", "fixed": "1f6fd6", "removed": "d93445"}  # as in the app
+ACCENT = "7c3aed"
+
+
+def badge(label: str, message: str, color: str) -> str:
+    """Static shields.io badge as Markdown image."""
+    esc = lambda text: urllib.parse.quote(text.replace("-", "--").replace("_", "__"), safe="")
+    return f"![{label}: {message}](https://img.shields.io/badge/{esc(label)}-{esc(message)}-{color})"
+
+
+def commit_date(sha: str) -> str:
+    result = subprocess.run(["git", "-C", str(ROOT), "show", "-s", "--format=%cs", sha],
+                            capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str = "", tag: str = "") -> str:
     """Markdown for the GitHub release and the build summary of a release or nightly build.
     `repo` holds the code (commit links), `release_repo` and `tag` the release with the downloads
-    (nightly builds: their own repository, tag nightly-<commit>)."""
+    (nightly builds: their own repository, tag nightly-<commit>). English only: the program shows
+    the German text."""
     nightly = version == UNRELEASED
     release = next((r for r in load() if r.version == ("" if nightly else version)), None)
     entries = release.entries if release else []
     base = f"https://github.com/{repo}"
+    releases = f"https://github.com/{release_repo or repo}/releases"
     tag = tag or ("nightly-" + sha[:COMMIT_ID_LENGTH] if nightly else "v" + version)
-    downloads = f"https://github.com/{release_repo or repo}/releases/download/{tag}"
+    downloads = f"{releases}/download/{tag}"
     files = sorted(p for p in dist.iterdir() if p.is_file()) if dist and dist.is_dir() else []
     find = lambda suffix: next((p.name for p in files if p.name.endswith(suffix)), None)
     appimage, deb = find(".AppImage"), find(".deb")
     source = next((p.name for p in files if p.name.startswith("zenolith-") and p.name.endswith(".tar.gz")), None)
-    out = []
-    commit = f"[`{sha[:COMMIT_ID_LENGTH]}`]({base}/commit/{sha})"
+    short = sha[:COMMIT_ID_LENGTH]
+    date = commit_date(sha) if nightly else (release.date if release else "")
+
+    # Header: title, one sentence, badges, quick links
+    out = ['<div align="center">', "", f"# Zenolith {tag if nightly else version}", ""]
+    intro = ("Nightly build of the current state of `main`. Zenolith is a native image editor for Linux."
+             if nightly else "Stable release of Zenolith, a native image editor for Linux.")
+    out += [intro, ""]
+    badges = [badge("commit", short, ACCENT)]
+    if date:
+        badges.append(badge("built" if nightly else "released", date, "555555"))
+    counts = {kind: sum(e.type == kind for e in entries) for kind in TYPES}
+    badges += [badge(TYPES[kind][0].lower(), str(n), KIND_COLORS[kind]) for kind, n in counts.items() if n]
+    out += [" ".join(badges), ""]
+    links = []
+    if appimage:
+        links.append(f"**[Download AppImage]({downloads}/{appimage})**")
+    if deb:
+        links.append(f"[Debian package]({downloads}/{deb})")
+    links += [f"[All nightly builds]({releases})" if nightly else f"[All releases]({releases})",
+              f"[Main repository]({base})", f"[Report a bug]({base}/issues)"]
+    out += [" ·\n".join(links), "", "</div>", ""]
     if nightly:
-        out += [f"> [!WARNING]\n> Automatic build of the current state of `main` at {commit}. Not for "
-                "production use: it may contain bugs and damage files.", ""]
-    else:
-        out += [f"Built from {commit}.", ""]
+        out += ["> [!WARNING]", "> Nightly builds contain the newest changes and can be unstable. Keep backups "
+                "of your images.", f"> For everyday use, install a [stable release]({base}/releases).", ""]
+
+    out += ["## Contents", "", "- [Install](#install)", "- [What's new](#whats-new)", ""]
 
     out += ["## Install", ""]
+    use = {appimage: "any Linux, no installation needed", deb: "Ubuntu 24.04, Zorin OS 18, Linux Mint 22",
+           source: "building it yourself"}
+    listed = [p for name in (appimage, deb, source) for p in files if name and p.name == name]
+    if listed:
+        out += ["| File | Use it on | Size |", "|---|---|---|"]
+        out += [f"| [`{p.name}`]({downloads}/{p.name}) | {use[p.name]} | {human_size(p.stat().st_size)} |"
+                for p in listed]
+        out.append("")
     if appimage:
-        out += [f"**Any distribution (AppImage):** download [`{appimage}`]({downloads}/{appimage}), "
-                "make it executable and run it; no "
-                "installation needed.", "", "```bash", f"chmod +x {appimage}", f"./{appimage}", "```", ""]
+        out += ["**AppImage**", "", "```bash", f"chmod +x {appimage}", f"./{appimage}", "```", ""]
     if deb:
-        out += ["**Ubuntu 24.04 and systems based on it** (Zorin OS 18, Linux Mint 22 …):", "",
-                "```bash", f"sudo apt install ./{deb}", "```", ""]
+        out += ["**Debian package**", "", "```bash", f"sudo apt install ./{deb}", "```", ""]
     if source:
-        out += [f"**Source code:** `{source}`, build instructions in the README.", ""]
+        out += [f"To build it yourself, follow the [build instructions]({base}#readme).", ""]
+    sums_file = next((p for p in files if p.name == "SHA256SUMS"), None)
+    if sums_file:
+        out += ["<details><summary>SHA-256 checksums</summary>", "", "```",
+                sums_file.read_text().strip(), "```", "", "</details>", ""]
     if not (appimage or deb or source):
-        out += ["See the downloads below.", ""]
+        out += [f"Download the files from the [release page]({releases}/tag/{tag}).", ""]
 
-    count = len(entries)
-    out += [f"## What's new ({count} change{'s' if count != 1 else ''})" if count else "## What's new", ""]
+    out += ["## What's new", ""]
     if not entries:
         out += ["No user-visible changes.", ""]
-
-    # GitHub pages are English only; the program shows the German text.
     for kind, (name_en, _) in TYPES.items():
         items = [e for e in entries if e.type == kind]
         if not items:
             continue
         out += [f"### {name_en}", ""]
         for e in items:
-            link = f" ([`{e.commit}`]({base}/commit/{e.commit}))" if nightly and e.commit else ""
-            out.append(f"- **{e.title_en}**{link}: {e.text_en}")
+            link = f" · [`{e.commit}`]({base}/commit/{e.commit})" if nightly and e.commit else ""
+            out += [f"- **{e.title_en}**{link}  ", f"  {e.text_en}"]
         out.append("")
 
-    if files:
-        sums = {}
-        sums_file = next((p for p in files if p.name == "SHA256SUMS"), None)
-        if sums_file:
-            for line in sums_file.read_text().splitlines():
-                parts = line.split()
-                if len(parts) == 2:
-                    sums[parts[1].lstrip("*")] = parts[0]
-        out += ["## Downloads", "", "| File | Size | SHA-256 |", "|---|---|---|"]
-        for p in files:
-            if p.name != "SHA256SUMS":
-                out.append(f"| `{p.name}` | {human_size(p.stat().st_size)} | `{sums.get(p.name, '–')}` |")
-        out.append("")
     return "\n".join(out)
 
 

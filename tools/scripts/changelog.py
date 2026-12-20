@@ -7,7 +7,7 @@
     changelog.py notes <version|unreleased> [--lang en|de]
                                            Markdown list of the changes
     changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
-                      [--ppa <owner/name>] [--copr <owner/name>]
+                      [--ppa <owner/name>] [--copr <owner/name>] [--since <previous nightly tag>]
                       [--release-repo <owner/name>] [--tag <tag>]
                                            GitHub release page: install instructions,
                                            changes (English), downloads
@@ -212,6 +212,19 @@ def badge(label: str, message: str, color: str) -> str:
     return f"![{label}: {message}](https://img.shields.io/badge/{esc(label)}-{esc(message)}-{color})"
 
 
+def first_parent_commits(rev_range: str) -> set[str] | None:
+    """Short ids of the commits on main in `rev_range` (e.g. "a1b2c3d..e4f5a6b" or one commit for
+    its whole history); None without Git or if Git doesn't know the commits."""
+    try:
+        result = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--first-parent", rev_range],
+                                capture_output=True, text=True)
+    except OSError:
+        return None
+    if result.returncode != 0:
+        return None
+    return {line[:COMMIT_ID_LENGTH] for line in result.stdout.split()}
+
+
 def commit_date(sha: str) -> str:
     """Date of a commit, or "" without Git (package builds on Launchpad and COPR have none)."""
     try:
@@ -236,15 +249,25 @@ def use_on(name: str) -> str:
 
 
 def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str = "", tag: str = "",
-         ppa: str = "", copr: str = "") -> str:
+         ppa: str = "", copr: str = "", since: str = "") -> str:
     """Markdown for the GitHub release of a release or nightly build.
     `repo` holds the code (commit links), `release_repo` and `tag` the release with the downloads
-    (nightly builds: their own repository, tag nightly-<commit>), `ppa` and `copr` the package
-    repositories for Ubuntu and Fedora (owner/name; empty = not mentioned). English only: the program
-    shows the German text."""
+    (nightly builds: their own repository, tag nightly-<time>-<commit>), `ppa` and `copr` the
+    package repositories for Ubuntu and Fedora (owner/name; empty = not mentioned). `since` is the
+    tag of the previous nightly build: its page then leads with what changed since that build.
+    English only: the program shows the German text."""
     nightly = version == UNRELEASED
     release = next((r for r in load() if r.version == ("" if nightly else version)), None)
     entries = release.entries if release else []
+    new_entries = None  # nightly builds with a previous build: the changes since that one
+    if nightly:
+        # Only what this commit contains (the page may be written later, from a newer checkout).
+        reachable = first_parent_commits(sha)
+        if reachable is not None:
+            entries = [e for e in entries if not e.commit or e.commit in reachable]
+        added = first_parent_commits(f"{since.rsplit('-', 1)[-1]}..{sha}") if since else None
+        if added is not None:
+            new_entries = [e for e in entries if not e.commit or e.commit in added]
     base = f"https://github.com/{repo}"
     releases = f"https://github.com/{release_repo or repo}/releases"
     tag = tag or ("nightly-" + sha[:COMMIT_ID_LENGTH] if nightly else "v" + version)
@@ -270,8 +293,10 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     badges = [badge("commit", short, ACCENT)]
     if date:
         badges.append(badge("built" if nightly else "released", date, "555555"))
-    counts = {kind: sum(e.type == kind for e in entries) for kind in TYPES}
+    counts = {kind: sum(e.type == kind for e in (entries if new_entries is None else new_entries)) for kind in TYPES}
     badges += [badge(TYPES[kind][0].lower(), str(n), KIND_COLORS[kind]) for kind, n in counts.items() if n]
+    if new_entries == []:  # a nightly build without user-visible changes since the previous one
+        badges.append(badge("changes", "none", "555555"))
     out += [" ".join(badges), ""]
     links = []
     if appimage:
@@ -322,18 +347,34 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     if not (appimage or deb or rpm or source):
         out += [f"Download the files from the [release page]({releases}/tag/{tag}).", ""]
 
-    out += ["## What's new", ""]
-    if not entries:
-        out += ["No user-visible changes.", ""]
-    for kind, (name_en, _) in TYPES.items():
-        items = [e for e in entries if e.type == kind]
-        if not items:
-            continue
-        out += [f"### {name_en}", ""]
-        for e in items:
-            link = f" · [`{e.commit}`]({base}/commit/{e.commit})" if nightly and e.commit else ""
-            out += [f"- **{e.title_en}**{link}  ", f"  {e.text_en}"]
-        out.append("")
+    def changes(items: list[Entry], heading: str) -> list[str]:
+        lines = []
+        for kind, (name_en, _) in TYPES.items():
+            of_kind = [e for e in items if e.type == kind]
+            if not of_kind:
+                continue
+            lines += [f"{heading} {name_en}", ""]
+            for e in of_kind:
+                link = f" · [`{e.commit}`]({base}/commit/{e.commit})" if nightly and e.commit else ""
+                lines += [f"- **{e.title_en}**{link}  ", f"  {e.text_en}"]
+            lines.append("")
+        return lines
+
+    if new_entries is None:
+        out += ["## What's new", ""]
+        out += changes(entries, "###") if entries else ["No user-visible changes.", ""]
+    else:
+        previous = f"[{since}]({releases}/tag/{since})"
+        out += ["## What's new", ""]
+        if new_entries:
+            out += [f"Changes since the previous nightly build, {previous}:", ""]
+            out += changes(new_entries, "###")
+        else:
+            out += [f"No user-visible changes since the previous nightly build, {previous}.", ""]
+        if entries:
+            out += [f"<details><summary>All changes since the last release ({len(entries)})</summary>", ""]
+            out += changes(entries, "####")
+            out += ["</details>", ""]
 
     return "\n".join(out)
 
@@ -399,7 +440,8 @@ def main(argv: list[str]) -> int:
     if cmd == "page" and rest and "--repo" in rest and "--sha" in rest:
         dist = opt("--dist", None)
         print(page(rest[0], opt("--repo", ""), opt("--sha", ""), Path(dist) if dist else None,
-                   opt("--release-repo", ""), opt("--tag", ""), opt("--ppa", ""), opt("--copr", "")))
+                   opt("--release-repo", ""), opt("--tag", ""), opt("--ppa", ""), opt("--copr", ""),
+                   opt("--since", "")))
         return 0
     if cmd == "summary" and rest and all(name in rest for name in ("--url", "--version", "--repo", "--sha", "--dist")):
         print(summary(rest[0], opt("--url", ""), opt("--version", ""), opt("--repo", ""), opt("--sha", ""),

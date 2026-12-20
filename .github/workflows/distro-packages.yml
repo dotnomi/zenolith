@@ -95,6 +95,8 @@ jobs:
         run: |
           srpm=$(ls "$RUNNER_TEMP"/srpm/*.src.rpm)
           dnf builddep -y "$srpm"
+          # COPR and Launchpad build without Git: so does this check.
+          mv /usr/bin/git /usr/bin/git.off
           rpmbuild --define "_topdir $RUNNER_TEMP/rpmbuild" --rebuild "$srpm"
           dnf install -y $(ls "$RUNNER_TEMP"/rpmbuild/RPMS/*/zenolith-*.rpm | grep -v -e debuginfo -e debugsource)
           zenolith --version

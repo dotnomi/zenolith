@@ -15,6 +15,7 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <atomic>
 
 namespace zen::ui {
 
@@ -38,12 +39,21 @@ bool sessionAlive(const QString& lockPath) {
     return probe.error() == QLockFile::LockFailedError;
 }
 
+/// Counts the stores of this process: two created within the same millisecond still get different
+/// sessions (otherwise the second one takes the first one's backups for its own).
+int nextStoreNumber() {
+    static std::atomic<int> counter{0};
+    return ++counter;
+}
+
 } // namespace
 
 RecoveryStore::RecoveryStore(QString directory)
     : m_dir(directory.isEmpty() ? defaultDirectory() : std::move(directory)),
-      m_session(QStringLiteral("%1-%2").arg(QCoreApplication::applicationPid()).arg(
-          QDateTime::currentMSecsSinceEpoch())) {
+      m_session(QStringLiteral("%1-%2-%3")
+                    .arg(QCoreApplication::applicationPid())
+                    .arg(QDateTime::currentMSecsSinceEpoch())
+                    .arg(nextStoreNumber())) {
     QDir dir;
     if (!dir.mkpath(m_dir)) {
         return;

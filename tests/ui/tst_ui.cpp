@@ -416,6 +416,14 @@ private slots:
         const io::FileType& pdn = *registry.byId("pdn");
         auto source = core::Document::createBlank({40, 30}, core::ColorBgra::fromRgba(200, 10, 20));
         {
+            // Stores created within the same millisecond still get sessions of their own.
+            std::vector<std::unique_ptr<RecoveryStore>> quick;
+            for (int i = 0; i < 200; ++i) {
+                quick.push_back(std::make_unique<RecoveryStore>(dir.path()));
+                QVERIFY(quick.back()->isActive());
+            }
+        }
+        {
             RecoveryStore crashed(dir.path());
             QVERIFY(crashed.isActive());
             QVERIFY(crashed.save(1, *source, pdn, QStringLiteral("/tmp/image.png"), QStringLiteral("png"),

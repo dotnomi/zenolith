@@ -40,7 +40,7 @@ if [[ -n "${ZEN_DEBUG_DIR:-}" ]]; then
     "$root/tools/scripts/debug-symbols.sh" "$ZEN_DEBUG_DIR" "$appdir/usr/bin/$exe_name"
 fi
 # … plus Qt and the remaining libraries (replaces usr/bin/<program> with the stripped version).
-"$root/packaging/linux/bundle/stage-qt-app.sh" "$appdir/usr/bin/$exe_name" "$appdir/usr"
+"$root/packaging/linux/bundle/stage-qt-app.sh" "$appdir/usr/bin/$exe_name" "$appdir/usr" "share/licenses/$app_id"
 # The thumbnailer (.thumbnailer) refers to an installed program: pointless in the AppImage.
 rm -rf "$appdir/usr/share/thumbnailers"
 install -Dm644 "$root/LICENSE" "$appdir/usr/share/licenses/$app_id/LICENSE"

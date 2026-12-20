@@ -14,11 +14,14 @@
     changelog.py summary <title> --url <release page> --version <version> --repo <owner/name>
                          --sha <commit> --dist <dir>
                                            short build summary: link, version, files, checksums
+    changelog.py commits <output>          write the commit ids of the unreleased entries to a file
+                                           (COMMITS in source packages, which have no Git history)
     changelog.py release                   move unreleased/ to the folder of the next version
                                            (tools/scripts/version.py next); merge it as a release pull request
 
 Entries that are not released yet show as nightly, with the short id of the commit on main that
-added the file (for a pull request its merge commit), taken from the Git history.
+added the file (for a pull request its merge commit), taken from the Git history or, without it,
+from the COMMITS file of a source package.
 """
 from __future__ import annotations
 
@@ -109,16 +112,34 @@ def parse_entry(path: Path) -> Entry:
 COMMIT_ID_LENGTH = 7
 
 
+COMMITS = ROOT / "COMMITS"  # source packages: "<entry file> <commit>" per line, instead of Git
+
+
 def added_in(path: Path) -> str:
     """Short id of the commit on main (first parent: the merge commit of a pull request) that added
-    the file, if Git knows it; empty for files that are not committed yet or without Git."""
+    the file, from Git or, without Git, from COMMITS; empty for files that are not committed yet."""
     try:
         commit = subprocess.run(
             ["git", "-C", str(ROOT), "log", "--first-parent", "--diff-filter=A", "--format=%H", "-1", "--",
              str(path.relative_to(ROOT))], capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
-        return ""
+        return packaged_commits().get(path.name, "")
     return commit[:COMMIT_ID_LENGTH]
+
+
+def packaged_commits() -> dict[str, str]:
+    """Commit ids from the COMMITS file of a source package (empty without one)."""
+    if not COMMITS.exists():
+        return {}
+    pairs = (line.split() for line in COMMITS.read_text(encoding="utf-8").splitlines())
+    return {pair[0]: pair[1] for pair in pairs if len(pair) == 2}
+
+
+def write_commits(out: Path) -> None:
+    """COMMITS for a source package: the commit ids Git knows for the unreleased entries."""
+    unreleased = next((r for r in load() if not r.version), None)
+    lines = [f"{e.file} {e.commit}" for e in (unreleased.entries if unreleased else []) if e.commit]
+    out.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
 
 def load() -> list[Release]:
@@ -477,6 +498,9 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd == "notes" and rest:
         print(notes(rest[0], opt("--lang", "en")))
+        return 0
+    if cmd == "commits" and rest:
+        write_commits(Path(rest[0]))
         return 0
     if cmd == "release":
         release(next_version(), dt.datetime.now(dt.timezone.utc).date().isoformat())

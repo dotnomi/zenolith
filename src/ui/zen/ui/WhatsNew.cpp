@@ -165,7 +165,7 @@ QString changelogBadge(const ChangelogEntry& entry) {
     if (!entry.release.isEmpty()) {
         return entry.release;
     }
-    return entry.commit.isEmpty() ? QStringLiteral("Nightly") : QStringLiteral("nightly-") + entry.commit;
+    return entry.commit.isEmpty() ? QStringLiteral("Nightly") : QStringLiteral("Nightly · ") + entry.commit;
 }
 
 QList<ChangelogDay> changelogDays(const QList<ChangelogRelease>& releases, const QString& query, const QString& kind) {

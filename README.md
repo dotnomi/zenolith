@@ -72,26 +72,49 @@ what comes next in the [roadmap](https://github.com/dotnomi/zenolith/wiki/Roadma
 
 ## Install
 
-Until the first stable release, try the [latest nightly build](https://github.com/dotnomi/zenolith-nightly/releases/latest).
-It is built from every change on `main`.
+Until the first stable release, Zenolith comes as **nightly builds**, built from every change on
+`main`. All packages are available for PCs (x86_64) and ARM 64-bit.
 
-| File | Use it on |
-|---|---|
-| `…-x86_64.AppImage` | any Linux, no installation needed |
-| `…-ubuntu24.04-amd64.deb` | Ubuntu 24.04, Zorin OS 18, Linux Mint 22 |
-
-**AppImage**
+**Ubuntu 24.04 and newer, Zorin OS 18, Linux Mint 22** (updates with the system):
 
 ```bash
-chmod +x Zenolith-nightly-*-x86_64.AppImage
-./Zenolith-nightly-*-x86_64.AppImage
+sudo add-apt-repository ppa:dotnomi/zenolith-nightly
 ```
-
-**Debian package**
 
 ```bash
-sudo apt install ./Zenolith-nightly-*-ubuntu24.04-amd64.deb
+sudo apt install zenolith
 ```
+
+**Fedora** (updates with the system):
+
+```bash
+sudo dnf copr enable dotnomi/zenolith-nightly
+```
+
+```bash
+sudo dnf install zenolith
+```
+
+**Arch Linux:** build the `zenolith-git` package from this repository (it will be on the AUR once
+new AUR accounts can be registered again, see [#7](https://github.com/dotnomi/zenolith/issues/7)):
+
+```bash
+git clone https://github.com/dotnomi/zenolith.git && cd zenolith
+```
+
+```bash
+python3 packaging/aur/update-aur.py git build/aur && cd build/aur/zenolith-git && makepkg -si
+```
+
+**Any other Linux:** download the AppImage from the [latest nightly build](https://github.com/dotnomi/zenolith-nightly/releases/latest).
+It needs no installation:
+
+```bash
+chmod +x Zenolith-nightly-*-$(uname -m).AppImage && ./Zenolith-nightly-*-$(uname -m).AppImage
+```
+
+The same page also has single `.deb` and `.rpm` files, and the [wiki](https://github.com/dotnomi/zenolith/wiki/Installation)
+explains every way in detail.
 
 ## Build from source
 

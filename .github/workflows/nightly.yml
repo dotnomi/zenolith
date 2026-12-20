@@ -122,9 +122,12 @@ jobs:
         env:
           REF: ${{ needs.prepare.outputs.ref }}
           NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
+          PPA: ${{ vars.PPA_NIGHTLY }}
+          COPR: ${{ vars.COPR_NIGHTLY }}
         run: |
           python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
-            --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" > "$RUNNER_TEMP/page.md"
+            --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" \
+            --ppa "$PPA" --copr "$COPR" > "$RUNNER_TEMP/page.md"
 
       - name: Publish to the nightly repository
         env:
@@ -191,29 +194,32 @@ jobs:
 
   copr:
     name: Upload to COPR
-    needs: [prepare, distro, publish]
+    needs: [prepare, packages, publish]
     runs-on: ubuntu-24.04
     container: fedora:latest
     steps:
+      - name: Install tools
+        run: dnf install -y --setopt=install_weak_deps=False git python3 rpm-build copr-cli
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: copr-srpm
-          path: srpm
-
-      - name: Upload
+      - name: Build the source package and upload it
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
           COPR: ${{ vars.COPR_NIGHTLY }}
+          ZEN_VERSION_SUFFIX: ${{ needs.prepare.outputs.suffix }}
+          PACKAGER_NAME: ${{ vars.PACKAGER_NAME }}
+          PACKAGER_EMAIL: ${{ vars.PACKAGER_EMAIL }}
         run: |
           if [[ -z "$COPR_CONFIG" || -z "$COPR" ]]; then
             echo "::notice::No COPR upload: the secret COPR_CONFIG or the variable COPR_NIGHTLY is not set."
             exit 0
           fi
-          dnf install -y --setopt=install_weak_deps=False copr-cli
+          git config --system --add safe.directory '*'
+          packaging/rpm/build-srpm.sh srpm
           tools/scripts/upload-copr.sh "$COPR" srpm
 
   aur:

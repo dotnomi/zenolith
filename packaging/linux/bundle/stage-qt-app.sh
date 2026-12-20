@@ -17,7 +17,7 @@ target="$stage/bin/$(basename "$exe")"
 [[ "$(readlink -f "$exe")" == "$(readlink -f "$target")" ]] || install -m755 "$exe" "$target"
 strip --strip-unneeded "$stage/bin/$(basename "$exe")"
 
-qt_plugins=$(qtpaths6 --query QT_INSTALL_PLUGINS 2>/dev/null || echo /usr/lib/x86_64-linux-gnu/qt6/plugins)
+qt_plugins=$(qtpaths6 --query QT_INSTALL_PLUGINS 2>/dev/null || echo "/usr/lib/$(gcc -dumpmachine)/qt6/plugins")
 for group in platforms xcbglintegrations wayland-shell-integration wayland-decoration-client \
              wayland-graphics-integration-client platformthemes platforminputcontexts iconengines imageformats; do
     [[ -d "$qt_plugins/$group" ]] || continue

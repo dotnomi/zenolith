@@ -9,6 +9,8 @@ layers, selections, adjustments, effects and `.pdn` files.
 
 [![CI](https://github.com/dotnomi/zenolith/actions/workflows/ci.yml/badge.svg)](https://github.com/dotnomi/zenolith/actions/workflows/ci.yml)
 [![Latest nightly](https://img.shields.io/github/v/release/dotnomi/zenolith-nightly?label=latest%20nightly&color=7c3aed)](https://github.com/dotnomi/zenolith-nightly/releases/latest)
+[![Ubuntu PPA](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.launchpad.net%2Fdevel%2F~dotnomi%2F%2Barchive%2Fubuntu%2Fzenolith-nightly%3Fws.op%3DgetBuildRecords%26ws.size%3D1&query=%24.entries%5B0%5D.buildstate&label=Ubuntu%20PPA&color=e95420&logo=ubuntu)](https://launchpad.net/~dotnomi/+archive/ubuntu/zenolith-nightly)
+[![Fedora COPR](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fcopr.fedorainfracloud.org%2Fapi_3%2Fpackage%3Fownername%3Ddotnomi%26projectname%3Dzenolith-nightly%26packagename%3Dzenolith%26with_latest_build%3Dtrue&query=%24.builds.latest.state&label=Fedora%20COPR&color=51a2da&logo=fedora)](https://copr.fedorainfracloud.org/coprs/dotnomi/zenolith-nightly/)
 [![Platform](https://img.shields.io/badge/platform-Linux-555555)](#install)
 [![Built with generative AI](https://img.shields.io/badge/built%20with-generative%20AI-c28a00)](#disclaimer)
 [![License](https://img.shields.io/github/license/dotnomi/zenolith)](LICENSE)

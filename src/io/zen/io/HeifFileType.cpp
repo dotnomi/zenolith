@@ -5,6 +5,8 @@
 // the metadata of the image.
 // Saving needs an encoder plugin of libheif (x265 for HEIC, aom for AVIF); without it the format
 // can only be opened.
+// The AppImage and the portable build bring only the AV1 plugins: HEVC is patented, so they use
+// the HEVC plugins of the system when they are installed.
 #include <zen/core/Compositor.h>
 #include <zen/io/FileTypeRegistry.h>
 
@@ -15,23 +17,53 @@
 #include <memory>
 #include <string>
 
+#include <dlfcn.h>
 #include <libheif/heif.h>
 
 namespace zen::io {
 
 namespace {
 
+/// HEVC plugins of libheif that the bundled builds take from the system (Debian/Ubuntu, Fedora
+/// with RPM Fusion, and plugin builds on other distributions).
+constexpr const char* kSystemPluginDirs[] = {
+    "/usr/lib/x86_64-linux-gnu/libheif/plugins", "/usr/lib/aarch64-linux-gnu/libheif/plugins",
+    "/usr/lib64/libheif/plugins", "/usr/lib/libheif/plugins"};
+constexpr const char* kHevcPlugins[] = {"libheif-libde265.so", "libheif-ffmpegdec.so", "libheif-x265.so",
+                                        "libheif-kvazaar.so"};
+
 /// libheif loads its codec plugins in heif_init(); once for the whole program.
-/// The AppImage and the portable build bring their own plugins in lib/heif-plugins next to bin/.
+/// The AppImage and the portable build bring their own plugins in lib/heif-plugins next to bin/,
+/// without HEVC; installed HEVC plugins of the system are added. A plugin that does not fit the
+/// bundled libheif is skipped: libheif itself rejects a newer plugin interface, and the plugin must
+/// find all its symbols (libheif loads lazily, a missing one would only crash on first use).
 void ensureInitialized() {
     static const bool initialized = [] {
         std::error_code error;
         const std::filesystem::path bundled =
             std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path() / "lib" / "heif-plugins";
-        if (!error && std::getenv("LIBHEIF_PLUGIN_PATH") == nullptr && std::filesystem::is_directory(bundled, error)) {
+        const bool useBundled = !error && std::getenv("LIBHEIF_PLUGIN_PATH") == nullptr &&
+                                std::filesystem::is_directory(bundled, error);
+        if (useBundled) {
             ::setenv("LIBHEIF_PLUGIN_PATH", bundled.c_str(), 0);
         }
         heif_init(nullptr);
+        if (useBundled) {
+            for (const char* dir : kSystemPluginDirs) {
+                for (const char* name : kHevcPlugins) {
+                    const std::filesystem::path plugin = std::filesystem::path(dir) / name;
+                    if (std::filesystem::is_regular_file(plugin, error) && !std::filesystem::exists(bundled / name, error)) {
+                        void* probe = ::dlopen(plugin.c_str(), RTLD_NOW | RTLD_LOCAL);
+                        if (probe == nullptr) {
+                            continue;
+                        }
+                        const heif_plugin_info* info = nullptr;
+                        (void)heif_load_plugin(plugin.c_str(), &info);
+                        ::dlclose(probe); // libheif holds its own handle
+                    }
+                }
+            }
+        }
         return true;
     }();
     (void)initialized;
@@ -163,7 +195,7 @@ public:
         checkImageSize(heif_image_handle_get_width(handle.get()), heif_image_handle_get_height(handle.get()));
         if (!heif_have_decoder_for_format(format())) {
             throw FormatError(m_avif ? "Opening AVIF needs the AV1 decoder of libheif (libheif-plugin-dav1d or -aomdec)."
-                                     : "Opening HEIC needs the HEVC decoder of libheif (libheif-plugin-libde265).");
+                                     : "Opening HEIC needs the HEVC decoder of libheif, which is patented and therefore not included in the AppImage. Install it with your package manager: libheif-plugin-libde265 on Ubuntu or libheif-freeworld (RPM Fusion) on Fedora.");
         }
         heif_image* rawImage = nullptr;
         const DecodingOptions options(heif_decoding_options_alloc());

@@ -61,11 +61,19 @@ system_lib() {
     return 1
 }
 
-# Codec plugins of libheif (HEIC/AVIF); Zenolith points libheif to lib/heif-plugins.
+# Codec plugins of libheif (HEIC/AVIF); Zenolith points libheif to lib/heif-plugins. Only the
+# royalty-free ones (AV1, JPEG): HEVC (libde265, x265, kvazaar, ffmpeg) is patented, so HEIC uses
+# the plugins of the system when they are installed (src/io/zen/io/HeifFileType.cpp).
 heif_plugins="$(pkg-config --variable=libdir libheif 2>/dev/null)/libheif/plugins"
 if [[ -d "$heif_plugins" ]] && ldd "$stage/bin/"* 2>/dev/null | grep -q 'libheif\.so'; then
     mkdir -p "$stage/lib/heif-plugins"
-    install -m644 "$heif_plugins"/*.so "$stage/lib/heif-plugins/"
+    for plugin in "$heif_plugins"/*.so; do
+        case "$(basename "$plugin")" in
+            libheif-aomdec.so|libheif-aomenc.so|libheif-dav1d.so|libheif-rav1e.so|libheif-svtenc.so|\
+            libheif-jpegdec.so|libheif-jpegenc.so|libheif-openjpeg.so|libheif-openjph.so)
+                install -m644 "$plugin" "$stage/lib/heif-plugins/" ;;
+        esac
+    done
 fi
 
 # Collect the dependencies of the program and plugins (recursively via ldd).

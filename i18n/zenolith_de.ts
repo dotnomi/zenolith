@@ -2425,77 +2425,77 @@
         <translation>Die GIF-Datei ist beschädigt (ungültige LZW-Codegröße).</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="147"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="179"/>
         <source>Lossless</source>
         <translation>Verlustfrei</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="148"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="180"/>
         <source>Lossless alpha compression</source>
         <translation>Verlustfreie Alpha-Kompression</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="149"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="181"/>
         <source>Balanced</source>
         <translation>Ausgewogen</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="149"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="181"/>
         <source>Encoder preset</source>
         <translation>Encoder-Voreinstellung</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="150"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="182"/>
         <source>Chroma subsampling</source>
         <translation>Chroma-Subsampling</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="151"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="183"/>
         <source>4:2:0 (best compression)</source>
         <translation>4:2:0 (beste Komprimierung)</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="151"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="183"/>
         <source>4:4:4 (best quality)</source>
         <translation>4:4:4 (beste Qualität)</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="157"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="189"/>
         <source>The AVIF file is damaged or not supported.</source>
         <translation>Die AVIF-Datei ist beschädigt oder wird nicht unterstützt.</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="157"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="189"/>
         <source>The HEIC file is damaged or not supported.</source>
         <translation>Die HEIC-Datei ist beschädigt oder wird nicht unterstützt.</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="165"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="197"/>
         <source>Opening AVIF needs the AV1 decoder of libheif (libheif-plugin-dav1d or -aomdec).</source>
         <translation>Zum Öffnen von AVIF wird der AV1-Decoder von libheif benötigt (libheif-plugin-dav1d oder -aomdec).</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="166"/>
-        <source>Opening HEIC needs the HEVC decoder of libheif (libheif-plugin-libde265).</source>
-        <translation>Zum Öffnen von HEIC wird der HEVC-Decoder von libheif benötigt (libheif-plugin-libde265).</translation>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="198"/>
+        <source>Opening HEIC needs the HEVC decoder of libheif, which is patented and therefore not included in the AppImage. Install it with your package manager: libheif-plugin-libde265 on Ubuntu or libheif-freeworld (RPM Fusion) on Fedora.</source>
+        <translation>Zum Öffnen von HEIC wird der HEVC-Decoder von libheif benötigt. Er ist patentiert und deshalb nicht im AppImage enthalten. Installieren Sie ihn mit Ihrer Paketverwaltung: libheif-plugin-libde265 unter Ubuntu oder libheif-freeworld (RPM Fusion) unter Fedora.</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="194"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="226"/>
         <source>AVIF could not be created.</source>
         <translation>AVIF konnte nicht erzeugt werden.</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="194"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="226"/>
         <source>HEIC could not be created.</source>
         <translation>HEIC konnte nicht erzeugt werden.</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="199"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="231"/>
         <source>Saving AVIF needs the AV1 encoder of libheif (libheif-plugin-aomenc).</source>
         <translation>Zum Speichern als AVIF wird der AV1-Encoder von libheif benötigt (libheif-plugin-aomenc).</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/HeifFileType.cpp" line="200"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="232"/>
         <source>Saving HEIC needs the HEVC encoder of libheif (libheif-plugin-x265).</source>
         <translation>Zum Speichern als HEIC wird der HEVC-Encoder von libheif benötigt (libheif-plugin-x265).</translation>
     </message>
@@ -5784,7 +5784,7 @@ Sie können das jederzeit unter Einstellungen ▸ Updates ändern.</translation>
         <translation>Später neu starten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/UpdateDialog.cpp" line="185"/>
+        <location filename="../src/ui/zen/ui/UpdateDialog.cpp" line="186"/>
         <source>Downloading …</source>
         <translation>Wird heruntergeladen …</translation>
     </message>
@@ -5919,6 +5919,10 @@ Sie können das jederzeit unter Einstellungen ▸ Updates ändern.</translation>
     <message>
         <source>Item</source>
         <translation type="vanished">Item</translation>
+    </message>
+    <message>
+        <source>Opening HEIC needs the HEVC decoder of libheif (libheif-plugin-libde265).</source>
+        <translation type="vanished">Zum Öffnen von HEIC wird der HEVC-Decoder von libheif benötigt (libheif-plugin-libde265).</translation>
     </message>
     <message>
         <source>Transparency checkerboard brightness</source>

@@ -325,7 +325,11 @@ uninstall() { # <method> <channel>
 # --- A running Zenolith -------------------------------------------------------------------------
 
 # Replacing or removing the program while it runs can break it: ask to close it first.
-running() { has pgrep && pgrep -x zenolith >/dev/null 2>&1; }
+# Zombies (state Z) don't count: they stay in containers without an init process.
+running() {
+    has ps || return 1
+    ps -eo stat=,comm= 2>/dev/null | awk '$2 == "zenolith" && $1 !~ /^Z/ { found = 1 } END { exit !found }'
+}
 ensure_closed() {
     while running; do
         if ! "$interactive"; then

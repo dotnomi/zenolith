@@ -9,6 +9,7 @@
 #   ZEN_BUILD_DIR      finished build directory (otherwise preset "release" without tests)
 #   ZEN_VERSION_SUFFIX version suffix for the build (e.g. "-nightly", empty = release)
 #   APPIMAGETOOL      path to appimagetool (otherwise from PATH); without the tool only the AppDir remains
+#   ZEN_DEBUG_DIR     if set: the debug symbols go there (<build id>.debug, tools/scripts/debug-symbols.sh)
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -35,6 +36,9 @@ mkdir -p "$appdir"
 DESTDIR="$appdir" cmake --install "$build" --prefix /usr >/dev/null
 exe_name=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$appdir/usr/share/applications/$app_id.desktop")
 [[ -x "$appdir/usr/bin/$exe_name" ]] || { echo "Program $exe_name is missing" >&2; exit 1; }
+if [[ -n "${ZEN_DEBUG_DIR:-}" ]]; then
+    "$root/tools/scripts/debug-symbols.sh" "$ZEN_DEBUG_DIR" "$appdir/usr/bin/$exe_name"
+fi
 # … plus Qt and the remaining libraries (replaces usr/bin/<program> with the stripped version).
 "$root/packaging/linux/bundle/stage-qt-app.sh" "$appdir/usr/bin/$exe_name" "$appdir/usr"
 # The thumbnailer (.thumbnailer) refers to an installed program: pointless in the AppImage.

@@ -63,6 +63,7 @@ jobs:
           APPIMAGETOOL: ${{ runner.temp }}/appimagetool
           # No FUSE on the runners: appimagetool extracts itself.
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          ZEN_DEBUG_DIR: debug
         run: packaging/linux/appimage/make-appimage.sh dist
 
       - name: Smoke test
@@ -74,6 +75,13 @@ jobs:
         with:
           name: package-appimage-${{ matrix.arch }}
           path: dist/*.AppImage
+          if-no-files-found: error
+
+      # Debug symbols for crash reports (tools/scripts/symbolize.py), collected when publishing
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debug-appimage-${{ matrix.arch }}
+          path: debug/*.debug
           if-no-files-found: error
 
   deb:
@@ -114,10 +122,19 @@ jobs:
           [[ $version == *+nightly.* ]] && version="nightly-${version##*.}"
           mv dist/*.deb "dist/Zenolith-$version-ubuntu24.04-${{ matrix.arch }}.deb"
 
+      - name: Debug symbols
+        run: tools/scripts/debug-symbols.sh debug dist/debug/*.ddeb
+
       - uses: actions/upload-artifact@v7
         with:
           name: package-deb-${{ matrix.arch }}
           path: dist/*.deb
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debug-deb-${{ matrix.arch }}
+          path: debug/*.debug
           if-no-files-found: error
 
   rpm:
@@ -132,7 +149,7 @@ jobs:
     container: fedora:latest
     steps:
       - name: Install Git
-        run: dnf install -y --setopt=install_weak_deps=False git python3 rpm-build 'dnf-command(builddep)'
+        run: dnf install -y --setopt=install_weak_deps=False git python3 rpm-build 'dnf-command(builddep)' binutils cpio
 
       - uses: actions/checkout@v7
         with:
@@ -166,10 +183,19 @@ jobs:
           . /etc/os-release
           cp "$rpm" "dist/Zenolith-$version-fedora$VERSION_ID-${{ matrix.arch }}.rpm"
 
+      - name: Debug symbols
+        run: tools/scripts/debug-symbols.sh debug "$RUNNER_TEMP"/rpmbuild/RPMS/*/zenolith-debuginfo-*.rpm
+
       - uses: actions/upload-artifact@v7
         with:
           name: package-rpm-${{ matrix.arch }}
           path: dist/*.rpm
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debug-rpm-${{ matrix.arch }}
+          path: debug/*.debug
           if-no-files-found: error
 
   source:

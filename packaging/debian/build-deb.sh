@@ -85,6 +85,8 @@ cd "$src"
 if [[ $mode == binary ]]; then
     dpkg-buildpackage -b -us -uc
     mv "$work"/*.deb "$out"/
+    # Debug symbols (zenolith-dbgsym_….ddeb, made by dh_strip on Ubuntu) into a folder of their own
+    if compgen -G "$work/*.ddeb" >/dev/null; then mkdir -p "$out/debug" && mv "$work"/*.ddeb "$out/debug/"; fi
 else
     sign=(-us -uc)
     [[ -n "${DEBSIGN_KEYID:-}" ]] && sign=("-k$DEBSIGN_KEYID")

@@ -14,6 +14,7 @@ For code changes, please open an issue first and wait for a go-ahead.
 - [Ways to help](#ways-to-help)
 - [Your own work only](#your-own-work-only)
 - [Building and testing](#building-and-testing)
+- [Reading crash reports](#reading-crash-reports)
 - [Pull requests](#pull-requests)
 - [Code style](#code-style)
 - [Translations](#translations)
@@ -56,6 +57,23 @@ ctest --preset dev
 
 Before a pull request, also run the sanitizer build (`asan` preset) and make sure the code is
 formatted with `clang-format`. CI builds with GCC and Clang (`-Werror`) and runs all tests.
+
+## Reading crash reports
+
+A crash report lists the stack as addresses. Every release and nightly build has its debug symbols
+as `Zenolith-…-debug-symbols.tar.xz`, and the report names the build it came from. This turns the
+stack into functions, files and lines (it downloads the matching symbols; needs `addr2line` from
+binutils):
+
+```bash
+tools/scripts/symbolize.py zenolith-crash-2026-12-20-043528.zip
+```
+
+For your own builds, collect the symbols first and pass them with `--symbols`:
+
+```bash
+tools/scripts/debug-symbols.sh build/symbols build/dev/src/app/zenolith
+```
 
 ## Pull requests
 

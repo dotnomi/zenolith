@@ -158,9 +158,7 @@ jobs:
             --version "$(python3 tools/scripts/version.py nightly)" \
             --repo "$GITHUB_REPOSITORY" --sha "$REF" --dist dist >> "$GITHUB_STEP_SUMMARY"
 
-  # Distribution repositories, after the downloads are out. Each upload runs only once its secret
-  # (PPA_GPG_PRIVATE_KEY, AUR_SSH_PRIVATE_KEY) and repository variables (PPA_NIGHTLY,
-  # PACKAGER_NAME, PACKAGER_EMAIL) are set.
+  # Distribution repositories, after the downloads are out.
   ppa:
     name: Upload to the nightly PPA
     needs: [prepare, distro, publish]

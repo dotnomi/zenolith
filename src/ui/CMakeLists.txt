@@ -69,7 +69,7 @@ add_library(zen_ui STATIC
 find_package(ZLIB REQUIRED)
 target_link_libraries(zen_ui PRIVATE ZLIB::ZLIB OpenSSL::Crypto ${CMAKE_DL_LIBS})
 target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})
-target_link_libraries(zen_ui PUBLIC zen_effects zen_render zen_io zen_tools zen_core Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::DBus)
+target_link_libraries(zen_ui PUBLIC zen_effects zen_render zen_io zen_tools zen_plugins zen_core Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::DBus)
 zen_configure_target(zen_ui)
 
 # Line icons (SVG, 16 × 16, stroke currentColor).

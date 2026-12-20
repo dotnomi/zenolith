@@ -120,7 +120,8 @@ while ((${#objects[@]})); do
         fi
         cp -L "$path" "$stage/lib/$lib"
         chmod 644 "$stage/lib/$lib"
-        sources+=("$path")
+        # Libraries of the build itself (libzenolith-plugin) are covered by LICENSE.
+        [[ $lib == libzenolith-* ]] || sources+=("$path")
         objects+=("$stage/lib/$lib")
     done < <(readelf -d "$obj" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
     unset resolved

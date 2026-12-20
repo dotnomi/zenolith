@@ -17,6 +17,9 @@ namespace zen::ui::crash {
 /// early in main(). Does nothing in builds with AddressSanitizer, which has its own handler.
 void install();
 
+/// Names the active plugins ("id version") in every crash file written from now on.
+void setPlugins(const QStringList& plugins);
+
 /// Remembers a user action for the report (last 100). Main thread only. Never pass file names.
 void recordAction(const QString& text);
 
@@ -31,6 +34,7 @@ struct Report {
     QString actionsText;
     QString logText;
     QString systemText;
+    QString plugin;  ///< plugin whose code is in the stack (it was turned off); empty = none
     QString zipPath; ///< empty if the zip could not be written
 };
 

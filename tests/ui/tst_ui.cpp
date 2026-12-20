@@ -31,6 +31,7 @@
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
+#include <zen/plugins/PluginManager.h>
 
 #include <QAbstractButton>
 #include <QAccessible>
@@ -72,6 +73,7 @@
 #include <QJsonDocument>
 #include <QCryptographicHash>
 #include <QSpinBox>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QPushButton>
 #include <QMimeData>
@@ -2408,6 +2410,65 @@ private slots:
         qunsetenv("ZEN_UPDATE_CURRENT_VERSION");
     }
 
+    void pluginsPage() {
+        // Three plugins: one runs (using a function treated as deprecated), one fails, one is too new.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        for (const char* name : {"good", "failing", "newer"}) {
+            QVERIFY(QFile::copy(QStringLiteral(ZEN_TEST_PLUGINS "/%1.so").arg(QLatin1String(name)),
+                                dir.filePath(QStringLiteral("%1.so").arg(QLatin1String(name)))));
+        }
+        zen::plugins::PluginOptions options;
+        options.directories = {dir.path()};
+        options.extraDeprecated.push_back({QStringLiteral("zen_log"), QStringLiteral("zen_log_message"),
+                                           QStringLiteral("Test."), QStringLiteral("2027.1.1"), 1, false});
+        zen::plugins::PluginManager manager(options);
+        manager.loadAll();
+        QCOMPARE(manager.activeCount(), 1);
+
+        MainWindow w({true});
+        w.setPlugins(&manager);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTimer::singleShot(0, [&] {
+            QWidget* modal = nullptr;
+            QTRY_VERIFY((modal = QApplication::activeModalWidget()) != nullptr);
+            auto* dialog = qobject_cast<SettingsDialog*>(modal);
+            const auto close = qScopeGuard([modal] { qobject_cast<QDialog*>(modal)->reject(); });
+            QVERIFY(dialog);
+            auto* page = dialog->findChild<QWidget*>(QStringLiteral("pluginsPage"));
+            QVERIFY(page);
+            QVERIFY(!page->findChild<QWidget*>(QStringLiteral("noPlugins")));
+            const auto cards = page->findChildren<QFrame*>(QStringLiteral("infoCard"));
+            QCOMPARE(cards.size(), 3);
+            const auto deprecated = page->findChildren<QLabel*>(QStringLiteral("pluginDeprecated"));
+            QCOMPARE(deprecated.size(), 1);
+            QVERIFY(deprecated[0]->text().contains(QStringLiteral("zen_log_message")));
+            QCOMPARE(page->findChildren<QLabel*>(QStringLiteral("pluginError")).size(), 2);
+            maybeSaveShot(*dialog, QStringLiteral("dialog-settings-plugins"));
+            // Turning one off is saved and asks for a restart.
+            auto* restart = page->findChild<QWidget*>(QStringLiteral("pluginsRestartNote"));
+            QVERIFY(restart && !restart->isVisible());
+            auto* toggle = cards[0]->findChild<QCheckBox*>(QStringLiteral("pluginEnabled"));
+            QVERIFY(toggle && toggle->isChecked());
+            toggle->setChecked(false);
+            QVERIFY(restart->isVisible());
+            QVERIFY(!zen::plugins::PluginManager::isEnabled(cards[0]->property("pluginId").toString()));
+            toggle->setChecked(true);
+        });
+        w.showSettings(7);
+        // The notice about a function that may go with the next release comes once.
+        QTimer::singleShot(0, [] {
+            QWidget* modal = nullptr;
+            QTRY_VERIFY((modal = QApplication::activeModalWidget()) != nullptr);
+            QVERIFY(modal->findChild<QLabel*>() != nullptr);
+            qobject_cast<QDialog*>(modal)->reject();
+        });
+        w.offerPluginNotices();
+        w.offerPluginNotices(); // nothing new: returns without a dialog
+        manager.shutdown();
+    }
+
     void settingsDialog() {
         MainWindow w({true});
         w.resize(1280, 800);
@@ -2420,7 +2481,7 @@ private slots:
             QTRY_VERIFY((modal = QApplication::activeModalWidget()) != nullptr);
             auto* dialog = qobject_cast<SettingsDialog*>(modal);
             QVERIFY(dialog);
-            QCOMPARE(dialog->pageCount(), 8);
+            QCOMPARE(dialog->pageCount(), 9);
             for (int i = 0; i < dialog->pageCount(); ++i) {
                 dialog->setPage(i);
                 QApplication::processEvents();

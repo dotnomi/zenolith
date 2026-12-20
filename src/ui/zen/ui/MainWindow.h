@@ -29,6 +29,10 @@ namespace zen::effects {
 class Effect;
 }
 
+namespace zen::plugins {
+class PluginManager;
+}
+
 namespace zen::ui {
 
 class ActionCatalog;
@@ -140,6 +144,11 @@ public:
     /// Shows the update dialog of the update found.
     void showUpdate();
     [[nodiscard]] Updater* updater() const { return m_updater; }
+    /// Plugins of this run, for Settings → Plugins (main() owns them).
+    void setPlugins(const plugins::PluginManager* manager) { m_plugins = manager; }
+    /// At startup: tells about plugins that were turned off after a crash, and once per plugin
+    /// and function that a deprecated function it uses can go with the next stable release.
+    void offerPluginNotices();
     /// "Restart Now" after an update: main() starts the new version once the window has closed.
     [[nodiscard]] bool restartRequested() const { return m_restartRequested; }
 
@@ -257,6 +266,7 @@ private:
     std::unique_ptr<RecoveryStore> m_recovery;
     QTimer* m_autosaveTimer = nullptr;
     Updater* m_updater = nullptr;
+    const plugins::PluginManager* m_plugins = nullptr;
     QTimer* m_updateTimer = nullptr;
     bool m_manualUpdateCheck = false;
     bool m_restartRequested = false;

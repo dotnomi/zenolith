@@ -10,6 +10,7 @@
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 #include <zen/ui/Translate.h>
+#include <zen/plugins/PluginManager.h>
 #include <zen/ui/UpdateDialog.h>
 
 #include <QAbstractButton>
@@ -216,7 +217,7 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget
     const std::pair<const char*, const char*> pages[] = {
         {"User Interface", "monitor"}, {"Canvas", "image"},   {"Tools", "paintbrush"},
         {"Pen & Tablet", "pencil"},     {"Graphics", "activity"},  {"Color Management", "winColors"},
-        {"Updates", "update"},          {"Diagnostics", "properties"},
+        {"Updates", "update"},          {"Plugins", "plugin"},     {"Diagnostics", "properties"},
     };
     for (const auto& [name, icon] : pages) {
         m_nav->addItem(new QListWidgetItem(lineIcon(QString::fromUtf8(icon)), tx(name)));
@@ -230,6 +231,7 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget
     m_pages->addWidget(buildGraphicsPage());
     m_pages->addWidget(buildColorPage());
     m_pages->addWidget(buildUpdatesPage());
+    m_pages->addWidget(buildPluginsPage());
     m_pages->addWidget(buildDiagnosticsPage());
     connect(m_nav, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
@@ -748,6 +750,138 @@ QWidget* SettingsDialog::buildUpdatesPage() {
                               .arg(name),
                           page));
     v->addStretch(1);
+    return page;
+}
+
+// --- Plugins -----------------------------------------------------------------------------------
+
+QWidget* SettingsDialog::buildPluginsPage() {
+    using plugins::PluginManager;
+    using plugins::PluginRecord;
+    auto* page = new QWidget;
+    page->setObjectName(QStringLiteral("pluginsPage"));
+    auto* v = pageLayout(page);
+    const QString name = QString::fromUtf8(build::kProjectName);
+    v->addWidget(note(tx("Plugins add effects, file formats, tools and more to %1. They run inside %1 with your rights: only install plugins from sources you trust.")
+                          .arg(name),
+                      page));
+
+    const std::vector<PluginRecord> none;
+    const std::vector<PluginRecord>& records = m_hooks.plugins ? m_hooks.plugins->plugins() : none;
+    auto* restart = infoNote(tx("Changes take effect when %1 is started again.").arg(name), page,
+                             QStringLiteral("pluginsRestartNote"));
+    restart->setVisible(false);
+
+    auto* scroll = new QScrollArea(page);
+    scroll->setObjectName(QStringLiteral("pluginList"));
+    scroll->setProperty("flat", true);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* content = new QWidget;
+    auto* cv = new QVBoxLayout(content);
+    cv->setContentsMargins(0, 0, 8, 0);
+    cv->setSpacing(8);
+    if (records.empty()) {
+        cv->addWidget(infoNote(tx("No plugins are installed. Put a plugin into the plugin folder and start %1 again.").arg(name),
+                               content, QStringLiteral("noPlugins")));
+    }
+    const QString danger = Theme::color(&tokens::ThemeColors::danger).name();
+    for (const PluginRecord& record : records) {
+        auto* card = new QFrame(content);
+        card->setObjectName(QStringLiteral("infoCard"));
+        card->setProperty("pluginId", record.id);
+        auto* grid = new QGridLayout(card);
+        grid->setContentsMargins(14, 10, 14, 10);
+        grid->setHorizontalSpacing(16);
+        grid->setVerticalSpacing(4);
+        grid->setColumnStretch(0, 1);
+        auto* title = new QLabel(record.version.isEmpty() ? record.name : QStringLiteral("%1 %2").arg(record.name, record.version), card);
+        title->setFont(Theme::font(tokens::font::sizeBody, tokens::font::weightSemibold));
+        title->setTextFormat(Qt::PlainText);
+        grid->addWidget(title, 0, 0);
+        auto* status = new QLabel(plugins::statusText(record.status), card);
+        status->setObjectName(QStringLiteral("pluginStatus"));
+        status->setProperty("role", "secondary");
+        grid->addWidget(status, 0, 1, Qt::AlignRight);
+        int row = 1;
+        auto addLine = [&](const QString& text, bool secondary, const QString& objectName = {}) {
+            auto* label = new QLabel(text, card);
+            label->setObjectName(objectName);
+            label->setWordWrap(true);
+            label->setTextFormat(Qt::PlainText);
+            label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            if (secondary) {
+                label->setProperty("role", "secondary");
+            }
+            grid->addWidget(label, row++, 0, 1, 2);
+            return label;
+        };
+        QStringList facts{record.id};
+        if (!record.author.isEmpty()) {
+            facts << record.author;
+        }
+        if (!record.license.isEmpty()) {
+            facts << record.license;
+        }
+        facts << (record.system ? tx("installed for all users") : tx("installed for you"));
+        addLine(facts.join(QStringLiteral(" · ")), true);
+        if (!record.description.isEmpty()) {
+            addLine(record.description, false);
+        }
+        if (!record.error.isEmpty()) {
+            QLabel* error = addLine(record.error, false, QStringLiteral("pluginError"));
+            if (record.status == PluginRecord::Status::Failed || record.status == PluginRecord::Status::Incompatible ||
+                record.status == PluginRecord::Status::DisabledAfterCrash) {
+                error->setStyleSheet(QStringLiteral("color: %1;").arg(danger));
+            }
+        }
+        for (const plugins::DeprecatedUse& use : record.deprecated) {
+            QString text;
+            if (use.releasesLeft == 1) {
+                text = tx("⚠ Uses %1, which is deprecated and can be removed after the next stable release.").arg(use.name);
+            } else if (use.releasesLeft > 1) {
+                text = tx("⚠ Uses %1, which is deprecated and can be removed after %2 more stable releases.")
+                           .arg(use.name)
+                           .arg(use.releasesLeft);
+            } else {
+                text = tx("⚠ Uses %1, which is deprecated and will be removed in a coming version.").arg(use.name);
+            }
+            if (!use.replacement.isEmpty()) {
+                text += u' ' + tx("Use %1 instead.").arg(use.replacement);
+            }
+            text += u' ' + tx("The author of the plugin should update it.");
+            addLine(text, false, QStringLiteral("pluginDeprecated"));
+        }
+        if (record.status != PluginRecord::Status::Off) {
+            auto* enabled = new QCheckBox(tx("Turned on"), card);
+            enabled->setObjectName(QStringLiteral("pluginEnabled"));
+            enabled->setChecked(PluginManager::isEnabled(record.id) && !PluginManager::crashed(record.id));
+            const QString id = record.id;
+            connect(enabled, &QCheckBox::toggled, this, [id, restart](bool on) {
+                PluginManager::setEnabled(id, on);
+                restart->setVisible(true);
+            });
+            grid->addWidget(enabled, row++, 0, 1, 2);
+        }
+        cv->addWidget(card);
+    }
+    cv->addStretch(1);
+    scroll->setWidget(content);
+    v->addWidget(scroll, 1);
+    v->addWidget(restart);
+
+    auto* buttons = new QHBoxLayout;
+    auto* folder = new QPushButton(lineIcon(QStringLiteral("open")), tx("Open Plugin Folder"), page);
+    folder->setObjectName(QStringLiteral("openPluginFolder"));
+    connect(folder, &QPushButton::clicked, this, [] {
+        const QString dir = PluginManager::userDirectory();
+        QDir().mkpath(dir);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+    });
+    buttons->addWidget(folder);
+    buttons->addStretch(1);
+    v->addLayout(buttons);
     return page;
 }
 

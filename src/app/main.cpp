@@ -2,6 +2,7 @@
 #include <zen/io/FileAccess.h>
 #include <zen/io/FileTypeRegistry.h>
 #include <zen/io/Thumbnail.h>
+#include <zen/plugins/PluginManager.h>
 #include <zen/render/CanvasView.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/CrashReport.h>
@@ -103,6 +104,9 @@ int main(int argc, char* argv[]) {
                                         QStringLiteral("percent"));
     const QCommandLineOption newInstanceOption(
         QStringLiteral("new-instance"), tx("Always start a new program window."));
+    const QCommandLineOption noPluginsOption(QStringLiteral("no-plugins"), tx("Start without loading plugins."));
+    const QCommandLineOption pluginDevOption(
+        QStringLiteral("plugin-dev"), tx("For plugin developers: log debug messages of plugins and every call of deprecated API."));
     // SHELL-16: started by the crash handler; --crash-test crashes on purpose (tests)
     QCommandLineOption crashReportOption(QStringLiteral("crash-report"), QStringLiteral("Show a crash report."),
                                          QStringLiteral("file"));
@@ -111,7 +115,7 @@ int main(int argc, char* argv[]) {
     crashReportOption.setFlags(QCommandLineOption::HiddenFromHelp);
     crashTestOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOptions({themeOption, systemTitleBarOption, screenshotOption, sizeOption, zoomOption, newInstanceOption,
-                       crashReportOption, crashTestOption});
+                       noPluginsOption, pluginDevOption, crashReportOption, crashTestOption});
     parser.process(app);
     const bool crashReport = parser.isSet(crashReportOption);
     if (!crashReport) {
@@ -144,9 +148,18 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
+    // Plugins before the window, so that what they add is there from the start.
+    zen::plugins::PluginOptions pluginOptions;
+    pluginOptions.enabled = !parser.isSet(noPluginsOption) && !parser.isSet(screenshotOption);
+    pluginOptions.developer = parser.isSet(pluginDevOption);
+    zen::plugins::PluginManager plugins(pluginOptions);
+    plugins.loadAll();
+    zen::ui::crash::setPlugins(plugins.activeSummary());
+
     zen::ui::MainWindow::Options options;
     options.clientSideDecorations = !zen::ui::Theme::systemTitleBar();
     zen::ui::MainWindow window(options);
+    window.setPlugins(&plugins);
     if (parser.isSet(sizeOption)) {
         const QStringList parts = parser.value(sizeOption).split(u'x');
         if (parts.size() == 2) {
@@ -174,10 +187,12 @@ int main(int argc, char* argv[]) {
         QTimer::singleShot(0, &window, [&window] {
             zen::ui::crash::offerPendingReports(&window); // SHELL-16: crashes no report process took
             window.offerRecovery();                       // SHELL-13: offer the recovered images
+            window.offerPluginNotices();
             window.startUpdateChecks();                   // ask once, then look for updates
         });
     }
     const int result = QApplication::exec();
+    plugins.shutdown();
     if (window.restartRequested()) {
         // The AppImage was replaced by a new version: start it once this program no longer
         // answers as the running instance.

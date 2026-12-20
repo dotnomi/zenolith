@@ -2,6 +2,7 @@
 #include <zen/ui/MainWindow.h>
 
 #include <zen/core/Clipboard.h>
+#include <zen/plugins/PluginManager.h>
 #include <zen/core/Compositor.h>
 #include <zen/core/ImageOperations.h>
 #include <zen/core/LayerOperations.h>
@@ -490,6 +491,40 @@ void MainWindow::onPortalSettingChanged(const QString& ns, const QString& key, c
     }
 }
 
+void MainWindow::offerPluginNotices() {
+    if (!m_plugins) {
+        return;
+    }
+    QStringList crashed;
+    QStringList expiring;
+    for (const plugins::PluginRecord& record : m_plugins->plugins()) {
+        if (record.status == plugins::PluginRecord::Status::DisabledAfterCrash &&
+            plugins::PluginManager::takeRemovalNotice(record.id, QStringLiteral("#crash"))) {
+            crashed << record.name;
+        }
+        for (const plugins::DeprecatedUse& use : record.deprecated) {
+            if (use.releasesLeft == 1 && plugins::PluginManager::takeRemovalNotice(record.id, use.name)) {
+                expiring << tx("%1 uses %2").arg(record.name, use.name);
+            }
+        }
+    }
+    if (crashed.isEmpty() && expiring.isEmpty()) {
+        return;
+    }
+    QStringList text;
+    if (!crashed.isEmpty()) {
+        text << tx("%1 closed unexpectedly while these plugins were running, so they were turned off: %2.")
+                    .arg(QString::fromUtf8(build::kProjectName), crashed.join(QStringLiteral(", ")));
+    }
+    if (!expiring.isEmpty()) {
+        text << tx("These plugins use functions that can be removed after the next stable release, after which they would stop working until their authors update them: %1.")
+                    .arg(expiring.join(QStringLiteral("; ")));
+    }
+    if (showMessage(this, tx("Plugins"), text.join(QStringLiteral("\n\n")), {tx("Open Settings"), tx("Close")}, 0) == 0) {
+        showSettings(7);
+    }
+}
+
 void MainWindow::startUpdateChecks() {
     if (installKind() == InstallKind::OwnBuild || Updater::manifestFolder(m_appSettings.updateChannel).isEmpty()) {
         return;
@@ -554,6 +589,7 @@ void MainWindow::showSettings(int page) {
         return name.isEmpty() ? tx("(unnamed)") : name;
     };
     hooks.updater = m_updater;
+    hooks.plugins = m_plugins;
     hooks.checkForUpdates = [this](UpdateChannel channel) { checkForUpdates(channel, true); };
     // The update dialog opens after the settings have closed (it may restart the program).
     SettingsDialog* settingsDialog = nullptr;

@@ -18,6 +18,18 @@ if(ZEN_JXR_READS_XMP)
     target_compile_definitions(tst_io PRIVATE ZEN_JXR_READS_XMP)
 endif()
 zen_add_test(tst_tools SOURCES unit/tst_tools.cpp LIBS zen_tools)
+zen_add_test(tst_plugins SOURCES unit/tst_plugins.cpp LIBS zen_plugins zenolith_plugin)
+# Test plugins: one source, one variant per define (tests/plugins/test_plugin.c).
+foreach(variant GOOD FAILING NO_QUERY NEWER INTERNAL UNKNOWN CRASH)
+    string(TOLOWER "${variant}" name)
+    add_library(tst_plugin_${name} MODULE plugins/test_plugin.c)
+    target_compile_definitions(tst_plugin_${name} PRIVATE TEST_${variant})
+    target_link_libraries(tst_plugin_${name} PRIVATE zenolith_plugin)
+    set_target_properties(tst_plugin_${name} PROPERTIES PREFIX "" OUTPUT_NAME "${name}"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins")
+    add_dependencies(tst_plugins tst_plugin_${name})
+endforeach()
+target_compile_definitions(tst_plugins PRIVATE ZEN_TEST_PLUGINS="${CMAKE_CURRENT_BINARY_DIR}/plugins")
 zen_add_test(tst_effects SOURCES unit/tst_effects.cpp LIBS zen_effects)
 zen_add_test(tst_ui SOURCES ui/tst_ui.cpp LIBS zen_ui OpenSSL::Crypto)
 zen_add_test(tst_update SOURCES unit/tst_update.cpp LIBS zen_ui OpenSSL::Crypto)
@@ -51,8 +63,17 @@ if(Python3_Interpreter_FOUND)
     # SHELL-16: real crashes leave a report zip (AddressSanitizer has its own crash handler)
     if(NOT "address" IN_LIST ZEN_SANITIZE)
         add_test(NAME crash_report
-                 COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/crash_report.py" $<TARGET_FILE:zen_app>)
+                 COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/crash_report.py" $<TARGET_FILE:zen_app>
+                         $<TARGET_FILE:tst_plugin_crash>)
     endif()
+    # Plugin API: definition complete, header generated from it, nothing broken since the last release
+    add_test(NAME plugin_api
+             COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/plugin_api.py" check --last-release)
+    add_test(NAME plugin_api_rules COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/plugin_api_rules.py")
     add_test(NAME changelog_valid
              COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/scripts/changelog.py" check)
 endif()
+
+# Settings → Plugins shows real test plugins.
+add_dependencies(tst_ui tst_plugin_good tst_plugin_failing tst_plugin_newer)
+target_compile_definitions(tst_ui PRIVATE ZEN_TEST_PLUGINS="${CMAKE_CURRENT_BINARY_DIR}/plugins")

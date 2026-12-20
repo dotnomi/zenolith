@@ -7,6 +7,7 @@
 #include "zen/ui/Settings.h"
 #include "zen/ui/SettingsDialog.h"
 #include "zen/ui/Translate.h"
+#include <zen/plugins/PluginManager.h>
 
 #include <QApplication>
 #include <QDBusConnection>
@@ -74,7 +75,8 @@ struct Ring {
 
 Ring g_actions;
 Ring g_log;
-char g_header[2048];
+char g_header[4096];
+std::size_t g_headerLength = 0; ///< end of the fixed part, before the plugin list
 char g_reason[1024];
 char g_directory[kPathSize];
 char g_program[kPathSize];
@@ -505,6 +507,7 @@ void install() {
                                        QDateTime::currentDateTime().toString(Qt::ISODate))
                                   .toUtf8();
     copyText(g_header, sizeof g_header, header);
+    g_headerLength = std::strlen(g_header);
     g_log.size = kLogSlots;
 
     void* warmUp[2];
@@ -524,6 +527,15 @@ void install() {
     std::set_terminate(onTerminate);
     g_previousHandler = qInstallMessageHandler(onMessage);
     g_installed = true;
+}
+
+void setPlugins(const QStringList& plugins) {
+    if (!g_installed || plugins.isEmpty()) {
+        return;
+    }
+    const QByteArray line = QStringLiteral("plugins: %1\n").arg(plugins.join(QStringLiteral(", "))).toUtf8();
+    g_header[g_headerLength] = '\0';
+    copyText(g_header + g_headerLength, sizeof g_header - g_headerLength, line);
 }
 
 void recordAction(const QString& text) {
@@ -573,6 +585,12 @@ bool processCrashFile(const QString& crashFile, Report* report) {
     const QString reason = field(QStringLiteral("reason"));
     report->error = reason.isEmpty() ? field(QStringLiteral("error")) : reason.section(u':', 0, 0);
     report->version = field(QStringLiteral("version"));
+    // A plugin in the stack is turned off, so that the next start doesn't crash again.
+    report->plugin = plugins::PluginManager::pluginInStack(stack);
+    if (!report->plugin.isEmpty()) {
+        plugins::PluginManager::markCrashed(report->plugin);
+        header += QStringLiteral("crashed-in-plugin: %1\n").arg(report->plugin);
+    }
     report->reportText = homeToTilde(header.trimmed() + QStringLiteral("\n\n[stack]\n") + stack.trimmed() + u'\n');
     report->actionsText = hidePaths(homeToTilde(actions.trimmed())) + u'\n';
     report->logText = hidePaths(homeToTilde(log.trimmed())) + u'\n';

@@ -18,6 +18,7 @@ For code changes, please open an issue first and wait for a go-ahead.
 - [Pull requests](#pull-requests)
 - [Code style](#code-style)
 - [Translations](#translations)
+- [Plugin API](#plugin-api)
 - [Code of conduct](#code-of-conduct)
 
 ## Ways to help
@@ -138,6 +139,23 @@ language, please open an issue first; then send a pull request with the `.ts` fi
   texts without a translation at runtime.
 
 </details>
+
+## Plugin API
+
+The plugin API is defined in [`sdk/api/plugin-api.json`](sdk/api/plugin-api.json); the header and
+the exported functions are generated from it. Changes follow the
+[plugin API policy](sdk/API-POLICY.md): additions raise the minor version, and nothing is removed
+before it has been deprecated for at least one stable release. After changing the definition,
+regenerate the header:
+
+```bash
+python3 tools/scripts/plugin_api.py header > sdk/include/zenolith/plugin.h
+```
+
+`ctest` checks both, and compares the API with the last release.
+
+Code under `sdk/` is MIT-licensed, so that plugins under any license can use it
+([PLUGIN-EXCEPTION.md](PLUGIN-EXCEPTION.md)). By contributing to it, you agree to that license.
 
 ## Code of conduct
 

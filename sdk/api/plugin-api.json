@@ -1,0 +1,113 @@
+{
+  "comment": "The Zenolith plugin API: everything plugins may use, and nothing else. Header, exported symbols, deprecation list and reference are generated from this file (tools/scripts/plugin_api.py). Rules: sdk/API-POLICY.md.",
+  "major": 1,
+  "minor": 0,
+  "types": [
+    {
+      "name": "zen_plugin",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "A loaded plugin. Zenolith creates one per plugin and passes it to zen_plugin_init; host functions that act for a plugin take it as their first argument."
+    },
+    {
+      "name": "zen_log_level",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Importance of a log message.",
+      "values": [
+        {"name": "ZEN_LOG_DEBUG", "value": 0, "doc": "Details for plugin developers; written only with --plugin-dev."},
+        {"name": "ZEN_LOG_INFO", "value": 1, "doc": "Normal progress."},
+        {"name": "ZEN_LOG_WARNING", "value": 2, "doc": "Something went wrong, the plugin carries on."},
+        {"name": "ZEN_LOG_ERROR", "value": 3, "doc": "Something failed."}
+      ]
+    },
+    {
+      "name": "zen_plugin_info",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a plugin. Returned by zen_plugin_query; must stay valid while the plugin is loaded. Set size to sizeof(zen_plugin_info) and api_major/api_minor to ZEN_PLUGIN_API_MAJOR/ZEN_PLUGIN_API_MINOR of the header you build against. New fields are only ever added at the end.",
+      "fields": [
+        {"name": "size", "type": "uint32_t", "doc": "sizeof(zen_plugin_info) of the header the plugin was built with."},
+        {"name": "api_major", "type": "uint32_t", "doc": "ZEN_PLUGIN_API_MAJOR at build time."},
+        {"name": "api_minor", "type": "uint32_t", "doc": "ZEN_PLUGIN_API_MINOR at build time: the oldest Zenolith that can load the plugin."},
+        {"name": "id", "type": "const char*", "doc": "Stable reverse-domain ID, e.g. \"org.example.glow\"; letters, digits, '.', '-' and '_'."},
+        {"name": "name", "type": "const char*", "doc": "Display name in English."},
+        {"name": "version", "type": "const char*", "doc": "Version of the plugin, e.g. \"1.2.0\"."},
+        {"name": "author", "type": "const char*", "doc": "Author or organization."},
+        {"name": "license", "type": "const char*", "doc": "SPDX license identifier of the plugin, e.g. \"MIT\"."},
+        {"name": "homepage", "type": "const char*", "doc": "Web page of the plugin, or NULL."},
+        {"name": "description", "type": "const char*", "doc": "One or two sentences in English, or NULL."}
+      ]
+    }
+  ],
+  "host_functions": [
+    {
+      "name": "zen_api_version",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {"type": "uint32_t*", "name": "major"},
+        {"type": "uint32_t*", "name": "minor"}
+      ],
+      "doc": "The plugin API version of the running Zenolith. Either pointer may be NULL."
+    },
+    {
+      "name": "zen_host_version",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [],
+      "doc": "Version of the running Zenolith, e.g. \"2027.3.412\" or \"2027.3.412+nightly.5.1a2b3c4\". For messages only: test features with zen_api_version."
+    },
+    {
+      "name": "zen_log",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {"type": "zen_plugin*", "name": "plugin"},
+        {"type": "zen_log_level", "name": "level"},
+        {"type": "const char*", "name": "message"}
+      ],
+      "doc": "Writes a message (UTF-8) to the log of Zenolith, marked with the plugin. Messages of level ZEN_LOG_WARNING and above also go into crash reports."
+    },
+    {
+      "name": "zen_plugin_directory",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [
+        {"type": "zen_plugin*", "name": "plugin"}
+      ],
+      "doc": "Folder the plugin was loaded from (UTF-8, no trailing slash), e.g. to find its own data files. Valid while the plugin is loaded."
+    }
+  ],
+  "plugin_functions": [
+    {
+      "name": "zen_plugin_query",
+      "since": "1.0",
+      "required": true,
+      "returns": "const zen_plugin_info*",
+      "params": [],
+      "doc": "Describes the plugin. Called before zen_plugin_init; must not do anything else."
+    },
+    {
+      "name": "zen_plugin_init",
+      "since": "1.0",
+      "required": true,
+      "returns": "int",
+      "params": [
+        {"type": "zen_plugin*", "name": "plugin"}
+      ],
+      "doc": "Starts the plugin. Return 0 on success; any other value stops the plugin and Zenolith shows it as failed."
+    },
+    {
+      "name": "zen_plugin_shutdown",
+      "since": "1.0",
+      "required": false,
+      "returns": "void",
+      "params": [
+        {"type": "zen_plugin*", "name": "plugin"}
+      ],
+      "doc": "Called once before Zenolith exits. Optional."
+    }
+  ],
+  "removed": []
+}

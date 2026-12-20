@@ -4,69 +4,79 @@
 <context>
     <name>zen</name>
     <message>
-        <location filename="../src/app/main.cpp" line="100"/>
+        <location filename="../src/app/main.cpp" line="101"/>
         <source>Window size, e.g. 1440x900.</source>
         <translation>Fenstergröße, z. B. 1440x900.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="101"/>
+        <location filename="../src/app/main.cpp" line="102"/>
         <source>WxH</source>
         <translation>BxH</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="102"/>
+        <location filename="../src/app/main.cpp" line="103"/>
         <source>Initial zoom in percent.</source>
         <translation>Anfangszoom in Prozent.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="105"/>
+        <location filename="../src/app/main.cpp" line="106"/>
         <source>Always start a new program window.</source>
         <translation>Immer ein neues Programmfenster starten.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="37"/>
+        <location filename="../src/app/main.cpp" line="107"/>
+        <source>Start without loading plugins.</source>
+        <translation>Ohne Plugins starten.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="109"/>
+        <source>For plugin developers: log debug messages of plugins and every call of deprecated API.</source>
+        <translation>Für Plugin-Entwickler: Debug-Meldungen der Plugins und jeden Aufruf abgekündigter API protokollieren.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/main.cpp" line="38"/>
         <source>Saving failed</source>
         <translation>Speichern fehlgeschlagen</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="37"/>
+        <location filename="../src/app/main.cpp" line="38"/>
         <source>Screenshot saved</source>
         <translation>Bildschirmfoto gespeichert</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="47"/>
+        <location filename="../src/app/main.cpp" line="48"/>
         <source>Usage: %s --thumbnail &lt;input&gt; &lt;output.png&gt; &lt;size&gt;
 </source>
         <translation>Aufruf: %s --thumbnail &lt;eingabe&gt; &lt;ausgabe.png&gt; &lt;größe&gt;
 </translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="87"/>
+        <location filename="../src/app/main.cpp" line="88"/>
         <source>Free image editing for Linux.</source>
         <translation>Freie Bildbearbeitung für Linux.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="90"/>
+        <location filename="../src/app/main.cpp" line="91"/>
         <source>Images to open.</source>
         <translation>Zu öffnende Bilder.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="91"/>
+        <location filename="../src/app/main.cpp" line="92"/>
         <source>[files…]</source>
         <translation>[Dateien…]</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="93"/>
+        <location filename="../src/app/main.cpp" line="94"/>
         <source>Appearance: light, dark or system (default: from the settings).</source>
         <translation>Erscheinungsbild: light, dark oder system (Standard: aus den Einstellungen).</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="96"/>
+        <location filename="../src/app/main.cpp" line="97"/>
         <source>Use the system title bar instead of the built-in one.</source>
         <translation>Titelleiste des Systems statt der eigenen verwenden.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="98"/>
+        <location filename="../src/app/main.cpp" line="99"/>
         <source>Save a screenshot of the window and quit.</source>
         <translation>Bildschirmfoto des Fensters speichern und beenden.</translation>
     </message>
@@ -2550,7 +2560,7 @@
         <translation>Diese Art von JPEG-XR-Bild wird nicht unterstützt.</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/JxrFileType.cpp" line="188"/>
+        <location filename="../src/io/zen/io/JxrFileType.cpp" line="190"/>
         <source>JPEG XR could not be created.</source>
         <translation>JPEG XR konnte nicht erzeugt werden.</translation>
     </message>
@@ -2927,6 +2937,141 @@
         <location filename="../src/io/zen/io/WebpFileType.cpp" line="197"/>
         <source>WebP could not be created (</source>
         <translation>WebP konnte nicht erzeugt werden (</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/ElfImports.cpp" line="59"/>
+        <source>The file cannot be read.</source>
+        <translation>Die Datei kann nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/ElfImports.cpp" line="64"/>
+        <source>The file is not a plugin library or is damaged.</source>
+        <translation>Die Datei ist keine Plugin-Bibliothek oder ist beschädigt.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/ElfImports.cpp" line="71"/>
+        <source>The plugin is not built for a 64-bit computer.</source>
+        <translation>Das Plugin ist nicht für einen 64-Bit-Computer gebaut.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/ElfImports.cpp" line="76"/>
+        <source>The file is not a shared library.</source>
+        <translation>Die Datei ist keine gemeinsam genutzte Bibliothek.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="127"/>
+        <source>The plugin is made for plugin API %1; this version of %3 has plugin API %2.</source>
+        <translation>Das Plugin ist für Plugin-API %1 gemacht; diese Version von %3 hat Plugin-API %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="128"/>
+        <source>The plugin needs a newer version of %3 (plugin API %1; this one has %2).</source>
+        <translation>Das Plugin braucht eine neuere Version von %3 (Plugin-API %1; diese hat %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="149"/>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="151"/>
+        <source>Turned off</source>
+        <translation>Ausgeschaltet</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="153"/>
+        <source>Turned off after a crash</source>
+        <translation>Nach einem Absturz ausgeschaltet</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="155"/>
+        <source>Plugins turned off</source>
+        <translation>Plugins ausgeschaltet</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="157"/>
+        <source>Failed</source>
+        <translation>Fehlgeschlagen</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="159"/>
+        <source>Incompatible</source>
+        <translation>Nicht kompatibel</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="279"/>
+        <source>Another copy of this plugin is already loaded from %1.</source>
+        <translation>Eine andere Kopie dieses Plugins wird bereits aus %1 geladen.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="305"/>
+        <source>The file manifest.json of the plugin is missing information or is damaged.</source>
+        <translation>In der Datei manifest.json des Plugins fehlen Angaben, oder sie ist beschädigt.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="350"/>
+        <source>The plugin is built for %1 computers; this one is %2.</source>
+        <translation>Das Plugin ist für %1-Computer gebaut; dieser ist ein %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="360"/>
+        <source>The plugin uses %1, a function inside %2 that plugins must not use.</source>
+        <translation>Das Plugin verwendet %1, eine interne Funktion von %2, die Plugins nicht verwenden dürfen.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="366"/>
+        <source>The plugin uses %1, which was removed in plugin API %2. It needs an update by its author.</source>
+        <translation>Das Plugin verwendet %1, das in Plugin-API %2 entfernt wurde. Es muss von seinem Autor aktualisiert werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="368"/>
+        <source>The plugin uses %1, which was removed in plugin API %2 (replaced by %3). It needs an update by its author.</source>
+        <translation>Das Plugin verwendet %1, das in Plugin-API %2 entfernt wurde (ersetzt durch %3). Es muss von seinem Autor aktualisiert werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="404"/>
+        <source>The plugin uses %1, which this version of %2 does not have. It probably needs a newer version of %2.</source>
+        <translation>Das Plugin verwendet %1, das diese Version von %2 nicht hat. Es braucht vermutlich eine neuere Version von %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="421"/>
+        <source>%1 was started without plugins (--no-plugins).</source>
+        <translation>%1 wurde ohne Plugins gestartet (--no-plugins).</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="426"/>
+        <source>%1 closed unexpectedly while this plugin was running, so it was turned off. Turn it on again to try once more.</source>
+        <translation>%1 wurde unerwartet beendet, während dieses Plugin lief, deshalb wurde es ausgeschaltet. Schalten Sie es wieder ein, um es noch einmal zu versuchen.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="436"/>
+        <source>The plugin has no library for this computer (%1).</source>
+        <translation>Das Plugin hat keine Bibliothek für diesen Computer (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="451"/>
+        <source>The plugin library could not be loaded: %1</source>
+        <translation>Die Plugin-Bibliothek konnte nicht geladen werden: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="458"/>
+        <source>The plugin does not provide the function %1.</source>
+        <translation>Das Plugin stellt die Funktion %1 nicht bereit.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="471"/>
+        <source>The plugin does not describe itself correctly (zen_plugin_query).</source>
+        <translation>Das Plugin beschreibt sich nicht korrekt (zen_plugin_query).</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="485"/>
+        <source>The plugin calls itself %1, but its manifest.json says %2.</source>
+        <translation>Das Plugin nennt sich %1, aber seine manifest.json sagt %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/zen/plugins/PluginManager.cpp" line="517"/>
+        <source>The plugin could not start (error %1).</source>
+        <translation>Das Plugin konnte nicht starten (Fehler %1).</translation>
     </message>
     <message>
         <location filename="../src/tools/zen/tools/GradientTool.cpp" line="108"/>
@@ -3671,47 +3816,47 @@
         <translation>Farbrad</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="421"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="423"/>
         <source>%1 closed unexpectedly</source>
         <translation>%1 wurde unerwartet beendet</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="430"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="432"/>
         <source>Sorry, %1 stopped because of an error. A report was saved on your computer; nothing has been sent.</source>
         <translation>Entschuldigung, %1 wurde wegen eines Fehlers beendet. Ein Bericht wurde auf Ihrem Computer gespeichert; nichts wurde gesendet.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="433"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="435"/>
         <source>The report file could not be written. You can still report the crash; the issue is filled in with the details below.</source>
         <translation>Die Berichtsdatei konnte nicht geschrieben werden. Sie können den Absturz trotzdem melden; das Issue wird mit den Angaben unten ausgefüllt.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="434"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="436"/>
         <source>“Report on GitHub” opens a prefilled issue in your browser and shows the report file. Drag the file into the issue to attach it. You need a GitHub account.</source>
         <translation>„Auf GitHub melden“ öffnet ein ausgefülltes Issue im Browser und zeigt die Berichtsdatei. Ziehen Sie die Datei ins Issue, um sie anzuhängen. Dafür brauchen Sie ein GitHub-Konto.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="435"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="437"/>
         <source>If you had unsaved images, %1 offers to recover them at the next start.</source>
         <translation>Hatten Sie ungespeicherte Bilder, bietet %1 beim nächsten Start an, sie wiederherzustellen.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="445"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="447"/>
         <source>Report contents</source>
         <translation>Inhalt des Berichts</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="446"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="448"/>
         <source>Show what the report contains</source>
         <translation>Inhalt des Berichts anzeigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="451"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="453"/>
         <source>Hide what the report contains</source>
         <translation>Inhalt des Berichts ausblenden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="459"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="461"/>
         <source>Report on GitHub</source>
         <translation>Auf GitHub melden</translation>
     </message>
@@ -4306,199 +4451,224 @@
         <translation>Ungültiger Pfad: </translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1108"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1144"/>
         <source>Image could not be recovered</source>
         <translation>Bild konnte nicht wiederhergestellt werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1125"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1161"/>
         <source>• %1 (never saved), as of %2</source>
         <translation>• %1 (nie gespeichert), Stand %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1126"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1162"/>
         <source>• %1, as of %2
    %3</source>
         <translation>• %1, Stand %2
    %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1129"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1165"/>
         <source>%1 did not shut down properly. This image had unsaved changes and can be recovered:</source>
         <translation>%1 wurde nicht ordnungsgemäß beendet. Dieses Bild hatte ungespeicherte Änderungen und kann wiederhergestellt werden:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1130"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1166"/>
         <source>%1 did not shut down properly. These images had unsaved changes and can be recovered:</source>
         <translation>%1 wurde nicht ordnungsgemäß beendet. Diese Bilder hatten ungespeicherte Änderungen und können wiederhergestellt werden:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1131"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1167"/>
         <source>Recover images?</source>
         <translation>Bilder wiederherstellen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1134"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1170"/>
         <source>Discard</source>
         <translation>Verwerfen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1134"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1170"/>
         <source>Later</source>
         <translation>Später</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1134"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1170"/>
         <source>Restore</source>
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1239"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1275"/>
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1243"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1279"/>
         <source>The clipboard does not contain an image.</source>
         <translation>Die Zwischenablage enthält kein Bild.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1255"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1291"/>
         <source>The image being pasted is larger than the canvas. What would you like to do?</source>
         <translation>Das einzufügende Bild ist größer als die Leinwand. Wie möchten Sie vorgehen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1256"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1292"/>
         <source>Expand canvas</source>
         <translation>Leinwand vergrößern</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1257"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1293"/>
         <source>Keep canvas size</source>
         <translation>Leinwandgröße beibehalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1350"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1386"/>
         <source>Untitled</source>
         <translation>Unbenannt</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1416"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1452"/>
         <source>The palette could not be opened</source>
         <translation>Palette konnte nicht geöffnet werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1422"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1458"/>
         <source>Save Palette As</source>
         <translation>Palette speichern unter</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1424"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1460"/>
         <source>Palettes (*.txt)</source>
         <translation>Paletten (*.txt)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1438"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1474"/>
         <source>The palette could not be saved</source>
         <translation>Palette konnte nicht gespeichert werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1464"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1500"/>
         <source>This color profile cannot be converted (RGB matrix profiles only).</source>
         <translation>Dieses Farbprofil kann nicht umgerechnet werden (nur RGB-Matrix-Profile).</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1526"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1562"/>
         <source>Repeat %1</source>
         <translation>Wiederholen: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1547"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1583"/>
         <source>Import from File</source>
         <translation>Aus Datei importieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1572"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1608"/>
         <source>The image is larger than the canvas. What would you like to do?</source>
         <translation>Das Bild ist größer als die Leinwand. Wie möchten Sie vorgehen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1574"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1610"/>
         <source>Keep canvas</source>
         <translation>Leinwand beibehalten</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1586"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1622"/>
         <source>The file could not be imported</source>
         <translation>Datei konnte nicht importiert werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1638"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1674"/>
         <source>Open or Import</source>
         <translation>Öffnen oder importieren</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1640"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1676"/>
         <source>Do you want to open the image, or add it as a new layer to the current image?</source>
         <translation>Möchten Sie das Bild öffnen oder als neue Ebene zum aktuellen Bild hinzufügen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1641"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1677"/>
         <source>Do you want to open the images, or add them as new layers to the current image?</source>
         <translation>Möchten Sie die Bilder öffnen oder als neue Ebenen zum aktuellen Bild hinzufügen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1642"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1678"/>
         <source>Add as Layers</source>
         <translation>Als Ebenen hinzufügen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1800"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1836"/>
         <source>All Images (%1)</source>
         <translation>Alle Bilder (%1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1801"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1837"/>
         <source>All Files (*)</source>
         <translation>Alle Dateien (*)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1841"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1877"/>
         <source>The file could not be opened</source>
         <translation>Datei konnte nicht geöffnet werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1920"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1956"/>
         <source>Untitled.</source>
         <translation>Unbenannt.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1929"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1965"/>
         <source>Save As</source>
         <translation>Speichern unter</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1948"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1984"/>
         <source>Confirm Save As</source>
         <translation>Speichern unter bestätigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1949"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1985"/>
         <source>"%1" already exists. Do you want to replace it?</source>
         <translation>„%1“ ist bereits vorhanden. Möchten Sie die Datei ersetzen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="1982"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="2018"/>
         <source>The file could not be saved</source>
         <translation>Datei konnte nicht gespeichert werden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="501"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="507"/>
+        <source>%1 uses %2</source>
+        <translation>%1 verwendet %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="516"/>
+        <source>%1 closed unexpectedly while these plugins were running, so they were turned off: %2.</source>
+        <translation>%1 wurde unerwartet beendet, während diese Plugins liefen, deshalb wurden sie ausgeschaltet: %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="520"/>
+        <source>These plugins use functions that can be removed after the next stable release, after which they would stop working until their authors update them: %1.</source>
+        <translation>Diese Plugins verwenden Funktionen, die nach dem nächsten stabilen Release entfernt werden können; danach funktionieren sie nicht mehr, bis ihre Autoren sie aktualisieren: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="523"/>
+        <source>Open Settings</source>
+        <translation>Einstellungen öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="523"/>
+        <source>Plugins</source>
+        <translation>Plugins</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="536"/>
         <source>Look for updates?</source>
         <translation>Nach Updates suchen?</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="502"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="537"/>
         <source>%1 can tell you when a new version is out. For that it downloads a small file from GitHub at every start and once a day; nothing about you or your images is sent.
 
 You can change this at any time in Settings ▸ Updates.</source>
@@ -4507,12 +4677,12 @@ You can change this at any time in Settings ▸ Updates.</source>
 Sie können das jederzeit unter Einstellungen ▸ Updates ändern.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="504"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="539"/>
         <source>Don't Look</source>
         <translation>Nicht suchen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="504"/>
+        <location filename="../src/ui/zen/ui/MainWindow.cpp" line="539"/>
         <source>Look for Updates</source>
         <translation>Nach Updates suchen</translation>
     </message>
@@ -4597,594 +4767,654 @@ Sie können das jederzeit unter Einstellungen ▸ Updates ändern.</translation>
         <translation> Y</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="217"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="1017"/>
+        <source>Copy to Clipboard</source>
+        <translation>In die Zwischenablage kopieren</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="1019"/>
+        <source>Copies the information in English, for bug reports.</source>
+        <translation>Kopiert die Angaben auf Englisch, für Fehlerberichte.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="1021"/>
+        <source>Open Log Folder</source>
+        <translation>Protokollordner öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="218"/>
         <source>Canvas</source>
         <translation>Leinwand</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="217"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="218"/>
         <source>User Interface</source>
         <translation>Benutzeroberfläche</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="218"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="219"/>
         <source>Color Management</source>
         <translation>Farbmanagement</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="218"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="219"/>
         <source>Graphics</source>
         <translation>Grafik</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="218"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="219"/>
         <source>Pen &amp; Tablet</source>
         <translation>Stift &amp; Tablett</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="219"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="220"/>
         <source>Diagnostics</source>
         <translation>Diagnose</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="219"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="220"/>
         <source>Updates</source>
         <translation>Updates</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="266"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="268"/>
         <source>Animations</source>
         <translation>Animationen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="267"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="269"/>
         <source>Translucent windows</source>
         <translation>Transparente Fenster</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="268"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="270"/>
         <source>Scroll beyond the edge of the image (overscroll)</source>
         <translation>Scrollen über den Rand des Bildes (Overscroll)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="270"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="272"/>
         <source>Automatically scroll when drawing at the edge of the window</source>
         <translation>Automatisches Scrollen beim Zeichnen am Rand des Fensters</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="272"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="274"/>
         <source>Automatically select the next visible layer after hiding a layer</source>
         <translation>Wählen Sie die nächste sichtbare Ebene nach dem Ausblenden einer Ebene automatisch aus</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="276"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="278"/>
         <source>Color scheme:</source>
         <translation>Farbschema:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="279"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="281"/>
         <source>Dark</source>
         <translation>Dunkel</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="279"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="281"/>
         <source>Light</source>
         <translation>Hell</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="281"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="283"/>
         <source>“System” follows the light or dark appearance of the desktop.</source>
         <translation>„System“ folgt der hellen oder dunklen Darstellung des Desktops.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="293"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="295"/>
         <source>Accent color:</source>
         <translation>Akzentfarbe:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="317"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="319"/>
         <source>Language:</source>
         <translation>Sprache:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="330"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="332"/>
         <source>Changing the user interface language requires restarting %1.</source>
         <translation>Die Änderung der Sprache der Benutzeroberfläche erfordert einen Neustart von %1.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="345"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="347"/>
         <source>System Integration</source>
         <translation>Systemintegration</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="346"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="348"/>
         <source>This portable edition can register itself with the system: an entry in the applications menu, “Open With” for image files, opening .pdn files with %1 by default, and thumbnails in the file manager. Only your user profile is changed.</source>
         <translation>Diese portable Ausgabe kann sich im System anmelden: Eintrag im Anwendungsmenü, „Öffnen mit“ für Bilddateien, .pdn-Dateien standardmäßig mit %1 öffnen und Vorschaubilder im Dateimanager. Es wird nur das Benutzerprofil geändert.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="356"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="358"/>
         <source>Register with System</source>
         <translation>Im System anmelden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="356"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="358"/>
         <source>Unregister</source>
         <translation>Abmelden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="357"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="359"/>
         <source>✔ Registered</source>
         <translation>✔ Angemeldet</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="364"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="366"/>
         <source>The file could not be written: </source>
         <translation>Die Datei konnte nicht geschrieben werden: </translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="373"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="375"/>
         <source>If the file is moved or replaced by a new version, the registration follows it to the new location after the next start.</source>
         <translation>Wird die Datei verschoben oder durch eine neue Version ersetzt, gilt die Anmeldung nach dem nächsten Start automatisch für den neuen Ort.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="382"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="384"/>
         <source>Draw a shadow around the canvas</source>
         <translation>Zeichne einen Schatten um die Leinwand</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="392"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="394"/>
         <source>Use a custom color for the canvas border</source>
         <translation>Eigene Farbe für den Leinwandrand verwenden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="399"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="401"/>
         <source>Choose the canvas border color</source>
         <translation>Farbe des Leinwandrands wählen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="406"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="408"/>
         <source>Canvas border color</source>
         <translation>Farbe des Leinwandrands</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="422"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="424"/>
         <source>Show transparent areas as</source>
         <translation>Transparente Bereiche anzeigen als</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="423"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="425"/>
         <source>Checkerboard</source>
         <translation>Schachbrett</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="425"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="427"/>
         <source>Checkerboard brightness</source>
         <translation>Helligkeit des Schachbretts</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="436"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="438"/>
         <source>A single color</source>
         <translation>Eine einzelne Farbe</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="441"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="443"/>
         <source>Choose the color for transparent areas</source>
         <translation>Farbe für transparente Bereiche auswählen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="442"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="444"/>
         <source>Color for transparent areas</source>
         <translation>Farbe für transparente Bereiche</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="498"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="500"/>
         <source>You can choose which tool is active when %1 starts, and which default settings the toolbar items should have.</source>
         <translation>Sie können auswählen, welches Werkzeug beim Starten von %1 aktiv ist, und welche Standardeinstellungen die Elemente der Symbolleiste haben sollten.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="502"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="504"/>
         <source>Load from Toolbar</source>
         <translation>Aus der Symbolleiste übernehmen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="52"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="53"/>
         <source>Violet</source>
         <translation>Violett</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="529"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="531"/>
         <source>Default tool:</source>
         <translation>Standardtool:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="54"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="55"/>
         <source>Teal</source>
         <translation>Petrol</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="549"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="551"/>
         <source>Brushes and fills</source>
         <translation>Pinseln und füllen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="550"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="552"/>
         <source>Shape and style</source>
         <translation>Form und Stil</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="551"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="553"/>
         <source>Selection</source>
         <translation>Auswahl</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="552"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="554"/>
         <source>Move pixels</source>
         <translation>Pixel verschieben</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="555"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="557"/>
         <source>Magic wand, paint bucket, and recolor</source>
         <translation>Zauberstab, Farbeimer, und neu färben</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="556"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="558"/>
         <source>Color picker</source>
         <translation>Farbauswahl</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="557"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="559"/>
         <source>Sampling</source>
         <translation>Abtastung</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="56"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="57"/>
         <source>Yellow</source>
         <translation>Gelb</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="57"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="58"/>
         <source>Orange</source>
         <translation>Orange</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="579"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="581"/>
         <source>Use pen pressure</source>
         <translation>Stiftdruck verwenden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="587"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="589"/>
         <source>This enables pressure sensitivity for pens and drawing tablets (Paintbrush, Eraser, Clone Stamp and Recolor: brush width follows pressure). Disabling it may fix compatibility problems.</source>
         <translation>Dies ermöglicht Druckempfindlichkeit für Stifte und Zeichentabletts (Pinsel, Radierer, Kopierstempel und Umfärben: Pinselbreite nach Druck). Durch Deaktivieren können Kompatibilitätsprobleme behoben werden.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="59"/>
-        <source>Pink</source>
-        <translation>Pink</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="596"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="598"/>
         <source>✔ Detected pens or drawing tablets: %1</source>
         <translation>✔ Erkannte Stifte oder Zeichentabletts: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="597"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="599"/>
         <source>⚠ No pens or drawing tablets were detected. (A pen is often only reported on first contact.)</source>
         <translation>⚠ Es wurden keine Stifte oder Zeichentabletts erkannt. (Ein Stift wird oft erst bei der ersten Berührung gemeldet.)</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="60"/>
+        <source>Pink</source>
+        <translation>Pink</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="61"/>
         <source>Slate</source>
         <translation>Schiefergrau</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="609"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="611"/>
         <source>Use hardware acceleration for the user interface and canvas</source>
         <translation>Verwenden Sie die Hardwarebeschleunigung für die Benutzeroberfläche und den Canvas</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="61"/>
-        <source>System</source>
-        <translation>System</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="614"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="616"/>
         <source>Not available yet: %1 currently renders the canvas, tools, adjustments and effects on the CPU.</source>
         <translation>Noch nicht verfügbar: %1 zeichnet Leinwand, Werkzeuge, Korrekturen und Effekte derzeit auf dem Prozessor.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="618"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="62"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="620"/>
         <source>Rendering device</source>
         <translation>Rendering-Gerät</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="619"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="621"/>
         <source>CPU with %1 threads (graphics system: %2)</source>
         <translation>Prozessor mit %1 Threads (Grafiksystem: %2)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="639"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="641"/>
         <source>This AppImage updates itself: after you agree, it downloads the new version, checks its signature and replaces its own file.</source>
         <translation>Dieses AppImage aktualisiert sich selbst: Nach Ihrer Zustimmung lädt es die neue Version herunter, prüft ihre Signatur und ersetzt seine eigene Datei.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="644"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="646"/>
         <source>%1 was installed with your package manager, which also installs its updates. %1 only tells you when a new version is out.</source>
         <translation>%1 wurde mit Ihrer Paketverwaltung installiert, die auch die Updates installiert. %1 teilt Ihnen nur mit, wenn eine neue Version erschienen ist.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="645"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="647"/>
         <source>%1 was installed with your package manager, which also installs its updates (for example with “%2”). %1 only tells you when a new version is out.</source>
         <translation>%1 wurde mit Ihrer Paketverwaltung installiert, die auch die Updates installiert (zum Beispiel mit „%2“). %1 teilt Ihnen nur mit, wenn eine neue Version erschienen ist.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="650"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="652"/>
         <source>This portable edition tells you when a new version is out; you download it from the release page.</source>
         <translation>Diese portable Ausgabe teilt Ihnen mit, wenn eine neue Version erschienen ist; Sie laden sie von der Release-Seite herunter.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="653"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="655"/>
         <source>This is a build of its own (version %1): it does not look for updates by itself. Install a release or nightly build to get updates.</source>
         <translation>Dies ist ein eigener Build (Version %1): Er sucht nicht von selbst nach Updates. Installieren Sie ein Release oder einen Nightly-Build, um Updates zu erhalten.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="660"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="662"/>
         <source>Check for updates automatically</source>
         <translation>Automatisch nach Updates suchen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="670"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="672"/>
         <source>Channel:</source>
         <translation>Kanal:</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="673"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="675"/>
         <source>Nightly</source>
         <translation>Nightly</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="673"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="675"/>
         <source>Release</source>
         <translation>Release</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="682"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="684"/>
         <source>Release: stable versions for everyday use. Nightly: a daily build with the newest features and possibly new bugs. A switch to Release takes effect with the first release that is newer than this build.</source>
         <translation>Release: stabile Versionen für den Alltag. Nightly: ein täglicher Build mit den neuesten Funktionen und möglicherweise neuen Fehlern. Ein Wechsel zu Release wirkt ab dem ersten Release, das neuer als dieser Build ist.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="687"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="689"/>
         <source>Check Now</source>
         <translation>Jetzt suchen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="689"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="691"/>
         <source>Show Update</source>
         <translation>Update anzeigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="708"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="710"/>
         <source>Checking for updates …</source>
         <translation>Suche nach Updates …</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="711"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="713"/>
         <source>✔ %1 is up to date.</source>
         <translation>✔ %1 ist auf dem neuesten Stand.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="715"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="717"/>
         <source>Version %1 is available.</source>
         <translation>Version %1 ist verfügbar.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="718"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="720"/>
         <source>The update is installed and runs from the next start of %1.</source>
         <translation>Das Update ist installiert und läuft ab dem nächsten Start von %1.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="725"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="727"/>
         <source>Last checked: %1</source>
         <translation>Zuletzt gesucht: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="726"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="728"/>
         <source>Not checked yet.</source>
         <translation>Noch nicht gesucht.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="747"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="749"/>
         <source>To look for updates, %1 downloads a small file from the GitHub release page of the channel. Nothing about you or your images is sent.</source>
         <translation>Für die Suche nach Updates lädt %1 eine kleine Datei von der GitHub-Release-Seite des Kanals. Dabei wird nichts über Sie oder Ihre Bilder gesendet.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="760"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="765"/>
+        <source>Plugins add effects, file formats, tools and more to %1. They run inside %1 with your rights: only install plugins from sources you trust.</source>
+        <translation>Plugins ergänzen %1 um Effekte, Dateiformate, Werkzeuge und mehr. Sie laufen in %1 mit Ihren Rechten: Installieren Sie nur Plugins aus Quellen, denen Sie vertrauen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="771"/>
+        <source>Changes take effect when %1 is started again.</source>
+        <translation>Änderungen werden beim nächsten Start von %1 wirksam.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="786"/>
+        <source>No plugins are installed. Put a plugin into the plugin folder and start %1 again.</source>
+        <translation>Es sind keine Plugins installiert. Legen Sie ein Plugin in den Plugin-Ordner und starten Sie %1 neu.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="827"/>
+        <source>installed for all users</source>
+        <translation>für alle Benutzer installiert</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="827"/>
+        <source>installed for you</source>
+        <translation>für Sie installiert</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="842"/>
+        <source>⚠ Uses %1, which is deprecated and can be removed after the next stable release.</source>
+        <translation>⚠ Verwendet %1, das abgekündigt ist und nach dem nächsten stabilen Release entfernt werden kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="844"/>
+        <source>⚠ Uses %1, which is deprecated and can be removed after %2 more stable releases.</source>
+        <translation>⚠ Verwendet %1, das abgekündigt ist und nach %2 weiteren stabilen Releases entfernt werden kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="848"/>
+        <source>⚠ Uses %1, which is deprecated and will be removed in a coming version.</source>
+        <translation>⚠ Verwendet %1, das abgekündigt ist und in einer kommenden Version entfernt wird.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="851"/>
+        <source>Use %1 instead.</source>
+        <translation>Verwenden Sie stattdessen %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="853"/>
+        <source>The author of the plugin should update it.</source>
+        <translation>Der Autor des Plugins sollte es aktualisieren.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="857"/>
+        <source>Turned on</source>
+        <translation>Eingeschaltet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="875"/>
+        <source>Open Plugin Folder</source>
+        <translation>Plugin-Ordner öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="894"/>
         <source>Use image color profiles for display</source>
         <translation>Farbprofile von Bildern bei der Anzeige berücksichtigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="768"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="902"/>
         <source>For display, images are converted from their color profile (embedded, otherwise sRGB) to the screen profile assigned in the system (colord). The image data stays unchanged, and the profile is embedded again when saving.</source>
         <translation>Bilder werden für die Anzeige aus ihrem Farbprofil (eingebettet, sonst sRGB) in das Profil des Bildschirms umgerechnet, das im System zugewiesen ist (colord). Die Bilddaten bleiben unverändert, und das Profil wird beim Speichern wieder eingebettet.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="771"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="905"/>
         <source>Status</source>
         <translation>Status</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="773"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="907"/>
         <source>The active image has no embedded color profile (sRGB).</source>
         <translation>Das aktive Bild hat kein eingebettetes Farbprofil (sRGB).</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="774"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="908"/>
         <source>Color profile of the active image: %1</source>
         <translation>Farbprofil des aktiven Bildes: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="779"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="913"/>
         <source>Screen color profile: %1</source>
         <translation>Farbprofil des Bildschirms: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="781"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="915"/>
         <source>Screen color profile: %1 – %2</source>
         <translation>Farbprofil des Bildschirms: %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="783"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="917"/>
         <source>No color profile is assigned to the screen; %1 assumes sRGB. A profile can be assigned in the system settings under “Color”.</source>
         <translation>Dem Bildschirm ist kein Farbprofil zugewiesen; %1 nimmt sRGB an. Ein Profil lässt sich in den Systemeinstellungen unter „Farben“ zuweisen.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="787"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="921"/>
         <source>HDR and wide color gamut displays are not supported.</source>
         <translation>HDR und erweiterter Farbraum der Anzeige werden nicht unterstützt.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="808"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="942"/>
         <source>No</source>
         <translation>Nein</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="808"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="942"/>
         <source>Yes</source>
         <translation>Ja</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="811"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="945"/>
         <source>Display profile</source>
         <translation>Bildschirmprofil</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="811"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="945"/>
         <source>sRGB (assumed)</source>
         <translation>sRGB (angenommen)</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="815"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="949"/>
         <source>unsupported</source>
         <translation>nicht unterstützt</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="822"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="956"/>
         <source>Application</source>
         <translation>Programm</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="823"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="957"/>
         <source>Version</source>
         <translation>Version</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="825"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="959"/>
         <source>Qt version</source>
         <translation>Qt-Version</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="826"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="960"/>
         <source>Install type</source>
         <translation>Installationsart</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="826"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="960"/>
         <source>Installed</source>
         <translation>Installiert</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="826"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="960"/>
         <source>Portable</source>
         <translation>Portabel</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="827"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="961"/>
         <source>Application directory</source>
         <translation>Programmordner</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="827"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="961"/>
         <source>Current directory</source>
         <translation>Arbeitsordner</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="829"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="963"/>
         <source>Current date and time</source>
         <translation>Datum und Uhrzeit</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="831"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="965"/>
         <source>Operating system</source>
         <translation>Betriebssystem</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="832"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="966"/>
         <source>Kernel</source>
         <translation>Kernel</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="833"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="967"/>
         <source>CPU architecture</source>
         <translation>CPU-Architektur</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="834"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="968"/>
         <source>CPU threads</source>
         <translation>CPU-Threads</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="835"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="969"/>
         <source>Display and settings</source>
         <translation>Anzeige und Einstellungen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="836"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="970"/>
         <source>Language</source>
         <translation>Sprache</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="836"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="970"/>
         <source>Platform</source>
         <translation>Plattform</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="837"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="971"/>
         <source>UI Scaling</source>
         <translation>Skalierung der Oberfläche</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="838"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="972"/>
         <source>Color scheme</source>
         <translation>Farbschema</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="839"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="973"/>
         <source>Translucent Windows</source>
         <translation>Durchscheinende Fenster</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="840"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="974"/>
         <source>Pen pressure</source>
         <translation>Stiftdruck</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="841"/>
+        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="975"/>
         <source>Color management</source>
         <translation>Farbmanagement</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="883"/>
-        <source>Copy to Clipboard</source>
-        <translation>In die Zwischenablage kopieren</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="885"/>
-        <source>Copies the information in English, for bug reports.</source>
-        <translation>Kopiert die Angaben auf Englisch, für Fehlerberichte.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="887"/>
-        <source>Open Log Folder</source>
-        <translation>Protokollordner öffnen</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/Shell.cpp" line="1079"/>

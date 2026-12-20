@@ -185,3 +185,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Zenolith is free software under the [GNU General Public License 3.0 or later](LICENSE). The icons
 are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Plugins may use any license: the plugin SDK in [`sdk/`](sdk/) is under the MIT license, and the
+[plugin exception](PLUGIN-EXCEPTION.md) allows Zenolith to load plugins that use only that SDK.

@@ -77,6 +77,15 @@ what comes next in the [roadmap](https://github.com/dotnomi/zenolith/wiki/Roadma
 Until the first stable release, Zenolith comes as **nightly builds**, built from every change on
 `main`. All packages are available for PCs (x86_64) and ARM 64-bit.
 
+**Quickest way:** one command installs Zenolith the way that suits your distribution, and later
+updates or removes it. It asks which channel and version you want:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dotnomi/zenolith/main/packaging/install.sh | sh
+```
+
+Or set it up yourself:
+
 **Ubuntu 24.04 and newer, Zorin OS 18, Linux Mint 22** (updates with the system):
 
 ```bash

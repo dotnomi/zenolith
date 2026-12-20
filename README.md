@@ -53,8 +53,8 @@ layers, selections, adjustments, effects and `.pdn` files.
 Zenolith is in early development and has no stable release yet. This is what you can already do
 with the current nightly build:
 
-- **Open and save your images** as PNG, JPEG, WebP, GIF, TIFF, BMP, TGA, DDS or Paint.NET `.pdn`
-  with all layers. Color profiles and photo metadata stay intact.
+- **Open and save your images** as PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, JPEG XR, GIF, TIFF,
+  BMP, TGA, DDS or Paint.NET `.pdn` with all layers. Color profiles and photo metadata stay intact.
 - **Work in layers** with blend modes, opacity and several images open side by side in tabs.
 - **Paint and draw** with brush, pencil, eraser, fill, gradients, lines, curves, shapes and text,
   with pen pressure on drawing tablets.
@@ -132,7 +132,7 @@ explains every way in detail.
 On Ubuntu 24.04 and derivatives, the system packages are enough:
 
 ```bash
-sudo apt install cmake ninja-build g++ pkgconf qt6-base-dev libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev
+sudo apt install cmake ninja-build g++ pkgconf qt6-base-dev libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev libheif-dev libjxl-dev libjxr-dev
 ```
 
 Build, test and run:

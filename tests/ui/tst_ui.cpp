@@ -2154,8 +2154,8 @@ private slots:
         // All formats: dialog opens, preview succeeds with default values
         auto photo = core::Document::createBlank({96, 64});
         for (const auto& t : registry.all()) {
-            if (t->saveOptions().empty()) {
-                continue;
+            if (t->saveOptions().empty() || !t->info().canSave) {
+                continue; // without an encoder (HEIC without x265) the dialog is never offered
             }
             SaveOptionsDialog d(*t, *photo, {}, nullptr);
             QVERIFY2(d.waitForPreview(), t->info().id.c_str());

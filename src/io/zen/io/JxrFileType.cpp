@@ -169,6 +169,7 @@ public:
                 meta.iccProfile.clear();
             }
         }
+#ifdef ZEN_JXR_READS_XMP
         size = 0;
         if (!Failed(PKImageDecode_GetXMPMetadata_WMP(decoder, nullptr, &size)) && size > 0) {
             std::vector<std::uint8_t> xmp(size);
@@ -179,6 +180,7 @@ public:
                 }
             }
         }
+#endif
         return documentFromPixels({width, height}, std::move(pixels), dpiX > 0 ? dpiX : 96, dpiY > 0 ? dpiY : 96,
                                   std::move(meta));
     }

@@ -63,4 +63,15 @@ if(JXL_FOUND)
 endif()
 if(JXR_FOUND)
     target_sources(zen_io PRIVATE zen/io/JxrFileType.cpp)
+    # Older jxrlib releases (Fedora 43) cannot read XMP: the image then opens without it.
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_LIBRARIES PkgConfig::JXR)
+    check_cxx_source_compiles([[
+        #include <JXRGlue.h>
+        int main() { U32 size = 0; return PKImageDecode_GetXMPMetadata_WMP(nullptr, nullptr, &size); }
+    ]] ZEN_JXR_READS_XMP)
+    unset(CMAKE_REQUIRED_LIBRARIES)
+    if(ZEN_JXR_READS_XMP)
+        target_compile_definitions(zen_io PRIVATE ZEN_JXR_READS_XMP)
+    endif()
 endif()

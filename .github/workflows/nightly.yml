@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Nightly: after every push/merge to main, once CI is green. Publishes the packages as a release
+# Nightly: once a day, from the newest commit of main whose CI run is green, and only if it differs
+# from the last nightly build (also by hand: Actions → Nightly → Run workflow). Publishes the packages as a release
 # of their own in the repository <owner>/zenolith-nightly, so that the releases of this repository
 # show only real versions. Nightly builds have no version number: they are named after the commit
 # of main (nightly-<commit>), and every one stays available for download.
@@ -13,27 +14,22 @@
 name: Nightly
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  schedule:
+    - cron: '17 3 * * *' # 03:17 UTC; not on the full hour, when GitHub starts the most schedules
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # CI results of the commits
 
-# One run per commit; runs for different commits may overlap (each publishes its own release).
+# One nightly run at a time; a second one waits.
 concurrency:
-  group: nightly-${{ github.event.workflow_run.head_sha || github.sha }}
+  group: nightly
 
 jobs:
   prepare:
-    # Only green runs from pushes to main of this repository (no pull requests from forks).
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+    # Schedules also run in forks; only this repository has the secrets.
+    if: github.repository_owner == 'dotnomi'
     runs-on: ubuntu-24.04
     outputs:
       ref: ${{ steps.meta.outputs.ref }}
@@ -41,15 +37,30 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
       build: ${{ steps.changes.outputs.build }}
     steps:
-      - id: meta
-        run: |
-          echo "ref=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
-          echo "suffix=-nightly" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@v7
         with:
-          ref: ${{ steps.meta.outputs.ref }}
+          ref: main
           fetch-depth: 0
+
+      # The newest commit of main whose CI run (on the push to main) succeeded.
+      - id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --branch main --event push \
+                    --status success --limit 50 --json headSha -q '.[].headSha')
+          ref=""
+          for commit in $(git rev-list --first-parent -n 50 HEAD); do
+            if grep -qx "$commit" <<< "$green"; then ref=$commit; break; fi
+          done
+          if [[ -z $ref ]]; then
+            echo "::error::No commit among the last 50 of main has a green CI run"
+            exit 1
+          fi
+          [[ $ref == "$(git rev-parse HEAD)" ]] || echo "Newest green commit: ${ref::7} (newer ones have no green CI run yet)" | tee -a "$GITHUB_STEP_SUMMARY"
+          git checkout -q "$ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "suffix=-nightly" >> "$GITHUB_OUTPUT"
 
       # Releases are named nightly-<commit time in UTC>-<commit>, so that they sort by time.
       # (The number in the version starts again after every release.)
@@ -77,6 +88,9 @@ jobs:
           last=${last##*-} # commit at the end of nightly-<time>-<commit>
           if [[ $MANUAL == true ]]; then
             echo "Started by hand: building."
+          elif [[ $last == "${REF::7}" ]]; then
+            build=false
+            echo "Nightly build $last is already the newest green commit: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
           elif [[ -z $last ]] || ! git merge-base --is-ancestor "$last" "$REF" 2>/dev/null; then
             echo "No earlier nightly build found on this branch: building."
           else

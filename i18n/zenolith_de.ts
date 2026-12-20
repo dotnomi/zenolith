@@ -4948,8 +4948,8 @@ Sie können das jederzeit unter Einstellungen ▸ Updates ändern.</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="682"/>
-        <source>Release: stable versions for everyday use. Nightly: a build of every change, with the newest features and possibly new bugs. A switch to Release takes effect with the first release that is newer than this build.</source>
-        <translation>Release: stabile Versionen für den Alltag. Nightly: ein Build jeder Änderung, mit den neuesten Funktionen und möglicherweise neuen Fehlern. Ein Wechsel zu Release wirkt ab dem ersten Release, das neuer als dieser Build ist.</translation>
+        <source>Release: stable versions for everyday use. Nightly: a daily build with the newest features and possibly new bugs. A switch to Release takes effect with the first release that is newer than this build.</source>
+        <translation>Release: stabile Versionen für den Alltag. Nightly: ein täglicher Build mit den neuesten Funktionen und möglicherweise neuen Fehlern. Ein Wechsel zu Release wirkt ab dem ersten Release, das neuer als dieser Build ist.</translation>
     </message>
     <message>
         <location filename="../src/ui/zen/ui/SettingsDialog.cpp" line="687"/>

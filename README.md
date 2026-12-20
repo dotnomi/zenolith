@@ -74,8 +74,8 @@ what comes next in the [roadmap](https://github.com/dotnomi/zenolith/wiki/Roadma
 
 ## Install
 
-Until the first stable release, Zenolith comes as **nightly builds**, built from every change on
-`main`. All packages are available for PCs (x86_64) and ARM 64-bit.
+Until the first stable release, Zenolith comes as **nightly builds**, built once a day from
+the newest state of `main`. All packages are available for PCs (x86_64) and ARM 64-bit.
 
 **Quickest way:** one command installs Zenolith the way that suits your distribution, and later
 updates or removes it. It asks which channel and version you want:

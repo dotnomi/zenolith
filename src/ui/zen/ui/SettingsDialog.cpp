@@ -679,7 +679,7 @@ QWidget* SettingsDialog::buildUpdatesPage() {
     channelRow->addWidget(channel);
     channelRow->addStretch(1);
     v->addLayout(channelRow);
-    v->addWidget(note(tx("Release: stable versions for everyday use. Nightly: a build of every change, with the newest features and possibly new bugs. A switch to Release takes effect with the first release that is newer than this build."),
+    v->addWidget(note(tx("Release: stable versions for everyday use. Nightly: a daily build with the newest features and possibly new bugs. A switch to Release takes effect with the first release that is newer than this build."),
                       page));
     v->addSpacing(6);
 

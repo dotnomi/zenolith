@@ -23,6 +23,17 @@ add_custom_command(
     COMMENT "Generating changelog"
     VERBATIM)
 
+# Updates: where the manifests of the channels are, and the keys that sign them
+# (packaging/update-signing-keys.txt, tools/scripts/update_manifest.py)
+set(ZEN_UPDATE_URL_RELEASE "${ZEN_HOMEPAGE}/releases/latest/download" CACHE STRING
+    "Folder of update.json for the release channel (empty = no update check)")
+set(ZEN_UPDATE_URL_NIGHTLY "${ZEN_HOMEPAGE}-nightly/releases/latest/download" CACHE STRING
+    "Folder of update.json for the nightly channel (empty = no update check)")
+set(update_keys_file "${PROJECT_SOURCE_DIR}/packaging/update-signing-keys.txt")
+file(STRINGS "${update_keys_file}" update_keys REGEX "^[A-Za-z0-9+/]+=*$")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${update_keys_file}")
+list(JOIN update_keys "\", \"" ZEN_UPDATE_KEYS)
+set(ZEN_UPDATE_KEYS "\"${ZEN_UPDATE_KEYS}\"")
 configure_file(zen/ui/BuildInfo.h.in "${ZEN_UI_GENERATED}/zen/ui/BuildInfo.h" @ONLY)
 
 add_library(zen_ui STATIC
@@ -50,11 +61,13 @@ add_library(zen_ui STATIC
     zen/ui/DesktopIntegration.cpp zen/ui/DesktopIntegration.h
     zen/ui/Recovery.cpp zen/ui/Recovery.h
     zen/ui/DisplayProfile.cpp zen/ui/DisplayProfile.h
+    zen/ui/Update.cpp zen/ui/Update.h
+    zen/ui/UpdateDialog.cpp zen/ui/UpdateDialog.h
     zen/ui/WhatsNew.cpp zen/ui/WhatsNew.h
     zen/ui/Widgets.cpp zen/ui/Widgets.h
 )
 find_package(ZLIB REQUIRED)
-target_link_libraries(zen_ui PRIVATE ZLIB::ZLIB ${CMAKE_DL_LIBS})
+target_link_libraries(zen_ui PRIVATE ZLIB::ZLIB OpenSSL::Crypto ${CMAKE_DL_LIBS})
 target_include_directories(zen_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${ZEN_UI_GENERATED})
 target_link_libraries(zen_ui PUBLIC zen_effects zen_render zen_io zen_tools zen_core Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::DBus)
 zen_configure_target(zen_ui)

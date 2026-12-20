@@ -185,6 +185,10 @@ AppSettings AppSettings::load() {
     s.endGroup();
     a.tabletPressure = readBool(s, QStringLiteral("tablet/pressure"), d.tabletPressure);
     a.colorManagement = readBool(s, QStringLiteral("color/manage"), d.colorManagement);
+    if (s.contains(QStringLiteral("updates/check"))) {
+        a.checkForUpdates = readBool(s, QStringLiteral("updates/check"), false);
+    }
+    a.updateChannel = channelFromId(s.value(QStringLiteral("updates/channel")).toString()).value_or(d.updateChannel);
     return a;
 }
 
@@ -217,6 +221,17 @@ void AppSettings::save() const {
     s.endGroup();
     s.setValue(QStringLiteral("tablet/pressure"), tabletPressure);
     s.setValue(QStringLiteral("color/manage"), colorManagement);
+    if (checkForUpdates) {
+        s.setValue(QStringLiteral("updates/check"), *checkForUpdates);
+    } else {
+        s.remove(QStringLiteral("updates/check"));
+    }
+    // Only a channel other than the one of this build is stored: the default follows the build.
+    if (updateChannel != buildChannel()) {
+        s.setValue(QStringLiteral("updates/channel"), channelId(updateChannel));
+    } else {
+        s.remove(QStringLiteral("updates/channel"));
+    }
 }
 
 // --- Portal ----------------------------------------------------------------------------------

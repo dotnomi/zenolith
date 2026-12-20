@@ -39,6 +39,8 @@ qt_standard_project_setup()
 
 find_package(PNG REQUIRED)
 find_package(JPEG REQUIRED)
+# OpenSSL: Ed25519 signatures of the update manifests (zen/ui/Update.h)
+find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # Version YEAR.MONTH.NUMBER (tools/scripts/version.py): month of the commit and count of commits,

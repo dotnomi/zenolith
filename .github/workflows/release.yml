@@ -85,6 +85,14 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
 
+      # update.json + signature: how installed AppImages find and check this release
+      # (tools/scripts/update_manifest.py)
+      - name: Update manifest
+        env:
+          ZENOLITH_UPDATE_KEY: ${{ secrets.ZENOLITH_UPDATE_KEY }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: tools/scripts/sign-update.sh release "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "v$VERSION" dist
+
       - name: Release page from changelog/
         env:
           VERSION: ${{ needs.check.outputs.version }}

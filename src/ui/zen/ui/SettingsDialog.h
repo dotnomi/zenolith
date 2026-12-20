@@ -5,6 +5,7 @@
 
 #include <zen/ui/Dialogs.h>
 #include <zen/ui/Settings.h>
+#include <zen/ui/Update.h>
 
 #include <functional>
 
@@ -31,12 +32,16 @@ public:
         std::function<QString()> imageProfile;
         /// Color profile of the display (colord).
         std::function<DisplayProfile()> displayProfile;
+        /// Updates page: state of the update check (may be null), "Check Now" and "Show Update".
+        Updater* updater = nullptr;
+        std::function<void(UpdateChannel)> checkForUpdates;
+        std::function<void()> showUpdate;
     };
 
     SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget* parent);
 
     [[nodiscard]] const AppSettings& settings() const { return m_settings; }
-    /// Select a page (0 = User Interface … 6 = Diagnostics).
+    /// Select a page (0 = User Interface … 6 = Updates, 7 = Diagnostics).
     void setPage(int index);
     [[nodiscard]] int pageCount() const;
     /// Text of the diagnostics page (for "Copy to Clipboard").
@@ -50,6 +55,7 @@ private:
     QWidget* buildPenPage();
     QWidget* buildGraphicsPage();
     QWidget* buildColorPage();
+    QWidget* buildUpdatesPage();
     QWidget* buildDiagnosticsPage();
     void rebuildToolsPage();
     void changed();

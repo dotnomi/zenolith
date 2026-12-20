@@ -4,6 +4,7 @@
 
 #include <zen/tools/Tool.h>
 #include <zen/ui/Theme.h>
+#include <zen/ui/Update.h>
 
 #include <QColor>
 #include <QString>
@@ -55,6 +56,12 @@ struct AppSettings {
 
     // Color management
     bool colorManagement = true;
+
+    // Updates (zen/ui/Update.h)
+    /// Look for updates once a day. nullopt = not asked yet: the program asks once before it
+    /// goes online for the first time.
+    std::optional<bool> checkForUpdates;
+    UpdateChannel updateChannel = buildChannel();
 
     [[nodiscard]] static AppSettings load();
     void save() const;

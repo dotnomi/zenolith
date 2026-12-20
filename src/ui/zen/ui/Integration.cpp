@@ -307,6 +307,14 @@ bool SingleInstance::forward(const QStringList& files) const {
     return socket.readAll().startsWith("ok");
 }
 
+void SingleInstance::stop() {
+    if (m_server) {
+        m_server->close();
+        delete m_server;
+        m_server = nullptr;
+    }
+}
+
 bool SingleInstance::listen() {
     if (m_server) {
         return true;

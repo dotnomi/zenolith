@@ -35,7 +35,7 @@ jobs:
             cmake ninja-build g++ clang python3 pkgconf \
             qt6-base-dev qt6-base-dev-tools libgl-dev \
             libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev \
-            libheif-dev libjxl-dev libjxr-dev \
+            libheif-dev libjxl-dev libjxr-dev libssl-dev \
             libheif-plugin-libde265 libheif-plugin-dav1d libheif-plugin-aomenc libheif-plugin-x265
 
       - name: Configure

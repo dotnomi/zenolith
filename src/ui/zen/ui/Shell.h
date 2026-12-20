@@ -15,6 +15,7 @@
 class QHBoxLayout;
 class QLabel;
 class QMenuBar;
+class QPushButton;
 class QScrollArea;
 class QSlider;
 
@@ -48,6 +49,11 @@ public:
     void setDocumentTitle(const QString& name, bool modified);
     [[nodiscard]] QMenuBar* menuBar() const { return m_menuBar; }
     void updateWindowState();
+    /// Shows the update button for `version`; empty = hide it.
+    void setUpdateVersion(const QString& version);
+
+signals:
+    void updateClicked();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -58,6 +64,7 @@ private:
     bool m_csd;
     QMenuBar* m_menuBar;
     QWidget* m_rightGroup;
+    QPushButton* m_update = nullptr;
     IconButton* m_maximize = nullptr;
     QString m_documentName;
     bool m_modified = false;

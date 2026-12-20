@@ -33,6 +33,8 @@ public:
     [[nodiscard]] bool forward(const QStringList& files) const;
     /// From now on accept requests itself.
     bool listen();
+    /// Stop accepting requests (before a new version of the program starts).
+    void stop();
     [[nodiscard]] QString socketName() const { return m_name; }
 
 signals:

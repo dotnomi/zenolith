@@ -26,6 +26,7 @@
 #include <zen/ui/Panels.h>
 #include <zen/ui/Recovery.h>
 #include <zen/ui/FieldWidgets.h>
+#include <zen/ui/UpdateDialog.h>
 #include <zen/ui/WhatsNew.h>
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
@@ -67,6 +68,9 @@
 #include <QToolTip>
 #include <QAbstractItemView>
 #include <QSettings>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QCryptographicHash>
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QPushButton>
@@ -88,6 +92,8 @@
 
 #include <set>
 
+#include <openssl/evp.h>
+
 using namespace zen;
 using namespace zen::ui;
 
@@ -100,6 +106,36 @@ void maybeSaveShot(QWidget& widget, const QString& name) {
         widget.grab().save(QDir(dir).filePath(name + QStringLiteral(".png")));
     }
 }
+
+/// Signs update manifests for the test (Ed25519, OpenSSL).
+struct UpdateTestKey {
+    EVP_PKEY* key = nullptr;
+    UpdateTestKey() {
+        EVP_PKEY_CTX* ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, nullptr);
+        EVP_PKEY_keygen_init(ctx);
+        EVP_PKEY_keygen(ctx, &key);
+        EVP_PKEY_CTX_free(ctx);
+    }
+    ~UpdateTestKey() { EVP_PKEY_free(key); }
+    UpdateTestKey(const UpdateTestKey&) = delete;
+    UpdateTestKey& operator=(const UpdateTestKey&) = delete;
+    [[nodiscard]] QByteArray publicKey() const {
+        QByteArray raw(32, '\0');
+        size_t size = 32;
+        EVP_PKEY_get_raw_public_key(key, reinterpret_cast<unsigned char*>(raw.data()), &size);
+        return raw;
+    }
+    [[nodiscard]] QByteArray sign(const QByteArray& data) const {
+        QByteArray signature(64, '\0');
+        size_t size = 64;
+        EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+        EVP_DigestSignInit(ctx, nullptr, nullptr, nullptr, key);
+        EVP_DigestSign(ctx, reinterpret_cast<unsigned char*>(signature.data()), &size,
+                       reinterpret_cast<const unsigned char*>(data.constData()), size_t(data.size()));
+        EVP_MD_CTX_free(ctx);
+        return signature;
+    }
+};
 
 QAction* findMenu(QMenuBar* bar, const QString& title) {
     for (QAction* a : bar->actions()) {
@@ -2297,6 +2333,81 @@ private slots:
         QCOMPARE(w.document()->layer(0).surface.pixel(3, 3), core::ColorBgra::fromRgba(0, 255, 0));
     }
 
+    void updateAvailable() {
+        // A signed manifest in a local folder with a newer AppImage for this computer
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        UpdateTestKey key;
+        const QByteArray content = QByteArray("new AppImage\n").repeated(5000);
+        const QString file = dir.filePath(QStringLiteral("Zenolith-new.AppImage"));
+        {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(content);
+        }
+        const QString arch = QSysInfo::currentCpuArchitecture() == QLatin1String("arm64")
+                                 ? QStringLiteral("aarch64")
+                                 : QSysInfo::currentCpuArchitecture();
+        const QJsonObject entry{{QStringLiteral("name"), QStringLiteral("Zenolith-new.AppImage")},
+                                {QStringLiteral("url"), QUrl::fromLocalFile(file).toString()},
+                                {QStringLiteral("size"), double(content.size())},
+                                {QStringLiteral("sha256"), QString::fromLatin1(QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex())}};
+        const QByteArray json = QJsonDocument(QJsonObject{
+                                                  {QStringLiteral("format"), 1},
+                                                  {QStringLiteral("channel"), QStringLiteral("release")},
+                                                  {QStringLiteral("version"), QStringLiteral("2026.12.40")},
+                                                  {QStringLiteral("commit"), QString(40, u'b')},
+                                                  {QStringLiteral("published"), QStringLiteral("2026-12-20T12:00:00Z")},
+                                                  {QStringLiteral("page"), QStringLiteral("https://github.com/dotnomi/zenolith/releases")},
+                                                  {QStringLiteral("files"), QJsonObject{{QStringLiteral("appimage-") + arch, entry}}},
+                                              })
+                                    .toJson();
+        for (const auto& [name, data] : {std::pair{QStringLiteral("update.json"), json},
+                                         std::pair{QStringLiteral("update.json.sig"), key.sign(json)}}) {
+            QFile f(dir.filePath(name));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(data);
+        }
+        qputenv("ZEN_UPDATE_URL", QUrl::fromLocalFile(dir.path()).toString().toUtf8());
+        qputenv("ZEN_UPDATE_CURRENT_VERSION", "2026.12.39");
+        QSettings().setValue(QStringLiteral("updates/notified"), QStringLiteral("2026.12.40")); // no notice
+        MainWindow w({true});
+        w.resize(1280, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto* button = w.findChild<QPushButton*>(QStringLiteral("updateButton"));
+        QVERIFY(button);
+        QVERIFY(!button->isVisible());
+        w.updater()->check(UpdateChannel::Release, {key.publicKey()});
+        QTRY_COMPARE(w.updater()->state(), Updater::State::Available);
+        QVERIFY(button->isVisible()); // title bar
+        maybeSaveShot(w, QStringLiteral("mainwindow-update-available"));
+
+        // The dialog replaces the AppImage and offers the restart
+        const QString target = dir.filePath(QStringLiteral("Zenolith.AppImage"));
+        {
+            QFile f(target);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("old");
+        }
+        UpdateDialog dialog(*w.updater(), target, &w);
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        maybeSaveShot(dialog, QStringLiteral("dialog-update"));
+        auto* restart = dialog.findChild<QPushButton*>(QStringLiteral("updateRestart"));
+        QVERIFY(!restart->isVisible());
+        dialog.findChild<QPushButton*>(QStringLiteral("updateInstall"))->click();
+        QTRY_COMPARE(w.updater()->state(), Updater::State::Installed);
+        QVERIFY(restart->isVisible());
+        maybeSaveShot(dialog, QStringLiteral("dialog-update-installed"));
+        QFile installed(target);
+        QVERIFY(installed.open(QIODevice::ReadOnly));
+        QCOMPARE(installed.readAll(), content);
+        dialog.reject();
+        qunsetenv("ZEN_UPDATE_URL");
+        qunsetenv("ZEN_UPDATE_CURRENT_VERSION");
+    }
+
     void settingsDialog() {
         MainWindow w({true});
         w.resize(1280, 800);
@@ -2309,7 +2420,7 @@ private slots:
             QTRY_VERIFY((modal = QApplication::activeModalWidget()) != nullptr);
             auto* dialog = qobject_cast<SettingsDialog*>(modal);
             QVERIFY(dialog);
-            QCOMPARE(dialog->pageCount(), 7);
+            QCOMPARE(dialog->pageCount(), 8);
             for (int i = 0; i < dialog->pageCount(); ++i) {
                 dialog->setPage(i);
                 QApplication::processEvents();
@@ -2348,6 +2459,17 @@ private slots:
             dialog->findChild<QPushButton*>(QStringLiteral("takeFromToolbar"))->click();
             QCOMPARE(dialog->settings().toolDefaults.brushWidth, 17);
             QCOMPARE(dialog->settings().defaultTool, QStringLiteral("eraser"));
+            // Updates: channel and automatic check are saved (no check runs: the program did not
+            // start its update checks)
+            dialog->setPage(6);
+            auto* channel = dialog->findChild<QComboBox*>(QStringLiteral("updateChannel"));
+            QVERIFY(channel);
+            QCOMPARE(channel->count(), 2);
+            channel->setCurrentIndex(1);
+            QCOMPARE(dialog->settings().updateChannel, UpdateChannel::Nightly);
+            dialog->findChild<QCheckBox*>(QStringLiteral("checkForUpdates"))->setChecked(true);
+            QCOMPARE(w.updater()->state(), Updater::State::Idle);
+            QVERIFY(!dialog->findChild<QPushButton*>(QStringLiteral("showUpdate"))->isVisible());
             // Diagnostics
             QVERIFY(dialog->diagnosticsText().contains(QStringLiteral("Application")));
             dialog->accept();
@@ -2358,6 +2480,8 @@ private slots:
         QVERIFY(!saved.canvasShadow);
         QCOMPARE(saved.colorScheme, ColorScheme::Light);
         QCOMPARE(saved.accent, QStringLiteral("green"));
+        QCOMPARE(saved.updateChannel, UpdateChannel::Nightly);
+        QCOMPARE(saved.checkForUpdates, std::optional<bool>(true));
         QCOMPARE(saved.toolDefaults.brushWidth, 17);
         QCOMPARE(saved.defaultTool, QStringLiteral("eraser"));
         {

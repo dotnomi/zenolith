@@ -132,6 +132,17 @@ public:
     [[nodiscard]] RecoveryStore* recovery() const { return m_recovery.get(); }
     static constexpr int kAutosaveDelayMs = 60'000;
 
+    /// Updates (zen/ui/Update.h), at startup: asks once whether to look for updates, then
+    /// looks once a day (also while the program keeps running).
+    void startUpdateChecks();
+    /// Looks for updates in `channel`; `manual` = asked for in the settings (no notice at the end).
+    void checkForUpdates(UpdateChannel channel, bool manual);
+    /// Shows the update dialog of the update found.
+    void showUpdate();
+    [[nodiscard]] Updater* updater() const { return m_updater; }
+    /// "Restart Now" after an update: main() starts the new version once the window has closed.
+    [[nodiscard]] bool restartRequested() const { return m_restartRequested; }
+
 private slots:
     /// xdg-desktop-portal: the system appearance has changed (LNX-05).
     void onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value);
@@ -245,6 +256,10 @@ private:
 
     std::unique_ptr<RecoveryStore> m_recovery;
     QTimer* m_autosaveTimer = nullptr;
+    Updater* m_updater = nullptr;
+    QTimer* m_updateTimer = nullptr;
+    bool m_manualUpdateCheck = false;
+    bool m_restartRequested = false;
     int m_nextRecoveryKey = 1;
 };
 

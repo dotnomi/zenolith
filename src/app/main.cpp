@@ -174,7 +174,15 @@ int main(int argc, char* argv[]) {
         QTimer::singleShot(0, &window, [&window] {
             zen::ui::crash::offerPendingReports(&window); // SHELL-16: crashes no report process took
             window.offerRecovery();                       // SHELL-13: offer the recovered images
+            window.startUpdateChecks();                   // ask once, then look for updates
         });
     }
-    return QApplication::exec();
+    const int result = QApplication::exec();
+    if (window.restartRequested()) {
+        // The AppImage was replaced by a new version: start it once this program no longer
+        // answers as the running instance.
+        instance.stop();
+        zen::ui::startAppImage(qEnvironmentVariable("APPIMAGE"));
+    }
+    return result;
 }

@@ -19,7 +19,7 @@ strip --strip-unneeded "$stage/bin/$(basename "$exe")"
 
 qt_plugins=$(qtpaths6 --query QT_INSTALL_PLUGINS 2>/dev/null || echo "/usr/lib/$(gcc -dumpmachine)/qt6/plugins")
 for group in platforms xcbglintegrations wayland-shell-integration wayland-decoration-client \
-             wayland-graphics-integration-client platformthemes platforminputcontexts iconengines imageformats; do
+             wayland-graphics-integration-client platformthemes platforminputcontexts iconengines imageformats tls; do
     [[ -d "$qt_plugins/$group" ]] || continue
     mkdir -p "$stage/plugins/$group"
     for plugin in "$qt_plugins/$group"/*.so; do
@@ -29,6 +29,9 @@ for group in platforms xcbglintegrations wayland-shell-integration wayland-decor
             platforms/libqxcb.so|platforms/libqwayland-*.so|platforms/libqoffscreen.so) ;;
             platforms/*) continue ;;
             imageformats/libqsvg.so|iconengines/libqsvgicon.so) continue ;;
+            # HTTPS for the update check: OpenSSL of the system (loaded at runtime, every desktop has it)
+            tls/libqopensslbackend.so) ;;
+            tls/*) continue ;;
         esac
         install -m644 "$plugin" "$stage/plugins/$group/"
     done
@@ -52,6 +55,8 @@ system_lib() {
         libglib-*|libgobject-*|libgio-*|libgmodule-*|libdbus-1*|libsystemd*|libudev*|libselinux*|libmount*|libblkid*) return 0 ;;
         libgtk-*|libgdk-*|libgdk_pixbuf*|libpango*|libcairo*|libatk*|libatspi*|libepoxy*|libpixman*|libthai*|libdatrie*|libfribidi*) return 0 ;;
         libcap*|libgcrypt*|libgpg-error*|liblz4*|liblzma*|libzstd*|libmd.so*|libbsd*|libffi*|libpcre2-8*) return 0 ;;
+        # OpenSSL 3 of the system: its own certificate store and configuration
+        libssl.so.3|libcrypto.so.3) return 0 ;;
     esac
     return 1
 }

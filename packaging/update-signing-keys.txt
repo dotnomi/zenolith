@@ -1,0 +1,11 @@
+# Ed25519 public keys that sign the update manifests (update.json.sig), base64 of the raw 32 bytes.
+# Zenolith accepts a manifest signed by any of them (tools/scripts/update_manifest.py, CMake builds
+# them into the program).
+#
+# 1. Main key: its private key is the secret ZENOLITH_UPDATE_KEY, used by the Nightly and Release
+#    workflows.
+# 2. Backup key: its private key is kept offline by the maintainer. If the main key is lost or
+#    leaks, the backup key becomes the secret (programs from before already trust it), the old main
+#    key leaves this file and a newly made backup key takes its place.
+j39732M0j+sfUJkl75g5O3KBv3LZh0dp0qT/Ys+3Nxs=
+ZVqVPnleQjtLaeHzHDottUazBCSu+jayrjQLCc6vdk4=

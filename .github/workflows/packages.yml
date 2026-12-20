@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds all packages of a version (called by nightly.yml and release.yml):
-# AppImage, .deb for Ubuntu 24.04 and the source tarball. Result: "packages" artifact.
+# Builds all packages of a version (called by nightly.yml and release.yml, and run for pull requests
+# that touch packaging): AppImage, .deb for Ubuntu 24.04 and .rpm for the newest Fedora, each for
+# PC (x86_64) and ARM 64-bit, plus the source tarball. Result: artifacts "package-*".
 name: Packages
 
 on:
@@ -14,17 +15,32 @@ on:
         description: Version suffix (empty = release)
         type: string
         default: ""
+  pull_request:
+    paths:
+      - .github/workflows/packages.yml
+      - debian/**
+      - packaging/debian/**
+      - packaging/linux/**
+      - packaging/rpm/**
+      - tools/scripts/version.py
 
 permissions:
   contents: read
 
 env:
-  ZEN_VERSION_SUFFIX: ${{ inputs.version-suffix }}
+  # Pull requests build like a nightly
+  ZEN_VERSION_SUFFIX: ${{ github.event_name == 'pull_request' && '-nightly' || inputs.version-suffix }}
 
 jobs:
   appimage:
-    name: AppImage
-    runs-on: ubuntu-24.04
+    name: AppImage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,7 +55,7 @@ jobs:
             qt6-base-dev qt6-base-dev-tools qt6-wayland qt6-qpa-plugins libgl-dev \
             libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev librsvg2-bin
           wget -q -O "$RUNNER_TEMP/appimagetool" \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage"
           chmod +x "$RUNNER_TEMP/appimagetool"
 
       - name: Build AppImage
@@ -56,13 +72,19 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: package-appimage
+          name: package-appimage-${{ matrix.arch }}
           path: dist/*.AppImage
           if-no-files-found: error
 
   deb:
-    name: Debian package (Ubuntu 24.04)
-    runs-on: ubuntu-24.04
+    name: Debian package (Ubuntu 24.04, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -90,12 +112,64 @@ jobs:
           version=$(zenolith --version | awk '{print $2}')
           # Nightly builds are named after their commit in file names (nightly-7054c3d)
           [[ $version == *+nightly.* ]] && version="nightly-${version##*.}"
-          mv dist/*.deb "dist/Zenolith-$version-ubuntu24.04-amd64.deb"
+          mv dist/*.deb "dist/Zenolith-$version-ubuntu24.04-${{ matrix.arch }}.deb"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: package-deb
+          name: package-deb-${{ matrix.arch }}
           path: dist/*.deb
+          if-no-files-found: error
+
+  rpm:
+    name: Fedora package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    container: fedora:latest
+    steps:
+      - name: Install Git
+        run: dnf install -y --setopt=install_weak_deps=False git python3 rpm-build 'dnf-command(builddep)'
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
+
+      - name: Build the source package
+        env:
+          PACKAGER_NAME: ${{ vars.PACKAGER_NAME }}
+          PACKAGER_EMAIL: ${{ vars.PACKAGER_EMAIL }}
+        run: |
+          git config --system --add safe.directory '*'
+          packaging/rpm/build-srpm.sh "$RUNNER_TEMP/srpm"
+
+      - name: Build and test package
+        run: |
+          srpm=$(ls "$RUNNER_TEMP"/srpm/*.src.rpm)
+          dnf builddep -y "$srpm"
+          # COPR builds without Git: so does this one.
+          mv /usr/bin/git /usr/bin/git.off
+          rpmbuild --define "_topdir $RUNNER_TEMP/rpmbuild" --rebuild "$srpm"
+
+      - name: Installation test
+        run: |
+          rpm=$(ls "$RUNNER_TEMP"/rpmbuild/RPMS/*/zenolith-*.rpm | grep -v -e debuginfo -e debugsource)
+          dnf install -y "$rpm"
+          zenolith --version
+          mkdir dist
+          version=$(zenolith --version | awk '{print $2}')
+          [[ $version == *+nightly.* ]] && version="nightly-${version##*.}"
+          . /etc/os-release
+          cp "$rpm" "dist/Zenolith-$version-fedora$VERSION_ID-${{ matrix.arch }}.rpm"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-rpm-${{ matrix.arch }}
+          path: dist/*.rpm
           if-no-files-found: error
 
   source:

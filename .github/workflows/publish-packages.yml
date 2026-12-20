@@ -74,29 +74,32 @@ jobs:
 
   copr:
     name: Upload to COPR
-    needs: [prepare, distro]
+    needs: prepare # the release workflow built and tested the packages
     runs-on: ubuntu-24.04
     container: fedora:latest
     steps:
+      - name: Install tools
+        run: dnf install -y --setopt=install_weak_deps=False git python3 rpm-build copr-cli
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0 # the version number counts the commits
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: copr-srpm
-          path: srpm
-
-      - name: Upload
+      - name: Build the source package and upload it
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
           COPR: ${{ vars.COPR_RELEASE }}
+          ZEN_VERSION_SUFFIX: ""
+          PACKAGER_NAME: ${{ vars.PACKAGER_NAME }}
+          PACKAGER_EMAIL: ${{ vars.PACKAGER_EMAIL }}
         run: |
           if [[ -z "$COPR_CONFIG" || -z "$COPR" ]]; then
             echo "::notice::No COPR upload: the secret COPR_CONFIG or the variable COPR_RELEASE is not set."
             exit 0
           fi
-          dnf install -y --setopt=install_weak_deps=False copr-cli
+          git config --system --add safe.directory '*'
+          packaging/rpm/build-srpm.sh srpm
           tools/scripts/upload-copr.sh "$COPR" srpm
 
   aur:

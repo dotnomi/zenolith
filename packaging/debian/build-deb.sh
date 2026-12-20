@@ -57,6 +57,8 @@ git -C "$root" ls-files -z --cached --others --exclude-standard |
     (cd "$root" && xargs -0 cp --parents -t "$src")
 # The copy has no Git history: it carries the version as a file.
 printf '%s\n' "$project_version" > "$src/VERSION"
+# The same for the commits of the unreleased changelog entries (nightly labels in What's New).
+python3 "$root/tools/scripts/changelog.py" commits "$src/COMMITS"
 # The PPA takes one upstream tarball per version for all Ubuntu series: build it reproducibly and
 # reuse it if the output folder already has it, so every series uploads the same bytes.
 orig="zenolith_$upstream.orig.tar.xz"

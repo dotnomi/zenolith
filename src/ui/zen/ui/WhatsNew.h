@@ -37,7 +37,8 @@ struct ChangelogRelease {
 [[nodiscard]] QList<ChangelogRelease> changelog(bool english);
 
 /// Badge of the release an entry belongs to: the version ("2026.12.137"), or for changes that are
-/// not released yet "nightly-2eef3d2" (commit that added it, like the name of the nightly build) or "Nightly".
+/// not released yet "Nightly · 2eef3d2" (commit that added it, as in the titles of the nightly builds) or
+/// "Nightly" (commit unknown).
 [[nodiscard]] QString changelogBadge(const ChangelogEntry& entry);
 
 /// All entries of one day.

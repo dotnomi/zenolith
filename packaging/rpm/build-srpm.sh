@@ -39,8 +39,9 @@ mkdir -p "$work"/{SOURCES,SPECS,SRPMS}
 
 # Without Git history the build takes the version from the VERSION file.
 printf '%s\n' "$version" > "$work/VERSION"
+python3 "$root/tools/scripts/changelog.py" commits "$work/COMMITS" # commits of the changelog entries
 git -C "$root" archive --format=tar.gz --prefix="zenolith-$version/" \
-    --add-file="$work/VERSION" -o "$work/SOURCES/zenolith-$version.tar.gz" HEAD
+    --add-file="$work/VERSION" --add-file="$work/COMMITS" -o "$work/SOURCES/zenolith-$version.tar.gz" HEAD
 
 sed -e "s|@RPM_VERSION@|$rpm_version|g" -e "s|@VERSION@|$version|g" \
     -e "s|@SUFFIX@|$suffix|g" -e "s|@HOMEPAGE@|$homepage|g" \

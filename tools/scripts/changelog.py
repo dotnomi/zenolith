@@ -7,7 +7,7 @@
     changelog.py notes <version|unreleased> [--lang en|de]
                                            Markdown list of the changes
     changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
-                      [--ppa <owner/name>] [--copr <owner/name>] [--since <previous nightly commit>]
+                      [--ppa <owner/name>] [--copr <owner/name>] [--since <previous nightly tag>]
                       [--release-repo <owner/name>] [--tag <tag>]
                                            GitHub release page: install instructions,
                                            changes (English), downloads
@@ -252,10 +252,10 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
          ppa: str = "", copr: str = "", since: str = "") -> str:
     """Markdown for the GitHub release of a release or nightly build.
     `repo` holds the code (commit links), `release_repo` and `tag` the release with the downloads
-    (nightly builds: their own repository, tag nightly-<commit>), `ppa` and `copr` the package
-    repositories for Ubuntu and Fedora (owner/name; empty = not mentioned). `since` is the commit of
-    the previous nightly build: its page then leads with what changed since that build. English
-    only: the program shows the German text."""
+    (nightly builds: their own repository, tag nightly-<time>-<commit>), `ppa` and `copr` the
+    package repositories for Ubuntu and Fedora (owner/name; empty = not mentioned). `since` is the
+    tag of the previous nightly build: its page then leads with what changed since that build.
+    English only: the program shows the German text."""
     nightly = version == UNRELEASED
     release = next((r for r in load() if r.version == ("" if nightly else version)), None)
     entries = release.entries if release else []
@@ -265,7 +265,7 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
         reachable = first_parent_commits(sha)
         if reachable is not None:
             entries = [e for e in entries if not e.commit or e.commit in reachable]
-        added = first_parent_commits(f"{since}..{sha}") if since else None
+        added = first_parent_commits(f"{since.rsplit('-', 1)[-1]}..{sha}") if since else None
         if added is not None:
             new_entries = [e for e in entries if not e.commit or e.commit in added]
     base = f"https://github.com/{repo}"
@@ -364,7 +364,7 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
         out += ["## What's new", ""]
         out += changes(entries, "###") if entries else ["No user-visible changes.", ""]
     else:
-        previous = f"[nightly-{since[:COMMIT_ID_LENGTH]}]({releases}/tag/nightly-{since[:COMMIT_ID_LENGTH]})"
+        previous = f"[{since}]({releases}/tag/{since})"
         out += ["## What's new", ""]
         if new_entries:
             out += [f"Changes since the previous nightly build, {previous}:", ""]

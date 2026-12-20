@@ -38,6 +38,7 @@ jobs:
     outputs:
       ref: ${{ steps.meta.outputs.ref }}
       suffix: ${{ steps.meta.outputs.suffix }}
+      tag: ${{ steps.tag.outputs.tag }}
       build: ${{ steps.changes.outputs.build }}
     steps:
       - id: meta
@@ -49,6 +50,14 @@ jobs:
         with:
           ref: ${{ steps.meta.outputs.ref }}
           fetch-depth: 0
+
+      # Releases are named nightly-<commit time in UTC>-<commit>, so that they sort by time.
+      # (The number in the version starts again after every release.)
+      - id: tag
+        env:
+          REF: ${{ steps.meta.outputs.ref }}
+        run: |
+          echo "tag=nightly-$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d-%H%M "$REF")-${REF::7}" >> "$GITHUB_OUTPUT"
 
       # Build only if something besides documentation changed since the last nightly build.
       - id: changes
@@ -65,7 +74,7 @@ jobs:
         run: |
           build=true
           last=$(gh api "repos/$NIGHTLY_REPO/releases/latest" -q .tag_name 2>/dev/null || true)
-          last=${last#nightly-}
+          last=${last##*-} # commit at the end of nightly-<time>-<commit>
           if [[ $MANUAL == true ]]; then
             echo "Started by hand: building."
           elif [[ -z $last ]] || ! git merge-base --is-ancestor "$last" "$REF" 2>/dev/null; then
@@ -74,7 +83,7 @@ jobs:
             changed=$(git diff --name-only "$last" "$REF")
             if [[ -z $(grep -Ev "$DOCS_ONLY" <<< "$changed") && -z $(grep -E "$BUILDS_ANYWAY" <<< "$changed") ]]; then
               build=false
-              echo "Only documentation changed since nightly-$last: no new nightly build." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "Only documentation changed since nightly build $last: no new nightly build." | tee -a "$GITHUB_STEP_SUMMARY"
               sed 's/^/  /' <<< "$changed"
             fi
           fi
@@ -121,6 +130,7 @@ jobs:
       - name: Release page from changelog/
         env:
           REF: ${{ needs.prepare.outputs.ref }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
           PPA: ${{ vars.PPA_NIGHTLY }}
           COPR: ${{ vars.COPR_NIGHTLY }}
@@ -131,10 +141,10 @@ jobs:
           tags=$(gh release list -R "$NIGHTLY_REPO" --limit 200 --json tagName -q '.[].tagName')
           since=""
           for commit in $(git rev-list --first-parent "$REF^" 2>/dev/null); do
-            if grep -qx "nightly-${commit::7}" <<< "$tags"; then since=${commit::7}; break; fi
+            since=$(grep -E -m1 "^nightly-(.+-)?${commit::7}$" <<< "$tags") && break
           done
           python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
-            --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" \
+            --dist dist --release-repo "$NIGHTLY_REPO" --tag "$TAG" \
             --ppa "$PPA" --copr "$COPR" --since "$since" > "$RUNNER_TEMP/page.md"
 
       - name: Publish to the nightly repository
@@ -142,12 +152,13 @@ jobs:
           GH_TOKEN: ${{ secrets.NIGHTLY_REPO_TOKEN }}
           NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
           REF: ${{ needs.prepare.outputs.ref }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
             echo "::error::Secret NIGHTLY_REPO_TOKEN is missing or expired (token with Contents: read and write on $NIGHTLY_REPO)"
             exit 1
           fi
-          tag="nightly-${REF::7}"
+          tag=$TAG
           # A repeated run for the same commit replaces only its own release; all others stay.
           if gh release view "$tag" -R "$NIGHTLY_REPO" >/dev/null 2>&1; then
             gh release delete "$tag" -R "$NIGHTLY_REPO" --cleanup-tag --yes
@@ -156,15 +167,16 @@ jobs:
           gh release create "$tag" dist/* -R "$NIGHTLY_REPO" \
             --target main \
             --latest \
-            --title "$tag ($(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "$REF"))" \
+            --title "Nightly $(TZ=UTC git log -1 --format=%cd --date=format-local:'%Y-%m-%d %H:%M' "$REF") · ${REF::7}" \
             --notes-file "$RUNNER_TEMP/page.md"
 
       - name: Build summary
         env:
           NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
           REF: ${{ needs.prepare.outputs.ref }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          tag="nightly-${REF::7}"
+          tag=$TAG
           python3 tools/scripts/changelog.py summary "Published $tag" \
             --url "https://github.com/$NIGHTLY_REPO/releases/tag/$tag" \
             --version "$(python3 tools/scripts/version.py nightly)" \

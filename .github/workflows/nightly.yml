@@ -124,6 +124,19 @@ jobs:
           merge-multiple: true
           path: dist
 
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: debug-*
+          merge-multiple: true
+          path: debug
+
+      # One archive with the debug symbols of every package (<build id>.debug), for
+      # tools/scripts/symbolize.py
+      - name: Debug symbols
+        env:
+          REF: ${{ needs.prepare.outputs.ref }}
+        run: tar -C debug -cJf "dist/Zenolith-nightly-${REF::7}-debug-symbols.tar.xz" .
+
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
 

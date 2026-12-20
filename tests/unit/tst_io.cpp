@@ -151,7 +151,11 @@ private slots:
         QTest::newRow("avif") << "avif" << true << true;
         QTest::newRow("heic") << "heic" << true << true;
         QTest::newRow("jxl") << "jxl" << true << true;
+#ifdef ZEN_JXR_READS_XMP
         QTest::newRow("jxr") << "jxr" << false << true;
+#else
+        QTest::newRow("jxr") << "jxr" << false << false; // older jxrlib cannot read XMP
+#endif
         QTest::newRow("pdn") << "pdn" << false << false;
     }
 

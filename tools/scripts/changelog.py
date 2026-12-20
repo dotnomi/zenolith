@@ -7,6 +7,7 @@
     changelog.py notes <version|unreleased> [--lang en|de]
                                            Markdown list of the changes
     changelog.py page <version|unreleased> --repo <owner/name> --sha <commit> [--dist <dir>]
+                      [--ppa <owner/name>] [--copr <owner/name>]
                       [--release-repo <owner/name>] [--tag <tag>]
                                            GitHub release page: install instructions,
                                            changes (English), downloads
@@ -221,11 +222,26 @@ def commit_date(sha: str) -> str:
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str = "", tag: str = "") -> str:
+def use_on(name: str) -> str:
+    """Which systems a download is for, from its file name."""
+    machine = "ARM 64-bit" if re.search(r"(aarch64|arm64)\.", name) else "PC (x86_64)"
+    if name.endswith(".AppImage"):
+        return f"any Linux, no installation needed · {machine}"
+    if name.endswith(".deb"):
+        return f"Ubuntu 24.04, Zorin OS 18, Linux Mint 22 · {machine}"
+    if name.endswith(".rpm"):
+        fedora = re.search(r"fedora(\d+)", name)
+        return f"Fedora {fedora.group(1)} · {machine}" if fedora else f"Fedora · {machine}"
+    return "building it yourself"
+
+
+def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str = "", tag: str = "",
+         ppa: str = "", copr: str = "") -> str:
     """Markdown for the GitHub release of a release or nightly build.
     `repo` holds the code (commit links), `release_repo` and `tag` the release with the downloads
-    (nightly builds: their own repository, tag nightly-<commit>). English only: the program shows
-    the German text."""
+    (nightly builds: their own repository, tag nightly-<commit>), `ppa` and `copr` the package
+    repositories for Ubuntu and Fedora (owner/name; empty = not mentioned). English only: the program
+    shows the German text."""
     nightly = version == UNRELEASED
     release = next((r for r in load() if r.version == ("" if nightly else version)), None)
     entries = release.entries if release else []
@@ -234,8 +250,12 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     tag = tag or ("nightly-" + sha[:COMMIT_ID_LENGTH] if nightly else "v" + version)
     downloads = f"{releases}/download/{tag}"
     files = sorted(p for p in dist.iterdir() if p.is_file()) if dist and dist.is_dir() else []
-    find = lambda suffix: next((p.name for p in files if p.name.endswith(suffix)), None)
-    appimage, deb = find(".AppImage"), find(".deb")
+    # Per kind the PC build (x86_64/amd64) first: it is the one linked at the top.
+    pc_first = lambda p: (not re.search(r"(x86_64|amd64)\.", p.name), p.name)
+    of_kind = lambda suffix: sorted((p for p in files if p.name.endswith(suffix)), key=pc_first)
+    appimages, debs, rpms = of_kind(".AppImage"), of_kind(".deb"), of_kind(".rpm")
+    first = lambda found: found[0].name if found else None
+    appimage, deb, rpm = first(appimages), first(debs), first(rpms)
     source = next((p.name for p in files if p.name.startswith("zenolith-") and p.name.endswith(".tar.gz")), None)
     short = sha[:COMMIT_ID_LENGTH]
     date = commit_date(sha) if nightly else (release.date if release else "")
@@ -258,6 +278,8 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
         links.append(f"**[Download AppImage]({downloads}/{appimage})**")
     if deb:
         links.append(f"[Debian package]({downloads}/{deb})")
+    if rpm:
+        links.append(f"[Fedora package]({downloads}/{rpm})")
     links += [f"[All nightly builds]({releases})" if nightly else f"[All releases]({releases})",
               f"[Main repository]({base})", f"[Report a bug]({base}/issues)"]
     out += [" · ".join(links), "", "</div>", ""]
@@ -268,25 +290,36 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
     out += ["## Contents", "", "- [Install](#install)", "- [What's new](#whats-new)", ""]
 
     out += ["## Install", ""]
-    use = {appimage: "any Linux, no installation needed", deb: "Ubuntu 24.04, Zorin OS 18, Linux Mint 22",
-           source: "building it yourself"}
-    listed = [p for name in (appimage, deb, source) for p in files if name and p.name == name]
+    listed = appimages + debs + rpms + [p for p in files if p.name == source]
     if listed:
         out += ["| File | Use it on | Size |", "|---|---|---|"]
-        out += [f"| [`{p.name}`]({downloads}/{p.name}) | {use[p.name]} | {human_size(p.stat().st_size)} |"
+        out += [f"| [`{p.name}`]({downloads}/{p.name}) | {use_on(p.name)} | {human_size(p.stat().st_size)} |"
                 for p in listed]
         out.append("")
+    # One command for both architectures: the file names end in the machine's own name for it.
     if appimage:
-        out += ["**AppImage**", "", "```bash", f"chmod +x {appimage}", f"./{appimage}", "```", ""]
+        name = re.sub(r"(x86_64|aarch64)\.AppImage$", "$(uname -m).AppImage", appimage)
+        out += ["**AppImage**", "", "```bash", f"chmod +x {name}", f"./{name}", "```", ""]
     if deb:
-        out += ["**Debian package**", "", "```bash", f"sudo apt install ./{deb}", "```", ""]
+        name = re.sub(r"(amd64|arm64)\.deb$", "$(dpkg --print-architecture).deb", deb)
+        out += ["**Debian package**", "", "```bash", f"sudo apt install ./{name}", "```", ""]
+    if rpm:
+        name = re.sub(r"(x86_64|aarch64)\.rpm$", "$(uname -m).rpm", rpm)
+        out += ["**Fedora package**", "", "```bash", f"sudo dnf install ./{name}", "```", ""]
+    if ppa or copr:
+        out += ["**With automatic updates**", ""]
+        if ppa:
+            out += ["Ubuntu and derivatives:", "", "```bash", f"sudo add-apt-repository ppa:{ppa}",
+                    "sudo apt install zenolith", "```", ""]
+        if copr:
+            out += ["Fedora:", "", "```bash", f"sudo dnf copr enable {copr}", "sudo dnf install zenolith", "```", ""]
     if source:
         out += [f"To build it yourself, follow the [build instructions]({base}#readme).", ""]
     sums_file = next((p for p in files if p.name == "SHA256SUMS"), None)
     if sums_file:
         out += ["<details><summary>SHA-256 checksums</summary>", "", "```",
                 sums_file.read_text().strip(), "```", "", "</details>", ""]
-    if not (appimage or deb or source):
+    if not (appimage or deb or rpm or source):
         out += [f"Download the files from the [release page]({releases}/tag/{tag}).", ""]
 
     out += ["## What's new", ""]
@@ -366,7 +399,7 @@ def main(argv: list[str]) -> int:
     if cmd == "page" and rest and "--repo" in rest and "--sha" in rest:
         dist = opt("--dist", None)
         print(page(rest[0], opt("--repo", ""), opt("--sha", ""), Path(dist) if dist else None,
-                   opt("--release-repo", ""), opt("--tag", "")))
+                   opt("--release-repo", ""), opt("--tag", ""), opt("--ppa", ""), opt("--copr", "")))
         return 0
     if cmd == "summary" and rest and all(name in rest for name in ("--url", "--version", "--repo", "--sha", "--dist")):
         print(summary(rest[0], opt("--url", ""), opt("--version", ""), opt("--repo", ""), opt("--sha", ""),

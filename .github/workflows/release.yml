@@ -75,9 +75,11 @@ jobs:
       - name: Release page from changelog/
         env:
           VERSION: ${{ needs.check.outputs.version }}
+          PPA: ${{ vars.PPA_RELEASE }}
+          COPR: ${{ vars.COPR_RELEASE }}
         run: |
           python3 tools/scripts/changelog.py page "$VERSION" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" \
-            --dist dist > notes.md
+            --dist dist --ppa "$PPA" --copr "$COPR" > notes.md
 
       - name: Create release
         env:

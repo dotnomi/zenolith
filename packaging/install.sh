@@ -31,7 +31,7 @@ Zenolith installer: install, update or remove Zenolith.
 
 Without options it asks what to do. For scripts:
   --install | --update | --uninstall   what to do
-  --channel release|nightly            stable releases or builds of every change (default: release,
+  --channel release|nightly            stable releases or daily builds (default: release,
                                        nightly until the first release)
   --version <tag>                      an older build as AppImage, e.g. nightly-20261220-0228-783ba26
                                        (default: latest)
@@ -398,7 +398,7 @@ if [ -z "$channel" ]; then
         n=2
     fi
     while [ -z "$channel" ]; do
-        case $(choose "Which channel?" "$n" "$release_option" "Nightly – every change, may be unstable") in
+        case $(choose "Which channel?" "$n" "$release_option" "Nightly – daily builds, may be unstable") in
             1)
                 if "$release_exists"; then
                     channel=release

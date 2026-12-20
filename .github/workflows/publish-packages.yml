@@ -2,7 +2,8 @@
 # Publish packages: once a release is published, uploads it to the release PPA on Launchpad and
 # updates the AUR package zenolith from its source tarball. Runs when a draft release is published
 # on GitHub, or from release.yml when it creates the release directly. Each upload runs only once its
-# secret and repository variables are set (see CONTRIBUTING.md › Packages).
+# secret (PPA_GPG_PRIVATE_KEY, AUR_SSH_PRIVATE_KEY) and repository variables (PPA_RELEASE,
+# PACKAGER_NAME, PACKAGER_EMAIL) are set.
 name: Publish packages
 
 on:

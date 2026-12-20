@@ -17,7 +17,6 @@ For code changes, please open an issue first and wait for a go-ahead.
 - [Pull requests](#pull-requests)
 - [Code style](#code-style)
 - [Translations](#translations)
-- [Packages](#packages)
 - [Code of conduct](#code-of-conduct)
 
 ## Ways to help
@@ -119,78 +118,6 @@ language, please open an issue first; then send a pull request with the `.ts` fi
   lists untranslated texts (test `translations_complete`).
 - `ZEN_LANGUAGE=de` starts with a language regardless of the settings, `ZEN_TR_MISSING=1` reports
   texts without a translation at runtime.
-
-</details>
-
-## Packages
-
-Every nightly build goes to the [nightly downloads](https://github.com/dotnomi/zenolith-nightly/releases),
-the nightly PPA on Launchpad and `zenolith-git` on the AUR; every published release goes to the
-release PPA and `zenolith` on the AUR. The CI builds and checks all of them first
-(`.github/workflows/distro-packages.yml`, which also runs for pull requests that change packaging).
-Uploads start once these repository settings exist (*Settings → Secrets and variables → Actions*):
-
-| Name | Kind | Content |
-|---|---|---|
-| `PPA_GPG_PRIVATE_KEY` | secret | GPG key without passphrase, used only for Zenolith and registered on Launchpad |
-| `AUR_SSH_PRIVATE_KEY` | secret | SSH key used only for Zenolith and registered on the AUR |
-| `PPA_NIGHTLY`, `PPA_RELEASE` | variables | the PPAs, e.g. `dotnomi/zenolith-nightly` and `dotnomi/zenolith` |
-| `PACKAGER_NAME`, `PACKAGER_EMAIL` | variables | name and email of the GPG key, shown in the package changelog and the PKGBUILD |
-
-<details><summary>Setting it up once (maintainers)</summary>
-
-1. **Launchpad:** create an account, then two PPAs on your profile page (*Create a new PPA*):
-   `zenolith-nightly` and `zenolith`.
-2. **GPG key** with the name and email you want to appear in the packages (both are public):
-
-   ```bash
-   gpg --batch --passphrase '' --quick-gen-key "Your Name <you@example.org>" rsa4096 cert,sign 2y
-   ```
-
-   ```bash
-   gpg --batch --passphrase '' --quick-add-key <fingerprint> rsa4096 encr 2y
-   ```
-
-   ```bash
-   gpg --keyserver keyserver.ubuntu.com --send-keys <fingerprint>
-   ```
-
-   On Launchpad, *OpenPGP keys* → import the fingerprint and confirm it with the encrypted email
-   Launchpad sends you.
-3. **AUR:** create an account on aur.archlinux.org, make an SSH key and add the `.pub` file under
-   *My Account → SSH Public Key*:
-
-   ```bash
-   ssh-keygen -t ed25519 -N '' -C zenolith-aur -f ~/.ssh/zenolith-aur
-   ```
-
-4. **Repository settings:**
-
-   ```bash
-   gpg --armor --export-secret-keys <fingerprint> | gh secret set PPA_GPG_PRIVATE_KEY
-   ```
-
-   ```bash
-   gh secret set AUR_SSH_PRIVATE_KEY < ~/.ssh/zenolith-aur
-   ```
-
-   ```bash
-   gh variable set PPA_NIGHTLY --body <launchpad-name>/zenolith-nightly
-   ```
-
-   ```bash
-   gh variable set PPA_RELEASE --body <launchpad-name>/zenolith
-   ```
-
-   ```bash
-   gh variable set PACKAGER_NAME --body "Your Name"
-   ```
-
-   ```bash
-   gh variable set PACKAGER_EMAIL --body you@example.org
-   ```
-
-The next nightly build then uploads to the nightly PPA and creates `zenolith-git` on the AUR.
 
 </details>
 

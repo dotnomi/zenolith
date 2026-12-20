@@ -113,11 +113,17 @@ io::Bytes readFile(const char* path) {
 
 } // namespace
 
-/// HEIC/AVIF need an encoder plugin of libheif (x265, aom), which not every system has.
-#define SKIP_WITHOUT_ENCODER(t)                                                                                        \
-    if (!(t).info().canSave) {                                                                                         \
+/// The newer formats are optional at build time (JPEG XR is missing on Arch), and HEIC/AVIF need an
+/// encoder plugin of libheif (x265, aom), which not every system has.
+#define FORMAT_OR_SKIP(var, id)                                                                                        \
+    const io::FileType* var##Found = m_registry.byId(id);                                                             \
+    if (var##Found == nullptr) {                                                                                       \
+        QSKIP("Format not built (library missing)");                                                                   \
+    }                                                                                                                  \
+    if (!var##Found->info().canSave) {                                                                                 \
         QSKIP("No encoder for this format installed");                                                                 \
-    }
+    }                                                                                                                  \
+    const io::FileType& var = *var##Found
 
 class TestIo : public QObject {
     Q_OBJECT
@@ -163,8 +169,7 @@ private slots:
         meta.exif = makeExif(1);
         meta.xmp = R"(<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF/></x:xmpmeta>)";
         doc->setMetadata(meta);
-        const io::FileType& t = type(id.toUtf8().constData());
-        SKIP_WITHOUT_ENCODER(t);
+        FORMAT_OR_SKIP(t, id.toUtf8().constData());
         const io::Bytes bytes = t.save(*doc, {});
         auto loaded = t.load(bytes);
         QVERIFY(loaded->metadata().iccProfile == icc);
@@ -332,8 +337,7 @@ private slots:
         QFETCH(int, bitDepth);
         QFETCH(bool, alpha);
         QFETCH(QString, extra);
-        const io::FileType& t = type(format.toLatin1().constData());
-        SKIP_WITHOUT_ENCODER(t);
+        FORMAT_OR_SKIP(t, format.toLatin1().constData());
         auto doc = makeImage(67, 41, alpha);
         doc->setDpi(150, 150);
         io::PropertyValues opts;
@@ -466,8 +470,7 @@ private slots:
 
     void lossyIsSmallerAndClose() {
         QFETCH(QString, format);
-        const io::FileType& t = type(format.toLatin1().constData());
-        SKIP_WITHOUT_ENCODER(t);
+        FORMAT_OR_SKIP(t, format.toLatin1().constData());
         // Gradient with slight noise (like a photo)
         std::vector<ColorBgra> px(160 * 120);
         std::uint32_t seed = 7;
@@ -682,8 +685,7 @@ private slots:
     void corruptFilesAreRejected() {
         QFETCH(QString, format);
         QFETCH(int, cut);
-        const io::FileType& t = type(format.toLatin1().constData());
-        SKIP_WITHOUT_ENCODER(t);
+        FORMAT_OR_SKIP(t, format.toLatin1().constData());
         io::Bytes bytes = t.save(*makeImage(64, 64, false), {});
         bytes.resize(cut >= 0 ? static_cast<std::size_t>(cut) : bytes.size() - static_cast<std::size_t>(-cut));
         QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)t.load(bytes));
@@ -793,8 +795,9 @@ private slots:
         QCOMPARE(QString::fromStdString(m_registry.byPath("a/b/Image.JFIF")->info().id), QStringLiteral("jpeg"));
         QVERIFY(m_registry.byExtension("xyz") == nullptr);
         for (const char* id : {"gif", "tiff", "webp", "dds", "avif", "heic", "jxl", "jxr"}) {
-            if (!type(id).info().canSave) {
-                continue; // libheif without encoder plugin
+            const io::FileType* found = m_registry.byId(id);
+            if (found == nullptr || !found->info().canSave) {
+                continue; // not built, or libheif without encoder plugin
             }
             const io::Bytes b = type(id).save(*makeImage(8, 8, false), {});
             QCOMPARE(QString::fromStdString(m_registry.detect(b, "no.extension")->info().id), QString::fromLatin1(id));

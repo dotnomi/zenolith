@@ -1,3 +1,5 @@
 # LeakSanitizer: known leaks in system libraries (not in Zenolith).
 # libcups never frees the default printer's PPD cache (QPrinter in the printToPdf test).
 leak:_ppdCacheCreateWithPPD
+# x265 keeps a buffer from x265_encoder_open (HEIC saving via libheif-x265).
+leak:libx265.so

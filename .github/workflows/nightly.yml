@@ -124,10 +124,18 @@ jobs:
           NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
           PPA: ${{ vars.PPA_NIGHTLY }}
           COPR: ${{ vars.COPR_NIGHTLY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The page leads with the changes since the previous nightly build: the newest commit
+          # before this one on main that has a nightly release.
+          tags=$(gh release list -R "$NIGHTLY_REPO" --limit 200 --json tagName -q '.[].tagName')
+          since=""
+          for commit in $(git rev-list --first-parent "$REF^" 2>/dev/null); do
+            if grep -qx "nightly-${commit::7}" <<< "$tags"; then since=${commit::7}; break; fi
+          done
           python3 tools/scripts/changelog.py page unreleased --repo "$GITHUB_REPOSITORY" --sha "$REF" \
             --dist dist --release-repo "$NIGHTLY_REPO" --tag "nightly-${REF::7}" \
-            --ppa "$PPA" --copr "$COPR" > "$RUNNER_TEMP/page.md"
+            --ppa "$PPA" --copr "$COPR" --since "$since" > "$RUNNER_TEMP/page.md"
 
       - name: Publish to the nightly repository
         env:

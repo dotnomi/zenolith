@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Packages for distribution repositories (called by nightly.yml and publish-packages.yml, and run
 # for pull requests that touch packaging): source packages for the Launchpad PPA, one per supported
-# Ubuntu series ("ppa-sources" artifact, unsigned), and the AUR package zenolith-git, built and
+# Ubuntu series ("ppa-sources" artifact, unsigned), the RPM source package for Fedora COPR
+# ("copr-srpm" artifact), built and installed on Fedora, and the AUR package zenolith-git, built and
 # installed on Arch Linux from this commit. Uploading is left to the callers. Kept apart from
 # packages.yml so that a failure here never holds back the AppImage and .deb downloads.
 name: Distribution packages
@@ -23,6 +24,7 @@ on:
       - debian/**
       - packaging/aur/**
       - packaging/debian/**
+      - packaging/rpm/**
       - tools/scripts/version.py
 
 permissions:
@@ -66,6 +68,41 @@ jobs:
         with:
           name: ppa-sources
           path: ${{ runner.temp }}/ppa/
+          if-no-files-found: error
+
+  fedora:
+    name: Fedora package (COPR)
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - name: Install Git
+        run: dnf install -y --setopt=install_weak_deps=False git python3 rpm-build 'dnf-command(builddep)'
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
+
+      - name: Build the source package
+        env:
+          PACKAGER_NAME: ${{ vars.PACKAGER_NAME }}
+          PACKAGER_EMAIL: ${{ vars.PACKAGER_EMAIL }}
+        run: |
+          git config --system --add safe.directory '*'
+          packaging/rpm/build-srpm.sh "$RUNNER_TEMP/srpm"
+
+      - name: Build, test and install it like COPR
+        run: |
+          srpm=$(ls "$RUNNER_TEMP"/srpm/*.src.rpm)
+          dnf builddep -y "$srpm"
+          rpmbuild --define "_topdir $RUNNER_TEMP/rpmbuild" --rebuild "$srpm"
+          dnf install -y $(ls "$RUNNER_TEMP"/rpmbuild/RPMS/*/zenolith-*.rpm | grep -v -e debuginfo -e debugsource)
+          zenolith --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: copr-srpm
+          path: ${{ runner.temp }}/srpm/*.src.rpm
           if-no-files-found: error
 
   arch:

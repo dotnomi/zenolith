@@ -176,6 +176,7 @@ jobs:
       - name: Sign and upload
         env:
           PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+          PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
           PPA: ${{ vars.PPA_NIGHTLY }}
         run: |
           if [[ -z "$PPA_GPG_PRIVATE_KEY" || -z "$PPA" ]]; then

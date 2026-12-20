@@ -6,7 +6,8 @@
 #   tools/scripts/upload-ppa.sh <owner/ppa> <folder with *_source.changes>
 #
 # Environment:
-#   PPA_GPG_PRIVATE_KEY  ASCII-armored secret key without passphrase, registered on Launchpad
+#   PPA_GPG_PRIVATE_KEY  ASCII-armored secret key, registered on Launchpad
+#   PPA_GPG_PASSPHRASE   its passphrase, if it has one
 set -euo pipefail
 
 ppa=${1:?owner/ppa, e.g. dotnomi/zenolith-nightly}
@@ -17,6 +18,12 @@ export GNUPGHOME
 GNUPGHOME=$(mktemp -d)
 trap 'rm -rf "$GNUPGHOME"' EXIT
 chmod 700 "$GNUPGHOME"
+if [[ -n ${PPA_GPG_PASSPHRASE:-} ]]; then
+    # debsign calls gpg itself: hand the passphrase over through gpg.conf, without a prompt.
+    install -m 600 /dev/null "$GNUPGHOME/passphrase"
+    printf '%s' "$PPA_GPG_PASSPHRASE" > "$GNUPGHOME/passphrase"
+    printf 'pinentry-mode loopback\npassphrase-file %s\n' "$GNUPGHOME/passphrase" > "$GNUPGHOME/gpg.conf"
+fi
 gpg --batch --quiet --import <<< "$PPA_GPG_PRIVATE_KEY"
 key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
 [[ -n $key ]] || { echo "The secret key could not be imported" >&2; exit 1; }

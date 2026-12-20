@@ -34,6 +34,13 @@ changes=("$folder"/*_source.changes)
 for file in "${changes[@]}"; do
     debsign --no-re-sign -k"$key" "$file"
 done
+# Launchpad's upload server fails now and then ("550 internal server error"): try again a few times.
+# -u: debsign has just signed the files; dput's own check of them only reports errors here.
 for file in "${changes[@]}"; do
-    dput "ppa:$ppa" "$file"
+    for attempt in 1 2 3 4; do
+        dput -u "ppa:$ppa" "$file" && continue 2
+        [[ $attempt == 4 ]] && { echo "Upload of $(basename "$file") failed" >&2; exit 1; }
+        echo "Upload failed, trying again in $((attempt * 30)) s" >&2
+        sleep $((attempt * 30))
+    done
 done

@@ -124,6 +124,10 @@ It needs no installation:
 chmod +x Zenolith-nightly-*-$(uname -m).AppImage && ./Zenolith-nightly-*-$(uname -m).AppImage
 ```
 
+HEIC photos use the patented HEVC codec, which the AppImage does not include. To open them, install
+the HEVC plugin of libheif with your package manager (`libheif-plugin-libde265` on Ubuntu,
+`libheif-freeworld` from RPM Fusion on Fedora); the AppImage finds it on its own.
+
 The same page also has single `.deb` and `.rpm` files, and the [wiki](https://github.com/dotnomi/zenolith/wiki/Installation)
 explains every way in detail.
 

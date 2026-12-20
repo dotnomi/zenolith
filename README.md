@@ -132,7 +132,7 @@ explains every way in detail.
 On Ubuntu 24.04 and derivatives, the system packages are enough:
 
 ```bash
-sudo apt install cmake ninja-build g++ pkgconf qt6-base-dev libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev libheif-dev libjxl-dev libjxr-dev
+sudo apt install cmake ninja-build g++ pkgconf qt6-base-dev libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev libheif-dev libjxl-dev libjxr-dev libssl-dev
 ```
 
 Build, test and run:

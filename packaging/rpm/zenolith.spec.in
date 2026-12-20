@@ -21,6 +21,7 @@ BuildRequires:  pkgconfig(libtiff-4)
 BuildRequires:  pkgconfig(libwebp)
 BuildRequires:  pkgconfig(libheif)
 BuildRequires:  pkgconfig(libjxl)
+BuildRequires:  pkgconfig(libcrypto)
 BuildRequires:  pkgconfig(libjxl_threads)
 BuildRequires:  jxrlib-devel
 BuildRequires:  desktop-file-utils

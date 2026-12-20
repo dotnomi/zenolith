@@ -17,6 +17,7 @@ Build-Depends: debhelper-compat (= 13),
                libwebp-dev,
                libheif-dev,
                libjxl-dev,
+               libssl-dev,
                libjxr-dev
 Standards-Version: 4.6.2
 Homepage: https://github.com/DotNomi/zenolith

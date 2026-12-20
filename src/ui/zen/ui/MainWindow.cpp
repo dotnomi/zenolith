@@ -24,6 +24,7 @@
 #include <zen/ui/Shell.h>
 #include <zen/ui/Theme.h>
 #include <zen/ui/Translate.h>
+#include <zen/ui/UpdateDialog.h>
 
 #include <QAction>
 #include <QActionGroup>
@@ -227,6 +228,15 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     m_autosaveTimer = new QTimer(this);
     m_autosaveTimer->setSingleShot(true);
     connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::autosaveNow);
+    // Updates: startUpdateChecks() asks and starts the hourly look whether the daily check is due.
+    m_updater = new Updater(this);
+    m_updateTimer = new QTimer(this);
+    m_updateTimer->setInterval(60 * 60 * 1000);
+    connect(m_updateTimer, &QTimer::timeout, this, [this] {
+        if (m_appSettings.checkForUpdates.value_or(false) && Updater::checkDue()) {
+            checkForUpdates(m_appSettings.updateChannel, false);
+        }
+    });
     if (m_options.clientSideDecorations) {
         setWindowFlag(Qt::FramelessWindowHint);
         setAttribute(Qt::WA_Hover);
@@ -236,6 +246,28 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     auto* root = new QVBoxLayout(this);
     root->setSpacing(0);
     root->addWidget(m_titleBar);
+    connect(m_titleBar, &TitleBar::updateClicked, this, &MainWindow::showUpdate);
+    connect(m_updater, &Updater::stateChanged, this, [this](Updater::State state) {
+        const bool manual = m_manualUpdateCheck;
+        if (state == Updater::State::Available || state == Updater::State::UpToDate || state == Updater::State::Failed) {
+            m_manualUpdateCheck = false;
+        }
+        if (state == Updater::State::UpToDate) {
+            m_titleBar->setUpdateVersion({});
+        }
+        if (state != Updater::State::Available) {
+            return;
+        }
+        const QString version = m_updater->available()->version;
+        m_titleBar->setUpdateVersion(version);
+        // A notice once per version, unless the user is busy with a dialog (the button stays).
+        QSettings settings;
+        if (!manual && settings.value(QStringLiteral("updates/notified")).toString() != version &&
+            !QApplication::activeModalWidget()) {
+            settings.setValue(QStringLiteral("updates/notified"), version);
+            showUpdate();
+        }
+    });
 
     // At the top the command bar with the images to its right (all the free width), below it
     // the tool options across the full width; if they do not fit, the bar scrolls instead of squeezing.
@@ -402,7 +434,18 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
 void MainWindow::applySettings(const AppSettings& settings, bool applyTheme) {
     const bool themeChanged =
         settings.colorScheme != m_appSettings.colorScheme || settings.accent != m_appSettings.accent;
+    const bool channelChanged = settings.updateChannel != m_appSettings.updateChannel;
+    const bool checkTurnedOn = settings.checkForUpdates.value_or(false) && !m_appSettings.checkForUpdates.value_or(false);
     m_appSettings = settings;
+    if (m_updateTimer && m_updateTimer->isActive()) {
+        if (channelChanged) {
+            m_updater->cancel();
+            m_titleBar->setUpdateVersion({});
+        }
+        if ((channelChanged || checkTurnedOn) && settings.checkForUpdates.value_or(false)) {
+            checkForUpdates(settings.updateChannel, true);
+        }
+    }
     FloatingPanel::setTranslucencyEnabled(settings.translucentWindows);
     FloatingPanel::setAnimationsEnabled(settings.animations);
     if (applyTheme && themeChanged) {
@@ -447,6 +490,55 @@ void MainWindow::onPortalSettingChanged(const QString& ns, const QString& key, c
     }
 }
 
+void MainWindow::startUpdateChecks() {
+    if (installKind() == InstallKind::OwnBuild || Updater::manifestFolder(m_appSettings.updateChannel).isEmpty()) {
+        return;
+    }
+    if (!m_appSettings.checkForUpdates) {
+        // Asks once before the program goes online for the first time.
+        const QString name = QString::fromUtf8(build::kProjectName);
+        const int choice = showMessage(
+            this, tx("Look for updates?"),
+            tx("%1 can tell you when a new version is out. For that it downloads a small file from GitHub at every start and once a day; nothing about you or your images is sent.\n\nYou can change this at any time in Settings ▸ Updates.")
+                .arg(name),
+            {tx("Look for Updates"), tx("Don't Look")}, 0);
+        if (choice < 0) {
+            return; // closed without an answer: ask again at the next start
+        }
+        AppSettings settings = m_appSettings;
+        settings.checkForUpdates = choice == 0;
+        settings.save();
+        applySettings(settings, false);
+    }
+    m_updateTimer->start();
+    if (*m_appSettings.checkForUpdates) {
+        checkForUpdates(m_appSettings.updateChannel, false);
+    }
+}
+
+void MainWindow::checkForUpdates(UpdateChannel channel, bool manual) {
+    if (m_updater->busy()) {
+        return;
+    }
+    m_manualUpdateCheck = manual;
+    m_updater->check(channel);
+}
+
+void MainWindow::showUpdate() {
+    if (!m_updater->available()) {
+        return;
+    }
+    const QString appImage = installKind() == InstallKind::AppImage ? qEnvironmentVariable("APPIMAGE") : QString();
+    UpdateDialog dialog(*m_updater, appImage, this);
+    if (dialog.exec() == UpdateDialog::kRestart) {
+        m_restartRequested = true;
+        close(); // asks about unsaved images first
+        if (isVisible()) {
+            m_restartRequested = false; // canceled
+        }
+    }
+}
+
 void MainWindow::showSettings(int page) {
     SettingsDialog::Hooks hooks;
     hooks.apply = [this](const AppSettings& s) { applySettings(s, true); };
@@ -461,7 +553,18 @@ void MainWindow::showSettings(int page) {
         const QString name = QString::fromStdString(core::iccDescription(doc->metadata().iccProfile));
         return name.isEmpty() ? tx("(unnamed)") : name;
     };
+    hooks.updater = m_updater;
+    hooks.checkForUpdates = [this](UpdateChannel channel) { checkForUpdates(channel, true); };
+    // The update dialog opens after the settings have closed (it may restart the program).
+    SettingsDialog* settingsDialog = nullptr;
+    hooks.showUpdate = [this, &settingsDialog] {
+        if (settingsDialog) {
+            settingsDialog->done(QDialog::Accepted);
+        }
+        QTimer::singleShot(0, this, &MainWindow::showUpdate);
+    };
     SettingsDialog dialog(m_appSettings, std::move(hooks), this);
+    settingsDialog = &dialog;
     dialog.setPage(page);
     dialog.exec();
 }

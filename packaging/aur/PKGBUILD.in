@@ -7,7 +7,7 @@ pkgdesc='Easy to use image and photo editor'
 arch=('x86_64' 'aarch64')
 url='@HOMEPAGE@'
 license=('GPL-3.0-or-later')
-depends=('qt6-base' 'libpng' 'libjpeg-turbo' 'zlib' 'libtiff' 'libwebp' 'libheif' 'libjxl' 'hicolor-icon-theme')
+depends=('qt6-base' 'libpng' 'libjpeg-turbo' 'zlib' 'libtiff' 'libwebp' 'libheif' 'libjxl' 'openssl' 'hicolor-icon-theme')
 makedepends=('cmake' 'ninja' 'python')
 optdepends=('qt6-wayland: native Wayland support'
             'xdg-desktop-portal: system color scheme and file dialogs'

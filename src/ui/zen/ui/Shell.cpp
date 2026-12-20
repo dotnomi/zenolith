@@ -31,6 +31,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QSlider>
+#include <QPushButton>
 #include <QToolButton>
 #include <QWidgetAction>
 #include <QVBoxLayout>
@@ -183,6 +184,18 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
     right->addWidget(resetPanels);
     right->addSpacing(10);
 
+    // Update available (zen/ui/Update.h): accent button in front of Settings, hidden otherwise
+    m_update = new QPushButton(tx("Update"), m_rightGroup);
+    m_update->setObjectName(QStringLiteral("updateButton"));
+    m_update->setProperty("primary", true);
+    m_update->setFixedHeight(26);
+    m_update->setCursor(Qt::PointingHandCursor);
+    m_update->setFocusPolicy(Qt::NoFocus);
+    m_update->setVisible(false);
+    connect(m_update, &QPushButton::clicked, this, &TitleBar::updateClicked);
+    right->addWidget(m_update, 0, Qt::AlignVCenter);
+    right->addSpacing(6);
+
     auto* settings = new IconButton(QStringLiteral("settings"), IconButton::Variant::Ghost, m_rightGroup);
     settings->setButtonSize(30);
     settings->setIconSize(17);
@@ -221,6 +234,12 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
         connect(close, &QAbstractButton::clicked, this, [this] { windowOf(this)->close(); });
     }
     layout->addWidget(m_rightGroup);
+}
+
+void TitleBar::setUpdateVersion(const QString& version) {
+    m_update->setVisible(!version.isEmpty());
+    m_update->setToolTip(tx("Version %1 is available").arg(version));
+    m_update->setAccessibleName(tx("Update to version %1").arg(version));
 }
 
 void TitleBar::setDocumentTitle(const QString& name, bool modified) {

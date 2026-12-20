@@ -10,6 +10,7 @@
 #include <zen/ui/Theme.h>
 #include <zen/ui/Widgets.h>
 #include <zen/ui/Translate.h>
+#include <zen/ui/UpdateDialog.h>
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -215,7 +216,7 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget
     const std::pair<const char*, const char*> pages[] = {
         {"User Interface", "monitor"}, {"Canvas", "image"},   {"Tools", "paintbrush"},
         {"Pen & Tablet", "pencil"},     {"Graphics", "activity"},  {"Color Management", "winColors"},
-        {"Diagnostics", "properties"},
+        {"Updates", "update"},          {"Diagnostics", "properties"},
     };
     for (const auto& [name, icon] : pages) {
         m_nav->addItem(new QListWidgetItem(lineIcon(QString::fromUtf8(icon)), tx(name)));
@@ -228,6 +229,7 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget
     m_pages->addWidget(buildPenPage());
     m_pages->addWidget(buildGraphicsPage());
     m_pages->addWidget(buildColorPage());
+    m_pages->addWidget(buildUpdatesPage());
     m_pages->addWidget(buildDiagnosticsPage());
     connect(m_nav, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
@@ -618,6 +620,133 @@ QWidget* SettingsDialog::buildGraphicsPage() {
                           .arg(std::max(1u, std::thread::hardware_concurrency()))
                           .arg(QGuiApplication::platformName()),
                       page));
+    v->addStretch(1);
+    return page;
+}
+
+// --- Updates -----------------------------------------------------------------------------------
+
+QWidget* SettingsDialog::buildUpdatesPage() {
+    auto* page = new QWidget;
+    page->setObjectName(QStringLiteral("updatesPage"));
+    auto* v = pageLayout(page);
+    const QString name = QString::fromUtf8(build::kProjectName);
+    // DEVIATION: the original installs its updates with its own installer and offers beta
+    // versions as a check box; here the channels are Release and Nightly.
+    QString how;
+    switch (installKind()) {
+    case InstallKind::AppImage:
+        how = tx("This AppImage updates itself: after you agree, it downloads the new version, checks its signature and replaces its own file.");
+        break;
+    case InstallKind::Package: {
+        const QString command = packageUpdateCommand();
+        how = command.isEmpty()
+                  ? tx("%1 was installed with your package manager, which also installs its updates. %1 only tells you when a new version is out.").arg(name)
+                  : tx("%1 was installed with your package manager, which also installs its updates (for example with “%2”). %1 only tells you when a new version is out.")
+                        .arg(name, command);
+        break;
+    }
+    case InstallKind::Portable:
+        how = tx("This portable edition tells you when a new version is out; you download it from the release page.");
+        break;
+    case InstallKind::OwnBuild:
+        how = tx("This is a build of its own (version %1): it does not look for updates by itself. Install a release or nightly build to get updates.")
+                  .arg(QString::fromUtf8(build::kVersion));
+        break;
+    }
+    v->addWidget(note(how, page));
+    v->addSpacing(6);
+
+    auto* automatic = new QCheckBox(tx("Check for updates automatically"), page);
+    automatic->setObjectName(QStringLiteral("checkForUpdates"));
+    automatic->setChecked(m_settings.checkForUpdates.value_or(false));
+    connect(automatic, &QCheckBox::toggled, this, [this](bool on) {
+        m_settings.checkForUpdates = on;
+        changed();
+    });
+    v->addWidget(automatic);
+
+    auto* channelRow = new QHBoxLayout;
+    channelRow->addWidget(new QLabel(tx("Channel:"), page));
+    auto* channel = new QComboBox(page);
+    channel->setObjectName(QStringLiteral("updateChannel"));
+    channel->addItems({tx("Release"), tx("Nightly")});
+    channel->setCurrentIndex(m_settings.updateChannel == UpdateChannel::Nightly ? 1 : 0);
+    connect(channel, &QComboBox::currentIndexChanged, this, [this](int index) {
+        m_settings.updateChannel = index == 1 ? UpdateChannel::Nightly : UpdateChannel::Release;
+        changed();
+    });
+    channelRow->addWidget(channel);
+    channelRow->addStretch(1);
+    v->addLayout(channelRow);
+    v->addWidget(note(tx("Release: stable versions for everyday use. Nightly: a build of every change, with the newest features and possibly new bugs. A switch to Release takes effect with the first release that is newer than this build."),
+                      page));
+    v->addSpacing(6);
+
+    auto* row = new QHBoxLayout;
+    auto* checkNow = new QPushButton(tx("Check Now"), page);
+    checkNow->setObjectName(QStringLiteral("checkUpdatesNow"));
+    auto* show = new QPushButton(tx("Show Update"), page);
+    show->setObjectName(QStringLiteral("showUpdate"));
+    auto* status = new QLabel(page);
+    status->setObjectName(QStringLiteral("updateCheckStatus"));
+    status->setWordWrap(true);
+    row->addWidget(checkNow);
+    row->addWidget(show);
+    row->addWidget(status, 1);
+    v->addLayout(row);
+    Updater* updater = m_hooks.updater;
+    auto refresh = [updater, checkNow, show, status, name] {
+        const Updater::State state = updater ? updater->state() : Updater::State::Idle;
+        checkNow->setEnabled(updater && !updater->busy());
+        show->setVisible(updater && updater->available() &&
+                         (state == Updater::State::Available || state == Updater::State::Failed ||
+                          state == Updater::State::Installed || state == Updater::State::Downloading));
+        QString text;
+        switch (state) {
+        case Updater::State::Checking:
+            text = tx("Checking for updates …");
+            break;
+        case Updater::State::UpToDate:
+            text = tx("✔ %1 is up to date.").arg(name);
+            break;
+        case Updater::State::Available:
+        case Updater::State::Downloading:
+            text = tx("Version %1 is available.").arg(updater->available()->version);
+            break;
+        case Updater::State::Installed:
+            text = tx("The update is installed and runs from the next start of %1.").arg(name);
+            break;
+        case Updater::State::Failed:
+            text = updater->error();
+            break;
+        case Updater::State::Idle: {
+            const QDateTime last = Updater::lastCheck();
+            text = last.isValid() ? tx("Last checked: %1").arg(QLocale().toString(last.toLocalTime(), QLocale::ShortFormat))
+                                  : tx("Not checked yet.");
+            break;
+        }
+        }
+        status->setText(text);
+    };
+    refresh();
+    if (updater) {
+        connect(updater, &Updater::stateChanged, status, refresh);
+    }
+    connect(checkNow, &QPushButton::clicked, this, [this] {
+        if (m_hooks.checkForUpdates) {
+            m_hooks.checkForUpdates(m_settings.updateChannel);
+        }
+    });
+    connect(show, &QPushButton::clicked, this, [this] {
+        if (m_hooks.showUpdate) {
+            m_hooks.showUpdate();
+        }
+    });
+    v->addSpacing(6);
+    v->addWidget(infoNote(tx("To look for updates, %1 downloads a small file from the GitHub release page of the channel. Nothing about you or your images is sent.")
+                              .arg(name),
+                          page));
     v->addStretch(1);
     return page;
 }

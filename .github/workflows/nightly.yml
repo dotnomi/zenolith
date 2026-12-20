@@ -140,6 +140,16 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
 
+      # update.json + signature: how the AppImage finds and checks this build
+      # (tools/scripts/update_manifest.py)
+      - name: Update manifest
+        env:
+          ZENOLITH_UPDATE_KEY: ${{ secrets.ZENOLITH_UPDATE_KEY }}
+          NIGHTLY_REPO: ${{ github.repository_owner }}/zenolith-nightly
+          REF: ${{ needs.prepare.outputs.ref }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: tools/scripts/sign-update.sh nightly "$(python3 tools/scripts/version.py nightly)" "$REF" "$NIGHTLY_REPO" "$TAG" dist
+
       - name: Release page from changelog/
         env:
           REF: ${{ needs.prepare.outputs.ref }}

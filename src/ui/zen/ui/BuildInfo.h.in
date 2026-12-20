@@ -11,5 +11,12 @@ inline constexpr const char* kAppId = "@ZEN_APP_ID@";
 inline constexpr const char* kVersion = "@ZEN_VERSION@";
 /// Project page on GitHub (issues, releases)
 inline constexpr const char* kHomepage = "@ZEN_HOMEPAGE@";
+/// "-nightly" for nightly builds, empty for releases, anything else (e.g. "-dev") for own builds
+inline constexpr const char* kVersionSuffix = "@ZEN_VERSION_SUFFIX@";
+/// Folders with update.json of the channels (zen/ui/Update.h); empty = no update check
+inline constexpr const char* kUpdateUrlRelease = "@ZEN_UPDATE_URL_RELEASE@";
+inline constexpr const char* kUpdateUrlNightly = "@ZEN_UPDATE_URL_NIGHTLY@";
+/// Ed25519 public keys of the update manifests (base64, packaging/update-signing-keys.txt)
+inline constexpr const char* kUpdateKeys[] = {@ZEN_UPDATE_KEYS@};
 
 } // namespace zen::ui::build

@@ -212,8 +212,12 @@ def badge(label: str, message: str, color: str) -> str:
 
 
 def commit_date(sha: str) -> str:
-    result = subprocess.run(["git", "-C", str(ROOT), "show", "-s", "--format=%cs", sha],
-                            capture_output=True, text=True)
+    """Date of a commit, or "" without Git (package builds on Launchpad and COPR have none)."""
+    try:
+        result = subprocess.run(["git", "-C", str(ROOT), "show", "-s", "--format=%cs", sha],
+                                capture_output=True, text=True)
+    except OSError:
+        return ""
     return result.stdout.strip() if result.returncode == 0 else ""
 
 

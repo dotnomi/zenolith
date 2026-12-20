@@ -5,7 +5,8 @@
 # (YEAR.MONTH.NUMBER, tools/scripts/version.py) counts the commits on main, so the pull request must be
 # the next one merged; the rule that branches are up to date before merging makes sure of that.
 # Creates the tag v<version>, builds all packages without a version suffix and creates the release
-# (as a draft for review by default). PPA and AUR are uploaded separately.
+# (as a draft for review by default). Once the release is published, publish-packages.yml uploads
+# it to the PPA and the AUR: on its own when a draft is published, called from here otherwise.
 name: Release
 
 on:
@@ -68,14 +69,6 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: Generate AUR packages
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          sha=$(sha256sum "dist/zenolith-$VERSION.tar.gz" | cut -d' ' -f1)
-          python3 packaging/aur/update-aur.py "$VERSION" "$sha" aur
-          tar -C aur -czf "dist/aur-zenolith-$VERSION.tar.gz" .
-
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
 
@@ -105,3 +98,12 @@ jobs:
           [[ "$DRAFT" == true ]] && title="Draft release v$VERSION created"
           python3 tools/scripts/changelog.py summary "$title" --url "$url" --version "$VERSION" \
             --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --dist dist >> "$GITHUB_STEP_SUMMARY"
+
+  # A release created directly (not as a draft) by this workflow's token starts no other workflow.
+  distribute:
+    needs: [check, publish]
+    if: ${{ !inputs.draft }}
+    uses: ./.github/workflows/publish-packages.yml
+    with:
+      tag: v${{ needs.check.outputs.version }}
+    secrets: inherit

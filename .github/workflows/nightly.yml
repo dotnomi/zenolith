@@ -5,6 +5,8 @@
 # of main (nightly-<commit>), and every one stays available for download.
 # A commit that only changes documentation (see DOCS_ONLY) builds no nightly: the next build with
 # a code change contains it anyway.
+# Afterwards the same commit goes to the nightly PPA on Launchpad and, if its PKGBUILD changed, to
+# zenolith-git on the AUR (distro-packages.yml builds and checks both first).
 # Needs the secret NIGHTLY_REPO_TOKEN: a fine-grained token with "Contents: read and write" on the
 # nightly repository only.
 name: Nightly
@@ -85,6 +87,14 @@ jobs:
       ref: ${{ needs.prepare.outputs.ref }}
       version-suffix: ${{ needs.prepare.outputs.suffix }}
 
+  distro:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/distro-packages.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+      version-suffix: ${{ needs.prepare.outputs.suffix }}
+
   publish:
     name: Publish nightly build
     needs: [prepare, packages]
@@ -147,3 +157,58 @@ jobs:
             --url "https://github.com/$NIGHTLY_REPO/releases/tag/$tag" \
             --version "$(python3 tools/scripts/version.py nightly)" \
             --repo "$GITHUB_REPOSITORY" --sha "$REF" --dist dist >> "$GITHUB_STEP_SUMMARY"
+
+  # Distribution repositories, after the downloads are out.
+  ppa:
+    name: Upload to the nightly PPA
+    needs: [prepare, distro, publish]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ppa-sources
+          path: ppa
+
+      - name: Sign and upload
+        env:
+          PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+          PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
+          PPA: ${{ vars.PPA_NIGHTLY }}
+        run: |
+          if [[ -z "$PPA_GPG_PRIVATE_KEY" || -z "$PPA" ]]; then
+            echo "::notice::No PPA upload: the secret PPA_GPG_PRIVATE_KEY or the variable PPA_NIGHTLY is not set."
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends devscripts dput
+          tools/scripts/upload-ppa.sh "$PPA" ppa
+          echo "Uploaded to [ppa:$PPA](https://launchpad.net/~${PPA%%/*}/+archive/ubuntu/${PPA#*/}); Launchpad builds it within the next hour." >> "$GITHUB_STEP_SUMMARY"
+
+  aur:
+    name: Update zenolith-git on the AUR
+    needs: [prepare, distro, publish]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
+
+      - name: Push the package if it changed
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          ZEN_PACKAGER: ${{ vars.PACKAGER_NAME }} <${{ vars.PACKAGER_EMAIL }}>
+          AUR_AUTHOR_NAME: ${{ vars.PACKAGER_NAME }}
+          AUR_AUTHOR_EMAIL: ${{ vars.PACKAGER_EMAIL }}
+        run: |
+          if [[ -z "$AUR_SSH_PRIVATE_KEY" ]]; then
+            echo "::notice::No AUR upload: the secret AUR_SSH_PRIVATE_KEY is not set."
+            exit 0
+          fi
+          python3 packaging/aur/update-aur.py git aur
+          tools/scripts/upload-aur.sh aur/zenolith-git "Update to $(sed -n 's/^pkgver=//p' aur/zenolith-git/PKGBUILD)" \
+            | tee -a "$GITHUB_STEP_SUMMARY"

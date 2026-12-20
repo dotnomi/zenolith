@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Packages for distribution repositories (called by nightly.yml and publish-packages.yml, and run
+# for pull requests that touch packaging): source packages for the Launchpad PPA, one per supported
+# Ubuntu series ("ppa-sources" artifact, unsigned), and the AUR package zenolith-git, built and
+# installed on Arch Linux from this commit. Uploading is left to the callers. Kept apart from
+# packages.yml so that a failure here never holds back the AppImage and .deb downloads.
+name: Distribution packages
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        type: string
+        required: true
+      version-suffix:
+        description: Version suffix (empty = release)
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/distro-packages.yml
+      - debian/**
+      - packaging/aur/**
+      - packaging/debian/**
+      - tools/scripts/version.py
+
+permissions:
+  contents: read
+
+env:
+  # Pull requests build like a nightly
+  ZEN_VERSION_SUFFIX: ${{ github.event_name == 'pull_request' && '-nightly' || inputs.version-suffix }}
+
+jobs:
+  ppa-sources:
+    name: PPA source packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends devscripts debhelper
+
+      - name: Build source packages
+        env:
+          # Changelog entry by the owner of the signing key (repository variables)
+          DEBFULLNAME: ${{ vars.PACKAGER_NAME }}
+          DEBEMAIL: ${{ vars.PACKAGER_EMAIL }}
+        run: packaging/debian/build-ppa-sources.sh "$RUNNER_TEMP/ppa"
+
+      - name: Check
+        run: |
+          # One upstream tarball shared by all series, and a source package for each
+          cd "$RUNNER_TEMP/ppa"
+          [[ $(ls *.orig.tar.xz | wc -l) == 1 ]]
+          ls *_source.changes
+          for dsc in *.dsc; do dscverify --no-sig-check "$dsc" >/dev/null; done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ppa-sources
+          path: ${{ runner.temp }}/ppa/
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux package (AUR)
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - name: Install Git
+        run: pacman -Syu --noconfirm --needed git python
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the version number counts the commits
+
+      - name: Build and install zenolith-git from this commit
+        run: |
+          workspace=$PWD
+          git config --system --add safe.directory '*'
+          python3 packaging/aur/update-aur.py git "$RUNNER_TEMP/aur"
+          cd "$RUNNER_TEMP/aur/zenolith-git"
+          # The AUR package builds the newest main; here it builds this commit.
+          sed -i "s|^source=.*|source=(\"\$pkgname::git+file://$workspace#commit=$(git -C "$workspace" rev-parse HEAD)\")|" PKGBUILD
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chown -R builder "$RUNNER_TEMP/aur"
+          sudo -u builder makepkg --syncdeps --noconfirm --cleanbuild
+          pacman -U --noconfirm zenolith-git-*.pkg.tar.zst
+          zenolith --version

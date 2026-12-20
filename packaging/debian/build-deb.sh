@@ -9,6 +9,8 @@
 #   ZEN_VERSION_SUFFIX  version suffix (empty = release, "-nightly" = nightly)
 #   ZEN_PPA_REVISION    counter for re-uploads of the same version to the PPA (default 1)
 #   DEBSIGN_KEYID      key for signing the source package (unsigned otherwise)
+#   DEBFULLNAME, DEBEMAIL  who built the package (changelog entry; for the PPA the owner of the
+#                      signing key), otherwise the maintainer from debian/control
 #
 # The package version follows the program version (tools/scripts/version.py): 2026.12.137 →
 # 2026.12.137-1. Nightly builds carry <last release>+nightly.<commits since it>.<commit>, e.g.
@@ -29,6 +31,9 @@ else
     upstream="${project_version}${suffix//-/\~}"
 fi
 maintainer=$(sed -n 's/^Maintainer: //p' "$root/debian/control")
+if [[ -n "${DEBFULLNAME:-}" && -n "${DEBEMAIL:-}" ]]; then
+    maintainer="$DEBFULLNAME <$DEBEMAIL>"
+fi
 
 case "$mode" in
     binary) series=unstable; debversion="$upstream-1"; out=${2:-"$root/build/deb"} ;;
@@ -45,10 +50,24 @@ trap 'rm -rf "$work"' EXIT
 src="$work/zenolith-$upstream"
 mkdir -p "$src" "$out"
 # Only versioned files (as in the release tarball); uncommitted changes are included.
-git -C "$root" ls-files -z --cached --others --exclude-standard | (cd "$root" && xargs -0 cp --parents -t "$src")
+# Never the output folder itself, should it lie inside the checkout.
+skip=${out#"$root"/}
+git -C "$root" ls-files -z --cached --others --exclude-standard |
+    { if [[ $skip != "$out" ]]; then grep -zv "^$skip/" || true; else cat; fi; } |
+    (cd "$root" && xargs -0 cp --parents -t "$src")
 # The copy has no Git history: it carries the version as a file.
 printf '%s\n' "$project_version" > "$src/VERSION"
-tar -C "$work" --exclude="zenolith-$upstream/debian" -cJf "$work/zenolith_$upstream.orig.tar.xz" "zenolith-$upstream"
+# The PPA takes one upstream tarball per version for all Ubuntu series: build it reproducibly and
+# reuse it if the output folder already has it, so every series uploads the same bytes.
+orig="zenolith_$upstream.orig.tar.xz"
+if [[ $mode == source && -f "$out/$orig" ]]; then
+    cp "$out/$orig" "$work/$orig"
+else
+    epoch=$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)
+    tar -C "$work" --exclude="zenolith-$upstream/debian" --sort=name --mtime="@$epoch" \
+        --owner=0 --group=0 --numeric-owner --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+        -cf - "zenolith-$upstream" | xz -6 -T1 > "$work/$orig"
+fi
 
 {
     printf 'zenolith (%s) %s; urgency=medium\n\n' "$debversion" "$series"
@@ -68,6 +87,6 @@ else
     sign=(-us -uc)
     [[ -n "${DEBSIGN_KEYID:-}" ]] && sign=("-k$DEBSIGN_KEYID")
     dpkg-buildpackage -S -sa -d "${sign[@]}"
-    mv "$work"/zenolith_"$upstream"* "$out"/
+    mv -f "$work"/zenolith_"$upstream"* "$out"/
 fi
 ls -1 "$out"

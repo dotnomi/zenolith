@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Publish packages: once a release is published, uploads it to the release PPA on Launchpad and
+# updates the AUR package zenolith from its source tarball. Runs when a draft release is published
+# on GitHub, or from release.yml when it creates the release directly.
+name: Publish packages
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag, e.g. v2027.1.45
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Release
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - id: tag
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is no release tag (vYEAR.MONTH.NUMBER)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  distro:
+    needs: prepare
+    uses: ./.github/workflows/distro-packages.yml
+    with:
+      ref: ${{ needs.prepare.outputs.tag }}
+      version-suffix: ""
+
+  ppa:
+    name: Upload to the PPA
+    needs: [prepare, distro]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ppa-sources
+          path: ppa
+
+      - name: Sign and upload
+        env:
+          PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+          PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
+          PPA: ${{ vars.PPA_RELEASE }}
+        run: |
+          if [[ -z "$PPA_GPG_PRIVATE_KEY" || -z "$PPA" ]]; then
+            echo "::notice::No PPA upload: the secret PPA_GPG_PRIVATE_KEY or the variable PPA_RELEASE is not set."
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends devscripts dput
+          tools/scripts/upload-ppa.sh "$PPA" ppa
+
+  aur:
+    name: Update zenolith on the AUR
+    needs: [prepare, distro]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - name: Push the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          ZEN_PACKAGER: ${{ vars.PACKAGER_NAME }} <${{ vars.PACKAGER_EMAIL }}>
+          AUR_AUTHOR_NAME: ${{ vars.PACKAGER_NAME }}
+          AUR_AUTHOR_EMAIL: ${{ vars.PACKAGER_EMAIL }}
+        run: |
+          if [[ -z "$AUR_SSH_PRIVATE_KEY" ]]; then
+            echo "::notice::No AUR upload: the secret AUR_SSH_PRIVATE_KEY is not set."
+            exit 0
+          fi
+          # The PKGBUILD downloads the source tarball of the release: check against the same file.
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "zenolith-$VERSION.tar.gz" -D "$RUNNER_TEMP"
+          sha=$(sha256sum "$RUNNER_TEMP/zenolith-$VERSION.tar.gz" | cut -d' ' -f1)
+          python3 packaging/aur/update-aur.py release "$VERSION" "$sha" aur
+          tools/scripts/upload-aur.sh aur/zenolith "Update to $VERSION"

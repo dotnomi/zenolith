@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs packaging/install.sh for real: install, update and uninstall on Ubuntu (PPA and AppImage),
+# Fedora (COPR) and Arch Linux (makepkg). Uses the published nightly builds.
+name: Install script
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/install-script.yml
+      - packaging/install.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    name: Ubuntu (PPA, AppImage)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: ShellCheck
+        run: shellcheck -s sh packaging/install.sh
+
+      - name: PPA
+        run: |
+          sh packaging/install.sh --yes --install
+          zenolith --version
+          sh packaging/install.sh --yes --update
+          sh packaging/install.sh --yes --uninstall
+          test -z "$(command -v zenolith)"
+
+      - name: AppImage, older build, update, uninstall
+        run: |
+          older=$(gh release list -R dotnomi/zenolith-nightly --limit 2 --json tagName -q '.[1].tagName')
+          sh packaging/install.sh --yes --version "$older"
+          grep -x "build=$older" ~/.local/share/zenolith/install.conf
+          ~/.local/bin/zenolith --appimage-extract-and-run --version
+          sh packaging/install.sh --yes --update
+          ~/.local/bin/zenolith --appimage-extract-and-run --version
+          sh packaging/install.sh --yes --uninstall
+          test ! -e ~/.local/bin/zenolith
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  fedora:
+    name: Fedora (COPR)
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sh packaging/install.sh --yes --install
+          zenolith --version
+          sh packaging/install.sh --yes --update
+          sh packaging/install.sh --yes --uninstall
+          test -z "$(command -v zenolith)"
+
+  arch:
+    name: Arch Linux (makepkg)
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v7
+      - name: User for makepkg
+        run: |
+          pacman -Syu --noconfirm sudo
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+      - run: |
+          sudo -u builder sh packaging/install.sh --yes --install
+          zenolith --version
+          sudo -u builder sh packaging/install.sh --yes --uninstall
+          test -z "$(command -v zenolith)"

@@ -53,7 +53,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             cmake ninja-build g++ python3 pkgconf \
             qt6-base-dev qt6-base-dev-tools qt6-wayland qt6-qpa-plugins libgl-dev \
-            libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev librsvg2-bin
+            libpng-dev libjpeg-turbo8-dev zlib1g-dev libtiff-dev libwebp-dev librsvg2-bin \
+            libheif-dev libjxl-dev libjxr-dev \
+            libheif-plugin-libde265 libheif-plugin-dav1d libheif-plugin-aomenc libheif-plugin-x265
           wget -q -O "$RUNNER_TEMP/appimagetool" \
             "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage"
           chmod +x "$RUNNER_TEMP/appimagetool"

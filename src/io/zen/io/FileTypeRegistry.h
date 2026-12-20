@@ -38,5 +38,10 @@ std::unique_ptr<FileType> createGifFileType();
 std::unique_ptr<FileType> createTgaFileType();
 std::unique_ptr<FileType> createTiffFileType();
 std::unique_ptr<FileType> createWebpFileType();
+// Only built when the library is found (ZEN_WITH_HEIF, ZEN_WITH_JXL, ZEN_WITH_JXR)
+std::unique_ptr<FileType> createAvifFileType();
+std::unique_ptr<FileType> createHeicFileType();
+std::unique_ptr<FileType> createJxlFileType();
+std::unique_ptr<FileType> createJxrFileType();
 
 } // namespace zen::io

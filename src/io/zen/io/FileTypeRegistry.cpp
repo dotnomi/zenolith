@@ -61,12 +61,22 @@ FileTypeRegistry FileTypeRegistry::createDefault() {
     registry.add(createPdnFileType());
     registry.add(createPngFileType());
     registry.add(createJpegFileType());
+#ifdef ZEN_WITH_JXL
+    registry.add(createJxlFileType());
+#endif
+#ifdef ZEN_WITH_HEIF
+    registry.add(createAvifFileType());
+    registry.add(createHeicFileType());
+#endif
     registry.add(createWebpFileType());
     registry.add(createDdsFileType());
     registry.add(createTiffFileType());
     registry.add(createGifFileType());
     registry.add(createBmpFileType());
     registry.add(createTgaFileType());
+#ifdef ZEN_WITH_JXR
+    registry.add(createJxrFileType());
+#endif
     return registry;
 }
 

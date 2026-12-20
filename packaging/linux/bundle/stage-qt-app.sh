@@ -56,8 +56,15 @@ system_lib() {
     return 1
 }
 
+# Codec plugins of libheif (HEIC/AVIF); Zenolith points libheif to lib/heif-plugins.
+heif_plugins="$(pkg-config --variable=libdir libheif 2>/dev/null)/libheif/plugins"
+if [[ -d "$heif_plugins" ]] && ldd "$stage/bin/"* 2>/dev/null | grep -q 'libheif\.so'; then
+    mkdir -p "$stage/lib/heif-plugins"
+    install -m644 "$heif_plugins"/*.so "$stage/lib/heif-plugins/"
+fi
+
 # Collect the dependencies of the program and plugins (recursively via ldd).
-mapfile -t objects < <(find "$stage/bin" "$stage/plugins" -type f)
+mapfile -t objects < <(find "$stage/bin" "$stage/plugins" "$stage/lib/heif-plugins" -type f 2>/dev/null)
 declare -A seen=()
 while ((${#objects[@]})); do
     obj=${objects[-1]}

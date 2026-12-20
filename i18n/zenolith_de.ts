@@ -2425,19 +2425,79 @@
         <translation>Die GIF-Datei ist beschädigt (ungültige LZW-Codegröße).</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/JpegFileType.cpp" line="217"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="147"/>
+        <source>Lossless</source>
+        <translation>Verlustfrei</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="148"/>
+        <source>Lossless alpha compression</source>
+        <translation>Verlustfreie Alpha-Kompression</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="149"/>
+        <source>Balanced</source>
+        <translation>Ausgewogen</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="149"/>
+        <source>Encoder preset</source>
+        <translation>Encoder-Voreinstellung</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="150"/>
         <source>Chroma subsampling</source>
         <translation>Chroma-Subsampling</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/JpegFileType.cpp" line="218"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="151"/>
         <source>4:2:0 (best compression)</source>
         <translation>4:2:0 (beste Komprimierung)</translation>
     </message>
     <message>
-        <location filename="../src/io/zen/io/JpegFileType.cpp" line="218"/>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="151"/>
         <source>4:4:4 (best quality)</source>
         <translation>4:4:4 (beste Qualität)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="157"/>
+        <source>The AVIF file is damaged or not supported.</source>
+        <translation>Die AVIF-Datei ist beschädigt oder wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="157"/>
+        <source>The HEIC file is damaged or not supported.</source>
+        <translation>Die HEIC-Datei ist beschädigt oder wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="165"/>
+        <source>Opening AVIF needs the AV1 decoder of libheif (libheif-plugin-dav1d or -aomdec).</source>
+        <translation>Zum Öffnen von AVIF wird der AV1-Decoder von libheif benötigt (libheif-plugin-dav1d oder -aomdec).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="166"/>
+        <source>Opening HEIC needs the HEVC decoder of libheif (libheif-plugin-libde265).</source>
+        <translation>Zum Öffnen von HEIC wird der HEVC-Decoder von libheif benötigt (libheif-plugin-libde265).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="194"/>
+        <source>AVIF could not be created.</source>
+        <translation>AVIF konnte nicht erzeugt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="194"/>
+        <source>HEIC could not be created.</source>
+        <translation>HEIC konnte nicht erzeugt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="199"/>
+        <source>Saving AVIF needs the AV1 encoder of libheif (libheif-plugin-aomenc).</source>
+        <translation>Zum Speichern als AVIF wird der AV1-Encoder von libheif benötigt (libheif-plugin-aomenc).</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/HeifFileType.cpp" line="200"/>
+        <source>Saving HEIC needs the HEVC encoder of libheif (libheif-plugin-x265).</source>
+        <translation>Zum Speichern als HEIC wird der HEVC-Encoder von libheif benötigt (libheif-plugin-x265).</translation>
     </message>
     <message>
         <location filename="../src/io/zen/io/JpegFileType.cpp" line="22"/>
@@ -2463,6 +2523,41 @@
         <location filename="../src/io/zen/io/JpegFileType.cpp" line="91"/>
         <source>not enough memory</source>
         <translation>nicht genug Arbeitsspeicher</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxlFileType.cpp" line="177"/>
+        <source>The metadata of the JPEG XL file is too large.</source>
+        <translation>Die Metadaten der JPEG-XL-Datei sind zu groß.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxlFileType.cpp" line="202"/>
+        <source>JPEG XL could not be created.</source>
+        <translation>JPEG XL konnte nicht erzeugt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxlFileType.cpp" line="70"/>
+        <source>Effort</source>
+        <translation>Aufwand</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxlFileType.cpp" line="76"/>
+        <source>The JPEG XL file is damaged or not supported.</source>
+        <translation>Die JPEG-XL-Datei ist beschädigt oder wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxrFileType.cpp" line="143"/>
+        <source>This kind of JPEG XR image is not supported.</source>
+        <translation>Diese Art von JPEG-XR-Bild wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxrFileType.cpp" line="187"/>
+        <source>JPEG XR could not be created.</source>
+        <translation>JPEG XR konnte nicht erzeugt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/io/zen/io/JxrFileType.cpp" line="92"/>
+        <source>The JPEG XR file is damaged or not supported.</source>
+        <translation>Die JPEG-XR-Datei ist beschädigt oder wird nicht unterstützt.</translation>
     </message>
     <message>
         <location filename="../src/io/zen/io/Nrbf.cpp" line="123"/>
@@ -2802,16 +2897,6 @@
         <location filename="../src/io/zen/io/WebpFileType.cpp" line="116"/>
         <source>Text</source>
         <translation>Text</translation>
-    </message>
-    <message>
-        <location filename="../src/io/zen/io/WebpFileType.cpp" line="117"/>
-        <source>Effort</source>
-        <translation>Aufwand</translation>
-    </message>
-    <message>
-        <location filename="../src/io/zen/io/WebpFileType.cpp" line="118"/>
-        <source>Lossless</source>
-        <translation>Verlustfrei</translation>
     </message>
     <message>
         <location filename="../src/io/zen/io/WebpFileType.cpp" line="124"/>
@@ -3586,47 +3671,47 @@
         <translation>Farbrad</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="413"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="421"/>
         <source>%1 closed unexpectedly</source>
         <translation>%1 wurde unerwartet beendet</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="422"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="430"/>
         <source>Sorry, %1 stopped because of an error. A report was saved on your computer; nothing has been sent.</source>
         <translation>Entschuldigung, %1 wurde wegen eines Fehlers beendet. Ein Bericht wurde auf Ihrem Computer gespeichert; nichts wurde gesendet.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="425"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="433"/>
         <source>The report file could not be written. You can still report the crash; the issue is filled in with the details below.</source>
         <translation>Die Berichtsdatei konnte nicht geschrieben werden. Sie können den Absturz trotzdem melden; das Issue wird mit den Angaben unten ausgefüllt.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="426"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="434"/>
         <source>“Report on GitHub” opens a prefilled issue in your browser and shows the report file. Drag the file into the issue to attach it. You need a GitHub account.</source>
         <translation>„Auf GitHub melden“ öffnet ein ausgefülltes Issue im Browser und zeigt die Berichtsdatei. Ziehen Sie die Datei ins Issue, um sie anzuhängen. Dafür brauchen Sie ein GitHub-Konto.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="427"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="435"/>
         <source>If you had unsaved images, %1 offers to recover them at the next start.</source>
         <translation>Hatten Sie ungespeicherte Bilder, bietet %1 beim nächsten Start an, sie wiederherzustellen.</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="437"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="445"/>
         <source>Report contents</source>
         <translation>Inhalt des Berichts</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="438"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="446"/>
         <source>Show what the report contains</source>
         <translation>Inhalt des Berichts anzeigen</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="443"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="451"/>
         <source>Hide what the report contains</source>
         <translation>Inhalt des Berichts ausblenden</translation>
     </message>
     <message>
-        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="451"/>
+        <location filename="../src/ui/zen/ui/CrashReport.cpp" line="459"/>
         <source>Report on GitHub</source>
         <translation>Auf GitHub melden</translation>
     </message>

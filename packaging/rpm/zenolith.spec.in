@@ -19,6 +19,10 @@ BuildRequires:  pkgconfig(libjpeg)
 BuildRequires:  pkgconfig(zlib)
 BuildRequires:  pkgconfig(libtiff-4)
 BuildRequires:  pkgconfig(libwebp)
+BuildRequires:  pkgconfig(libheif)
+BuildRequires:  pkgconfig(libjxl)
+BuildRequires:  pkgconfig(libjxl_threads)
+BuildRequires:  jxrlib-devel
 BuildRequires:  desktop-file-utils
 Requires:       hicolor-icon-theme
 Recommends:     qt6-qtwayland
@@ -29,9 +33,10 @@ Suggests:       sane-backends
 Zenolith is a fast, easy to use image and photo editor with layers, unlimited
 undo, selection tools, adjustments and a large set of effects.
 
-It opens and saves PDN, PNG, JPEG, WebP, TIFF, BMP, GIF, TGA and DDS files,
-keeps color profiles and EXIF/XMP metadata, shows thumbnails of .pdn files in
-the file manager and registers itself for image files.
+It opens and saves PDN, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, JPEG XR, TIFF,
+BMP, GIF, TGA and DDS files, keeps color profiles and EXIF/XMP metadata, shows
+thumbnails of .pdn files in the file manager and registers itself for image
+files. HEIC needs the HEVC plugins of libheif (libheif-freeworld, RPM Fusion).
 
 %prep
 %autosetup -n zenolith-@VERSION@

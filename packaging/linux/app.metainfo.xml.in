@@ -23,14 +23,14 @@
       <li>Layers with blend modes and opacity</li>
       <li>Selection, painting, gradient, text and shape tools</li>
       <li>Adjustments and effects with live preview</li>
-      <li>Opens and saves PDN, PNG, JPEG, WebP, TIFF, BMP, GIF, TGA and DDS</li>
+      <li>Opens and saves PDN, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, JPEG XR, TIFF, BMP, GIF, TGA and DDS</li>
       <li>Keeps color profiles, EXIF and XMP metadata</li>
     </ul>
     <ul xml:lang="de">
       <li>Ebenen mit Mischmodi und Deckkraft</li>
       <li>Werkzeuge für Auswahl, Malen, Farbverlauf, Text und Formen</li>
       <li>Korrekturen und Effekte mit Live-Vorschau</li>
-      <li>Öffnet und speichert PDN, PNG, JPEG, WebP, TIFF, BMP, GIF, TGA und DDS</li>
+      <li>Öffnet und speichert PDN, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, JPEG XR, TIFF, BMP, GIF, TGA und DDS</li>
       <li>Erhält Farbprofile sowie EXIF- und XMP-Metadaten</li>
     </ul>
   </description>

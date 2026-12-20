@@ -113,6 +113,18 @@ io::Bytes readFile(const char* path) {
 
 } // namespace
 
+/// The newer formats are optional at build time (JPEG XR is missing on Arch), and HEIC/AVIF need an
+/// encoder plugin of libheif (x265, aom), which not every system has.
+#define FORMAT_OR_SKIP(var, id)                                                                                        \
+    const io::FileType* var##Found = m_registry.byId(id);                                                             \
+    if (var##Found == nullptr) {                                                                                       \
+        QSKIP("Format not built (library missing)");                                                                   \
+    }                                                                                                                  \
+    if (!var##Found->info().canSave) {                                                                                 \
+        QSKIP("No encoder for this format installed");                                                                 \
+    }                                                                                                                  \
+    const io::FileType& var = *var##Found
+
 class TestIo : public QObject {
     Q_OBJECT
 
@@ -136,6 +148,10 @@ private slots:
         QTest::newRow("jpeg") << "jpeg" << true << true;
         QTest::newRow("tiff") << "tiff" << false << true;
         QTest::newRow("webp") << "webp" << true << true;
+        QTest::newRow("avif") << "avif" << true << true;
+        QTest::newRow("heic") << "heic" << true << true;
+        QTest::newRow("jxl") << "jxl" << true << true;
+        QTest::newRow("jxr") << "jxr" << false << true;
         QTest::newRow("pdn") << "pdn" << false << false;
     }
 
@@ -153,7 +169,7 @@ private slots:
         meta.exif = makeExif(1);
         meta.xmp = R"(<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF/></x:xmpmeta>)";
         doc->setMetadata(meta);
-        const io::FileType& t = type(id.toUtf8().constData());
+        FORMAT_OR_SKIP(t, id.toUtf8().constData());
         const io::Bytes bytes = t.save(*doc, {});
         auto loaded = t.load(bytes);
         QVERIFY(loaded->metadata().iccProfile == icc);
@@ -310,6 +326,10 @@ private slots:
         QTest::newRow("tiff-32") << "tiff" << 1 << true << "";
         QTest::newRow("tiff-24") << "tiff" << 2 << false << "";
         QTest::newRow("webp-lossless") << "webp" << -1 << true << "lossless";
+        QTest::newRow("avif-lossless") << "avif" << -1 << true << "lossless";
+        QTest::newRow("jxl-lossless") << "jxl" << -1 << true << "lossless";
+        QTest::newRow("jxr-32-q100") << "jxr" << 1 << true << "q100";
+        QTest::newRow("jxr-24-q100") << "jxr" << 2 << false << "q100";
     }
 
     void losslessRoundTrips() {
@@ -317,7 +337,7 @@ private slots:
         QFETCH(int, bitDepth);
         QFETCH(bool, alpha);
         QFETCH(QString, extra);
-        const io::FileType& t = type(format.toLatin1().constData());
+        FORMAT_OR_SKIP(t, format.toLatin1().constData());
         auto doc = makeImage(67, 41, alpha);
         doc->setDpi(150, 150);
         io::PropertyValues opts;
@@ -330,6 +350,8 @@ private slots:
             opts.setNumber("rle", 0);
         } else if (extra == "lossless") {
             opts.setNumber("lossless", 1);
+        } else if (extra == "q100") {
+            opts.setNumber("quality", 100); // JPEG XR: lossless
         }
         const io::Bytes bytes = t.save(*doc, opts);
         QCOMPARE(m_registry.detect(bytes, "x." + t.info().extensions.front()), &t);
@@ -437,7 +459,18 @@ private slots:
         QCOMPARE(lumaFactor(half), 0x22);
     }
 
-    void webpLossyIsSmallerAndClose() {
+    void lossyIsSmallerAndClose_data() {
+        QTest::addColumn<QString>("format");
+        QTest::newRow("webp") << "webp";
+        QTest::newRow("avif") << "avif";
+        QTest::newRow("heic") << "heic";
+        QTest::newRow("jxl") << "jxl";
+        QTest::newRow("jxr") << "jxr";
+    }
+
+    void lossyIsSmallerAndClose() {
+        QFETCH(QString, format);
+        FORMAT_OR_SKIP(t, format.toLatin1().constData());
         // Gradient with slight noise (like a photo)
         std::vector<ColorBgra> px(160 * 120);
         std::uint32_t seed = 7;
@@ -450,10 +483,10 @@ private slots:
             }
         }
         auto doc = io::documentFromPixels({160, 120}, px.data(), 96, 96);
-        const io::Bytes lossy = type("webp").save(*doc, {{"quality", 80}});
-        const io::Bytes lossless = type("webp").save(*doc, {{"lossless", 1}});
+        const io::Bytes lossy = t.save(*doc, {{"quality", 80}});
+        const io::Bytes lossless = t.save(*doc, {{"lossless", 1}});
         QVERIFY(lossy.size() < lossless.size());
-        QVERIFY(meanError(core::flatten(*type("webp").load(lossy)), core::flatten(*doc)) < 4.0);
+        QVERIFY(meanError(core::flatten(*t.load(lossy)), core::flatten(*doc)) < 4.0);
     }
 
     void ddsAllFormatsRoundTrip() {
@@ -640,6 +673,11 @@ private slots:
         QTest::newRow("tiff-header") << "tiff" << 6;
         QTest::newRow("webp-header") << "webp" << 20;
         QTest::newRow("webp-data") << "webp" << 200;
+        QTest::newRow("avif-header") << "avif" << 30;
+        QTest::newRow("heic-header") << "heic" << 30;
+        QTest::newRow("jxl-header") << "jxl" << 10;
+        QTest::newRow("jxl-data") << "jxl" << 60;
+        QTest::newRow("jxr-header") << "jxr" << 30;
         QTest::newRow("dds-header") << "dds" << 60;
         QTest::newRow("dds-data") << "dds" << 1000;
     }
@@ -647,7 +685,7 @@ private slots:
     void corruptFilesAreRejected() {
         QFETCH(QString, format);
         QFETCH(int, cut);
-        const io::FileType& t = type(format.toLatin1().constData());
+        FORMAT_OR_SKIP(t, format.toLatin1().constData());
         io::Bytes bytes = t.save(*makeImage(64, 64, false), {});
         bytes.resize(cut >= 0 ? static_cast<std::size_t>(cut) : bytes.size() - static_cast<std::size_t>(-cut));
         QVERIFY_THROWS_EXCEPTION(io::FormatError, (void)t.load(bytes));
@@ -756,7 +794,11 @@ private slots:
         QCOMPARE(QString::fromStdString(m_registry.byExtension(".JPG")->info().id), QStringLiteral("jpeg"));
         QCOMPARE(QString::fromStdString(m_registry.byPath("a/b/Image.JFIF")->info().id), QStringLiteral("jpeg"));
         QVERIFY(m_registry.byExtension("xyz") == nullptr);
-        for (const char* id : {"gif", "tiff", "webp", "dds"}) {
+        for (const char* id : {"gif", "tiff", "webp", "dds", "avif", "heic", "jxl", "jxr"}) {
+            const io::FileType* found = m_registry.byId(id);
+            if (found == nullptr || !found->info().canSave) {
+                continue; // not built, or libheif without encoder plugin
+            }
             const io::Bytes b = type(id).save(*makeImage(8, 8, false), {});
             QCOMPARE(QString::fromStdString(m_registry.detect(b, "no.extension")->info().id), QString::fromLatin1(id));
         }

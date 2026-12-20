@@ -45,6 +45,7 @@
 #include <QImageReader>
 #include <QSlider>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QDate>
 #include <QProcess>
 #include <QTimer>
@@ -2447,8 +2448,8 @@ private slots:
             auto check = [&](const QString& text, const QString& where) {
                 QString t = text;
                 t.remove(u'&');
-                if (t.startsWith(QStringLiteral("Noto "))) {
-                    return; // font names stay as they are
+                if (t.startsWith(QStringLiteral("Noto ")) || t == QSysInfo::prettyProductName()) {
+                    return; // font and system names stay as they are ("Fedora Linux 45 (Container Image)")
                 }
                 if (english.match(t).hasMatch()) {
                     leftovers << where + QStringLiteral(": ") + t;

@@ -5,8 +5,9 @@
 # of main (nightly-<commit>), and every one stays available for download.
 # A commit that only changes documentation (see DOCS_ONLY) builds no nightly: the next build with
 # a code change contains it anyway.
-# Afterwards the same commit goes to the nightly PPA on Launchpad and, if its PKGBUILD changed, to
-# zenolith-git on the AUR (distro-packages.yml builds and checks both first).
+# Afterwards the same commit goes to the nightly PPA on Launchpad, the nightly COPR project for
+# Fedora and, if its PKGBUILD changed, to zenolith-git on the AUR (distro-packages.yml builds and
+# checks all of them first).
 # Needs the secret NIGHTLY_REPO_TOKEN: a fine-grained token with "Contents: read and write" on the
 # nightly repository only.
 name: Nightly
@@ -187,6 +188,33 @@ jobs:
           sudo apt-get install -y --no-install-recommends devscripts dput
           tools/scripts/upload-ppa.sh "$PPA" ppa
           echo "Uploaded to [ppa:$PPA](https://launchpad.net/~${PPA%%/*}/+archive/ubuntu/${PPA#*/}); Launchpad builds it within the next hour." >> "$GITHUB_STEP_SUMMARY"
+
+  copr:
+    name: Upload to COPR
+    needs: [prepare, distro, publish]
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: copr-srpm
+          path: srpm
+
+      - name: Upload
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+          COPR: ${{ vars.COPR_NIGHTLY }}
+        run: |
+          if [[ -z "$COPR_CONFIG" || -z "$COPR" ]]; then
+            echo "::notice::No COPR upload: the secret COPR_CONFIG or the variable COPR_NIGHTLY is not set."
+            exit 0
+          fi
+          dnf install -y --setopt=install_weak_deps=False copr-cli
+          tools/scripts/upload-copr.sh "$COPR" srpm
 
   aur:
     name: Update zenolith-git on the AUR

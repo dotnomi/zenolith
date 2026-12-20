@@ -212,6 +212,19 @@ def badge(label: str, message: str, color: str) -> str:
     return f"![{label}: {message}](https://img.shields.io/badge/{esc(label)}-{esc(message)}-{color})"
 
 
+def commit_titles(rev_range: str) -> list[tuple[str, str]]:
+    """(short id, first line of the message) of the commits on main in `rev_range`, newest first;
+    empty without Git."""
+    try:
+        result = subprocess.run(["git", "-C", str(ROOT), "log", "--first-parent", "--format=%h%x09%s",
+                                 f"--abbrev={COMMIT_ID_LENGTH}", rev_range], capture_output=True, text=True)
+    except OSError:
+        return []
+    if result.returncode != 0:
+        return []
+    return [tuple(line.split("\t", 1)) for line in result.stdout.splitlines() if "\t" in line]
+
+
 def first_parent_commits(rev_range: str) -> set[str] | None:
     """Short ids of the commits on main in `rev_range` (e.g. "a1b2c3d..e4f5a6b" or one commit for
     its whole history); None without Git or if Git doesn't know the commits."""
@@ -371,6 +384,21 @@ def page(version: str, repo: str, sha: str, dist: Path | None, release_repo: str
             out += changes(new_entries, "###")
         else:
             out += [f"No user-visible changes since the previous nightly build, {previous}.", ""]
+        # The commits since the previous build without a changelog entry (builds, packages, tests):
+        # open when there is nothing else to show, folded otherwise.
+        described = {e.commit for e in new_entries}
+        commits = [(short, title) for short, title in commit_titles(f"{since.rsplit('-', 1)[-1]}..{sha}")
+                   if short not in described]
+        if commits:
+            lines = []
+            for short, title in commits:
+                title = re.sub(r"\(#(\d+)\)$", lambda m: f"([#{m.group(1)}]({base}/pull/{m.group(1)}))", title)
+                lines.append(f"- {title} · [`{short}`]({base}/commit/{short})")
+            if new_entries:
+                out += [f"<details><summary>Other changes ({len(commits)})</summary>", "", *lines, "",
+                        "</details>", ""]
+            else:
+                out += ["### Other changes", "", *lines, ""]
         if entries:
             out += [f"<details><summary>All changes since the last release ({len(entries)})</summary>", ""]
             out += changes(entries, "####")

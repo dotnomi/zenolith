@@ -322,6 +322,29 @@ uninstall() { # <method> <channel>
     say "Your settings in ~/.config/zenolith stay; delete the folder to remove them too."
 }
 
+# --- A running Zenolith -------------------------------------------------------------------------
+
+# Replacing or removing the program while it runs can break it: ask to close it first.
+running() { has pgrep && pgrep -x zenolith >/dev/null 2>&1; }
+ensure_closed() {
+    while running; do
+        if ! "$interactive"; then
+            fail "Zenolith is running. Close it and start the script again."
+        fi
+        case $(choose "Zenolith is running. Close it first, after saving your images." 1 \
+            "I closed it – continue" "Close it now (unsaved changes are lost)" "Cancel") in
+            1) ;;
+            2)
+                run pkill -x zenolith || true
+                for _ in 1 2 3 4 5 6 7 8 9 10; do running || break; sleep 0.5; done
+                if running; then run pkill -KILL -x zenolith || true; sleep 1; fi
+                ;;
+            3) exit 0 ;;
+        esac
+        if "$dry_run"; then break; fi
+    done
+}
+
 # --- Main ---------------------------------------------------------------------------------------
 
 printf '%sZenolith installer%s %s· %s%s\n' "$BOLD" "$RESET" "$DIM" "${PRETTY_NAME:-$(uname -s)}" "$RESET"
@@ -332,6 +355,8 @@ if [ -n "$installed_method" ]; then
 else
     say "Not installed yet. Way for this system: $(method_name "$native")"
 fi
+
+ensure_closed
 
 release_exists=false
 if [ -n "$(tags_of release 1)" ]; then release_exists=true; fi
@@ -360,17 +385,27 @@ fi
 
 # Channel
 if [ -z "$channel" ]; then
+    release_option="Release – stable versions"
+    n=1
     if ! "$release_exists"; then
-        say "There is no stable release yet: the nightly builds are the only channel."
-        channel=nightly
-    else
-        n=1
-        if [ "${installed_channel:-release}" = nightly ]; then n=2; fi
-        case $(choose "Which channel?" "$n" "Release – stable versions" "Nightly – every change, may be unstable") in
-            1) channel=release ;;
+        release_option="Release – stable versions (none yet)"
+        n=2
+    elif [ "${installed_channel:-release}" = nightly ]; then
+        n=2
+    fi
+    while [ -z "$channel" ]; do
+        case $(choose "Which channel?" "$n" "$release_option" "Nightly – every change, may be unstable") in
+            1)
+                if "$release_exists"; then
+                    channel=release
+                else
+                    say "There is no stable release yet. Until then, Zenolith comes as nightly builds."
+                    "$interactive" || channel=nightly
+                fi
+                ;;
             2) channel=nightly ;;
         esac
-    fi
+    done
 fi
 if [ "$channel" = release ] && ! "$release_exists"; then
     fail "there is no stable release yet. Use --channel nightly."

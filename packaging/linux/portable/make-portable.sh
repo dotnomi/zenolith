@@ -31,7 +31,8 @@ install -m644 "$root/LICENSE" "$stage/LICENSE"
 cat > "$stage/README.txt" <<TXT
 $name $version – portable build for Linux ($arch)
 Built on $(date -u +%Y-%m-%d) from $(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)$(git -C "$root" diff --quiet 2>/dev/null || echo ' (with uncommitted changes)').
-Contains Qt $(qtpaths6 --qt-version 2>/dev/null || echo 6) and libraries under their respective licenses (LGPL-3.0 and others).
+Contains Qt $(qtpaths6 --qt-version 2>/dev/null || echo 6) and other libraries under their own licenses:
+see licenses/THIRD-PARTY-NOTICES.txt for the list, the license texts and where their source code is.
 TXT
 
 payload="$stage.tar.xz"

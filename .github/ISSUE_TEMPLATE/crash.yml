@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Crash report
 description: Zenolith closed unexpectedly or froze.
-labels: [bug]
+labels: [bug, crash]
 body:
   - type: textarea
     id: steps

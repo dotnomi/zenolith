@@ -34,17 +34,38 @@ endif()
 # system's library path. Plugins find it because Zenolith has loaded it before them.
 install(TARGETS zenolith_plugin LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/${ZEN_EXECUTABLE_NAME}" NAMELINK_SKIP)
 
+find_package(ZLIB REQUIRED)
 add_library(zen_plugins STATIC
     zen/plugins/ApiData.h
+    zen/plugins/Contributions.cpp zen/plugins/Contributions.h
+    zen/plugins/HostCommands.cpp
+    zen/plugins/Host.h
+    zen/plugins/HostDocuments.cpp
+    zen/plugins/HostEffects.cpp
+    zen/plugins/HostFormats.cpp
+    zen/plugins/HostTools.cpp
     zen/plugins/ElfImports.cpp zen/plugins/ElfImports.h
     zen/plugins/PluginManager.cpp zen/plugins/PluginManager.h
+    zen/plugins/PluginPackage.cpp zen/plugins/PluginPackage.h
     "${generated}/api_data.cpp"
     "${generated}/host_table.h")
-target_include_directories(zen_plugins PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE "${generated}")
-target_link_libraries(zen_plugins PUBLIC Qt6::Core PRIVATE zenolith_plugin ${CMAKE_DL_LIBS})
+# The generated host table is public: zen_ui fills in the functions of the user interface.
+target_include_directories(zen_plugins PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} "${generated}" "${PROJECT_SOURCE_DIR}/sdk/include")
+target_link_libraries(zen_plugins PUBLIC zen_effects zen_io zen_tools zen_core Qt6::Core PRIVATE zenolith_plugin ZLIB::ZLIB ${CMAKE_DL_LIBS})
 target_compile_definitions(zen_plugins PRIVATE
     ZEN_PLUGIN_SYSTEM_DIR="${CMAKE_INSTALL_FULL_LIBDIR}/${ZEN_EXECUTABLE_NAME}/plugins"
     ZEN_PLUGIN_TECHNICAL_NAME="${ZEN_EXECUTABLE_NAME}"
     ZEN_PLUGIN_PROJECT_NAME="${ZEN_PROJECT_NAME}"
     ZEN_PLUGIN_HOST_VERSION="${ZEN_VERSION}")
 zen_configure_target(zen_plugins)
+
+# The plugin SDK on its own (sdk/ with the MIT license text): cmake --build … --target plugin_sdk
+set(sdk_name "zenolith-plugin-sdk-${api_major}.${api_minor}")
+add_custom_target(plugin_sdk
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${sdk_name}"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/sdk" "${sdk_name}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_SOURCE_DIR}/LICENSES/MIT.txt" "${sdk_name}/LICENSE"
+    COMMAND ${CMAKE_COMMAND} -E tar cfz "${sdk_name}.tar.gz" "${sdk_name}"
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    COMMENT "Packing ${sdk_name}.tar.gz"
+    VERBATIM)

@@ -152,7 +152,11 @@ regenerate the header:
 python3 tools/scripts/plugin_api.py header > sdk/include/zenolith/plugin.h
 ```
 
-`ctest` checks both, and compares the API with the last release.
+`ctest` checks both, and compares the API with the last release. A new function is covered by
+[`tests/plugins/full_plugin.c`](tests/plugins/full_plugin.c), the plugin that uses every part of
+the API, and by a test in `tst_plugins` or `tst_ui` that checks what the plugin observed. The
+example in [`sdk/examples/hello/`](sdk/examples/hello/) is built with the SDK's CMake helper,
+packed, installed and loaded by the tests as well; `--target plugin_sdk` packs the SDK on its own.
 
 Code under `sdk/` is MIT-licensed, so that plugins under any license can use it
 ([PLUGIN-EXCEPTION.md](PLUGIN-EXCEPTION.md)). By contributing to it, you agree to that license.

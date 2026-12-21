@@ -18,7 +18,7 @@ if(ZEN_JXR_READS_XMP)
     target_compile_definitions(tst_io PRIVATE ZEN_JXR_READS_XMP)
 endif()
 zen_add_test(tst_tools SOURCES unit/tst_tools.cpp LIBS zen_tools)
-zen_add_test(tst_plugins SOURCES unit/tst_plugins.cpp LIBS zen_plugins zenolith_plugin)
+zen_add_test(tst_plugins SOURCES unit/tst_plugins.cpp LIBS zen_plugins zenolith_plugin ${CMAKE_DL_LIBS})
 # Test plugins: one source, one variant per define (tests/plugins/test_plugin.c).
 foreach(variant GOOD FAILING NO_QUERY NEWER INTERNAL UNKNOWN CRASH)
     string(TOLOWER "${variant}" name)
@@ -29,9 +29,18 @@ foreach(variant GOOD FAILING NO_QUERY NEWER INTERNAL UNKNOWN CRASH)
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins")
     add_dependencies(tst_plugins tst_plugin_${name})
 endforeach()
+
+# A plugin that uses every part of the API (tests/plugins/full_plugin.c).
+add_library(tst_plugin_full MODULE plugins/full_plugin.c)
+target_link_libraries(tst_plugin_full PRIVATE zenolith_plugin)
+set_target_properties(tst_plugin_full PROPERTIES PREFIX "" OUTPUT_NAME "full" C_STANDARD 11
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins")
+target_compile_options(tst_plugin_full PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_dependencies(tst_plugins tst_plugin_full)
+target_include_directories(tst_plugins PRIVATE plugins)
 target_compile_definitions(tst_plugins PRIVATE ZEN_TEST_PLUGINS="${CMAKE_CURRENT_BINARY_DIR}/plugins")
 zen_add_test(tst_effects SOURCES unit/tst_effects.cpp LIBS zen_effects)
-zen_add_test(tst_ui SOURCES ui/tst_ui.cpp LIBS zen_ui OpenSSL::Crypto)
+zen_add_test(tst_ui SOURCES ui/tst_ui.cpp LIBS zen_ui zenolith_plugin OpenSSL::Crypto ${CMAKE_DL_LIBS})
 zen_add_test(tst_update SOURCES unit/tst_update.cpp LIBS zen_ui OpenSSL::Crypto)
 
 # Golden image tool: identical images must pass, differing ones must fail.
@@ -75,5 +84,24 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 # Settings → Plugins shows real test plugins.
-add_dependencies(tst_ui tst_plugin_good tst_plugin_failing tst_plugin_newer)
+add_dependencies(tst_ui tst_plugin_good tst_plugin_failing tst_plugin_newer tst_plugin_full)
+target_include_directories(tst_ui PRIVATE plugins)
 target_compile_definitions(tst_ui PRIVATE ZEN_TEST_PLUGINS="${CMAKE_CURRENT_BINARY_DIR}/plugins")
+
+# The example of the SDK, built with the SDK's CMake helper (as a plugin author would).
+include("${PROJECT_SOURCE_DIR}/sdk/cmake/ZenolithPlugin.cmake")
+zenolith_add_plugin(tst_example_hello
+    SOURCES "${PROJECT_SOURCE_DIR}/sdk/examples/hello/src/hello.c"
+    MANIFEST "${PROJECT_SOURCE_DIR}/sdk/examples/hello/manifest.json"
+    TRANSLATIONS "${PROJECT_SOURCE_DIR}/sdk/examples/hello/translations"
+    ICONS "${PROJECT_SOURCE_DIR}/sdk/examples/hello/icons")
+target_compile_options(tst_example_hello PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_dependencies(tst_plugins tst_example_hello)
+add_dependencies(tst_ui tst_example_hello)
+find_package(Python3 COMPONENTS Interpreter)
+foreach(test tst_plugins tst_ui)
+    target_compile_definitions(${test} PRIVATE
+        ZEN_EXAMPLE_FOLDER="${CMAKE_CURRENT_BINARY_DIR}/org.example.hello"
+        ZEN_ZENPLUGIN_TOOL="${PROJECT_SOURCE_DIR}/sdk/tools/zenplugin.py"
+        ZEN_PYTHON="${Python3_EXECUTABLE}")
+endforeach()

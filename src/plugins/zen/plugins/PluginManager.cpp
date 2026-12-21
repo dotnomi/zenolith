@@ -4,11 +4,12 @@
 #include <zen/plugins/ApiData.h>
 #include <zen/plugins/ElfImports.h>
 
-#include "host_table.h"
+#include "Host.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -21,11 +22,6 @@
 #include <cstddef>
 #include <cstring>
 #include <dlfcn.h>
-
-struct zen_plugin {
-    QByteArray id;
-    QByteArray directory;
-};
 
 namespace zen::plugins {
 
@@ -88,19 +84,89 @@ void hostLog(zen_plugin* plugin, zen_log_level level, const char* message) {
 
 const char* hostDirectory(zen_plugin* plugin) { return plugin ? plugin->directory.constData() : nullptr; }
 
+host::TableFiller g_uiFiller = nullptr;
+
+} // namespace
+
+namespace host {
+
+void warn(const zen_plugin* plugin, const QString& message) {
+    qWarning().noquote() << QStringLiteral("plugin") << (plugin ? QString::fromUtf8(plugin->id) : QStringLiteral("?"))
+                         << QStringLiteral("misuses the API:") << message;
+}
+
+bool canRegister(zen_plugin* plugin, const char* function) {
+    if (!plugin || !plugin->pending) {
+        warn(plugin, QStringLiteral("%1 only works during zen_plugin_init").arg(QLatin1String(function)));
+        return false;
+    }
+    return true;
+}
+
+QString iconPath(const zen_plugin* plugin, const char* icon) {
+    const QString name = fromC(icon);
+    if (name.isEmpty() || !plugin) {
+        return name;
+    }
+    if (name.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive) && !name.contains(QLatin1String(".."))) {
+        return QDir::cleanPath(QString::fromUtf8(plugin->directory) + u'/' + name);
+    }
+    return name;
+}
+
+void fillBasics(zen_host_table& t) {
+    t.deprecated_called = hostDeprecatedCalled;
+    t.zen_api_version = hostApiVersion;
+    t.zen_host_version = hostVersion;
+    t.zen_log = hostLog;
+    t.zen_plugin_directory = hostDirectory;
+}
+
+void setUiFiller(TableFiller filler) {
+    g_uiFiller = filler;
+    refreshHostTable(); // plugins loaded before the window now reach its functions
+}
+TableFiller uiFiller() { return g_uiFiller; }
+
+} // namespace host
+
+namespace {
+
+/// One table for all plugins; filled again when the user interface adds its functions.
 const zen_host_table* hostTable() {
-    static const zen_host_table table = [] {
-        zen_host_table t{};
-        t.size = sizeof(zen_host_table);
-        t.deprecated_called = hostDeprecatedCalled;
-        t.zen_api_version = hostApiVersion;
-        t.zen_host_version = hostVersion;
-        t.zen_log = hostLog;
-        t.zen_plugin_directory = hostDirectory;
-        return t;
-    }();
+    static zen_host_table table{};
+    static bool filled = false;
+    if (filled) {
+        return &table;
+    }
+    filled = true;
+    table.size = sizeof(zen_host_table);
+    host::fillBasics(table);
+    host::fillEffects(table);
+    host::fillDocuments(table);
+    host::fillFormats(table);
+    host::fillCommands(table);
+    host::fillTools(table);
+    if (host::uiFiller()) {
+        host::uiFiller()(table);
+    }
     return &table;
 }
+
+} // namespace
+
+namespace host {
+
+void refreshHostTable() {
+    auto* table = const_cast<zen_host_table*>(hostTable());
+    if (g_uiFiller) {
+        g_uiFiller(*table);
+    }
+}
+
+} // namespace host
+
+namespace {
 
 const QRegularExpression& idPattern() {
     static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*$"));
@@ -159,6 +225,23 @@ QString statusText(PluginRecord::Status status) {
         return tx("Incompatible");
     }
     return {};
+}
+
+QString readSource(const QString& directory) {
+    QFile file(directory + QStringLiteral("/source.json"));
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 4096) {
+        return {};
+    }
+    const QString repository = QJsonDocument::fromJson(file.readAll()).object().value(QLatin1String("repository")).toString();
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"));
+    return pattern.match(repository).hasMatch() ? repository : QString();
+}
+
+bool writeSource(const QString& directory, const QString& repository) {
+    QSaveFile file(directory + QStringLiteral("/source.json"));
+    QJsonObject o;
+    o.insert(QStringLiteral("repository"), repository);
+    return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(o).toJson()) > 0 && file.commit();
 }
 
 QString PluginManager::userDirectory() {
@@ -313,6 +396,7 @@ void PluginManager::discover() {
             record.license = m.value(QLatin1String("license")).toString();
             record.homepage = m.value(QLatin1String("homepage")).toString();
             record.description = m.value(QLatin1String("description")).toString();
+            record.repository = readSource(record.directory);
             record.apiMajor = apiVersion[0].toInt();
             record.apiMinor = apiVersion[1].toInt();
             if (!idPattern().match(record.id).hasMatch() || library.contains(u'/')) {
@@ -506,7 +590,10 @@ void PluginManager::load(PluginRecord& record, Loaded& loaded) {
         settings.setValue(QLatin1String(kSettingsStarting), record.id);
         settings.sync();
     }
+    Contributions pending;
+    loaded.plugin->pending = &pending;
     const int result = init(loaded.plugin.get());
+    loaded.plugin->pending = nullptr;
     {
         QSettings settings;
         settings.remove(QLatin1String(kSettingsStarting));
@@ -520,6 +607,9 @@ void PluginManager::load(PluginRecord& record, Loaded& loaded) {
     }
     record.status = PluginRecord::Status::Active;
     record.error.clear();
+    record.contributions = pending.summary();
+    m_contributions.append(std::move(pending));
+    loaded.plugin->contributions = &m_contributions;
     qInfo().noquote() << "plugin" << record.id << record.version << QStringLiteral("loaded from") << record.library;
 }
 

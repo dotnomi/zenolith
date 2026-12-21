@@ -111,6 +111,8 @@ def signature(kind, entry):
         return entry["value"]
     if entry["kind"] == "struct":
         return ("struct", tuple((f["name"], f["type"]) for f in entry["fields"]))
+    if entry["kind"] == "callback":
+        return ("callback", entry["returns"], tuple(p["type"] for p in entry["params"]))
     return (entry["kind"],)
 
 
@@ -196,6 +198,11 @@ def deprecation_text(dep):
     return text
 
 
+def section(title):
+    line = f"/* --- {title} "
+    return line + "-" * max(3, 93 - len(line)) + " */"
+
+
 def c_string(text):
     return json.dumps(text, ensure_ascii=False)
 
@@ -218,6 +225,7 @@ def header(api):
         "#ifndef ZENOLITH_PLUGIN_H",
         "#define ZENOLITH_PLUGIN_H",
         "",
+        "#include <stddef.h>",
         "#include <stdint.h>",
         "",
         "#ifdef __cplusplus",
@@ -242,11 +250,17 @@ def header(api):
         "/* --- Types ---------------------------------------------------------------------------- */",
         "",
     ]
+    group = None
     for t in api["types"]:
+        if t.get("group") and t["group"] != group:
+            group = t["group"]
+            out += [section(group), ""]
         dep = t.get("deprecated")
         attr = f" ZEN_DEPRECATED({c_string(deprecation_text(dep))})" if dep else ""
         out.append(comment(t["doc"], t["since"], dep))
-        if t["kind"] == "opaque":
+        if t["kind"] == "callback":
+            out.append(f"typedef {t['returns']} (*{t['name']})({params(t)});")
+        elif t["kind"] == "opaque":
             out.append(f"typedef struct {t['name']} {t['name']};")
         elif t["kind"] == "enum":
             out.append(f"typedef enum {t['name']} {{")
@@ -264,7 +278,11 @@ def header(api):
             out.append(f"}}{attr} {t['name']};")
         out.append("")
     out += ["/* --- Functions of Zenolith ------------------------------------------------------------ */", ""]
+    group = None
     for f in api["host_functions"]:
+        if f.get("group") and f["group"] != group:
+            group = f["group"]
+            out += [section(group), ""]
         dep = f.get("deprecated")
         out.append(comment(f["doc"], f["since"], dep))
         attr = f"ZEN_DEPRECATED({c_string(deprecation_text(dep))}) " if dep else ""
@@ -283,11 +301,16 @@ def header(api):
 
 # --- Host side ------------------------------------------------------------------------------------
 
-def default_return(returns):
+def default_return(returns, api=None):
     if returns == "void":
         return ""
     if returns.endswith("*"):
         return " NULL"
+    kinds = {t["name"]: t["kind"] for t in (api or {}).get("types", [])}
+    if kinds.get(returns) == "struct":
+        return f" ({returns}){{0}}"
+    if kinds.get(returns) == "enum":
+        return f" ({returns})0"
     return " 0"
 
 
@@ -343,7 +366,7 @@ def generate(api, directory):
             exports.append(f"        g_host->deprecated_called({c_string(f['name'])}, __builtin_return_address(0));")
             exports.append("    }")
         exports.append(f"    if (!g_host || !g_host->{f['name']}) {{")
-        exports.append(f"        return{default_return(f['returns'])};")
+        exports.append(f"        return{default_return(f['returns'], api)};")
         exports.append("    }")
         exports.append(f"    {'return ' if f['returns'] != 'void' else ''}{call};")
         exports.append("}")

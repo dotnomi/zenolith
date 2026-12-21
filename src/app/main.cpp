@@ -158,8 +158,8 @@ int main(int argc, char* argv[]) {
 
     zen::ui::MainWindow::Options options;
     options.clientSideDecorations = !zen::ui::Theme::systemTitleBar();
+    options.plugins = &plugins;
     zen::ui::MainWindow window(options);
-    window.setPlugins(&plugins);
     if (parser.isSet(sizeOption)) {
         const QStringList parts = parser.value(sizeOption).split(u'x');
         if (parts.size() == 2) {

@@ -6,7 +6,28 @@
 
 namespace zen::tools {
 
+namespace {
+std::vector<ToolInfo>& catalogWithExtras() {
+    static std::vector<ToolInfo> catalog;
+    return catalog;
+}
+} // namespace
+
 const std::vector<ToolInfo>& toolCatalog() {
+    const std::vector<ToolInfo>& all = catalogWithExtras();
+    return all.empty() ? builtinToolCatalog() : all;
+}
+
+void setExtraTools(std::vector<ToolInfo> extra) {
+    std::vector<ToolInfo>& all = catalogWithExtras();
+    all.clear();
+    if (!extra.empty()) {
+        all = builtinToolCatalog();
+        all.insert(all.end(), extra.begin(), extra.end());
+    }
+}
+
+const std::vector<ToolInfo>& builtinToolCatalog() {
     // Order, keys and groups as in the original.
     static const std::vector<ToolInfo> kCatalog = {
         {"rectangle-select", "TOOL-01", "Rectangle Select", "rectSelect", 'S',

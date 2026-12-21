@@ -461,7 +461,8 @@ std::shared_ptr<const LineIcon> LineIcon::load(const QString& name) {
     if (it != cache.end()) {
         return it.value();
     }
-    QFile file(QStringLiteral(":/icons/%1.svg").arg(name));
+    // Plugins give the absolute path of their SVG; built-in icons are named.
+    QFile file(name.startsWith(u'/') ? name : QStringLiteral(":/icons/%1.svg").arg(name));
     std::shared_ptr<const LineIcon> icon =
         file.open(QIODevice::ReadOnly) ? parse(file.readAll()) : std::make_shared<LineIcon>();
     cache.insert(name, icon);

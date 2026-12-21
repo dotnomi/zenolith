@@ -8,6 +8,8 @@
 // Plugins the user turned off, or that were running when Zenolith crashed, are not loaded.
 #pragma once
 
+#include <zen/plugins/Contributions.h>
+
 #include <QString>
 #include <QStringList>
 
@@ -31,7 +33,11 @@ struct DeprecatedUse {
 
 /// ZEN_PLUGIN_PATH (folders separated by ':') if set; otherwise the plugins folder of the user
 /// (~/.local/share/zenolith/plugins) and the one for all users (<libdir>/zenolith/plugins).
-[[nodiscard]] QStringList defaultPluginDirectories();
+[[nodiscard]] /// The repository ("owner/name") in `directory`/source.json, empty if there is none or it is invalid.
+[[nodiscard]] QString readSource(const QString& directory);
+/// Writes `directory`/source.json for a plugin installed from `repository`.
+bool writeSource(const QString& directory, const QString& repository);
+QStringList defaultPluginDirectories();
 
 struct PluginRecord {
     enum class Status {
@@ -50,6 +56,8 @@ struct PluginRecord {
     QString license;
     QString homepage;
     QString description;
+    /// GitHub repository ("owner/name") it was installed from (source.json), empty otherwise.
+    QString repository;
     QString directory; ///< folder of the plugin (for a single file: the plugins folder)
     QString library;   ///< path of the shared library
     bool system = false; ///< installed for all users
@@ -57,6 +65,7 @@ struct PluginRecord {
     int apiMinor = 0;
     Status status = Status::Failed;
     QString error; ///< why it is not active (translated)
+    QString contributions; ///< what it adds, e.g. "2 effects" (translated); empty = nothing
     std::vector<DeprecatedUse> deprecated;
 };
 
@@ -92,6 +101,8 @@ public:
     void shutdown();
 
     [[nodiscard]] const std::vector<PluginRecord>& plugins() const { return m_records; }
+    /// Everything the active plugins add.
+    [[nodiscard]] const Contributions& contributions() const { return m_contributions; }
     [[nodiscard]] int activeCount() const;
     /// "id version" of the active plugins, for crash reports and diagnostics.
     [[nodiscard]] QStringList activeSummary() const;
@@ -123,6 +134,7 @@ private:
 
     Options m_options;
     std::vector<PluginRecord> m_records;
+    Contributions m_contributions;
     std::vector<std::unique_ptr<Loaded>> m_loaded; ///< parallel to m_records
     bool m_shutDown = false;
 };

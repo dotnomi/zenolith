@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <zen/ui/PluginSources.h>
+
 #include <zen/ui/DisplayProfile.h>
 
 #include <zen/ui/Dialogs.h>
@@ -42,6 +44,18 @@ public:
         std::function<void()> showUpdate;
         /// Plugins page: the loaded plugins (may be null: no plugins page content).
         const plugins::PluginManager* plugins = nullptr;
+        /// Repositories and catalogs of plugins (may be null: install from file only).
+        PluginSources* pluginSources = nullptr;
+        /// Newer releases of installed plugins, by plugin ID (from the update check).
+        std::map<QString, PluginRelease> pluginUpdates;
+        /// Pages of plugins, after Zenolith's own.
+        struct Page {
+            QString id;
+            QString title;
+            QString icon;
+            std::function<QWidget*(QWidget*)> build;
+        };
+        std::vector<Page> pluginPages;
     };
 
     SettingsDialog(const AppSettings& settings, Hooks hooks, QWidget* parent);
@@ -50,8 +64,15 @@ public:
     /// Select a page (0 = User Interface … 6 = Updates, 7 = Plugins, 8 = Diagnostics).
     void setPage(int index);
     [[nodiscard]] int pageCount() const;
+    /// Installs a .zenplugin into the user's plugin folder (asks before replacing one). For the
+    /// "Install Plugin…" button and tests.
+    /// With `repository` ("owner/name"), it always asks first, naming where the plugin comes from,
+    /// and remembers the repository for updates.
+    bool installPlugin(const QString& file, const QString& repository = {});
+    /// Downloads the newest release of `repository` and installs it (asks first). `done` gets
+    /// whether it was installed.
+    void installFromRepository(const QString& repository, std::function<void(bool)> done = {});
     /// Text of the diagnostics page (for "Copy to Clipboard").
-
     [[nodiscard]] QString diagnosticsText() const;
 
 private:
@@ -61,6 +82,8 @@ private:
     QWidget* buildPenPage();
     QWidget* buildGraphicsPage();
     QWidget* buildPluginsPage();
+    QWidget* m_pluginsRestartNote = nullptr;
+    QLabel* m_pluginsBusy = nullptr;
     QWidget* buildColorPage();
     QWidget* buildUpdatesPage();
     QWidget* buildDiagnosticsPage();

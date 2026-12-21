@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/MainWindow.h>
+#include <zen/ui/Language.h>
 
 #include <zen/core/Clipboard.h>
+#include <zen/plugins/Host.h>
+#include <zen/ui/PluginSources.h>
+#include <zen/ui/PluginUi.h>
 #include <zen/plugins/PluginManager.h>
 #include <zen/core/Compositor.h>
 #include <zen/core/ImageOperations.h>
@@ -27,6 +31,9 @@
 #include <zen/ui/Translate.h>
 #include <zen/ui/UpdateDialog.h>
 
+#include <QLabel>
+#include <QPointer>
+#include <QScrollArea>
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -213,15 +220,162 @@ void Workspace::updatePanelShadows() {
 
 // --- MainWindow -------------------------------------------------------------------------------
 
+/// The functions of the plugin API that need the window (zen_active_document, colors, …).
+struct PluginBridge {
+    static inline MainWindow* window = nullptr;
+
+    static zen_document* activeDocument() {
+        return window && window->m_document ? reinterpret_cast<zen_document*>(window->m_document) : nullptr;
+    }
+    static int32_t openDocument(zen_document* document, const char* name) {
+        std::unique_ptr<core::Document> d = plugins::host::takeDocument(document);
+        if (!window || !d) {
+            return -1;
+        }
+        if (d->layerCount() == 0) {
+            core::Layer layer;
+            layer.name = "Background";
+            layer.surface = core::TiledSurface(d->size());
+            d->addLayer(std::move(layer));
+        }
+        const QString title = QString::fromUtf8(name ? name : "");
+        window->addDocument(std::move(d), QString(), QString());
+        if (!title.isEmpty() && window->m_current) {
+            window->m_current->untitledName = title;
+            window->updateTab(window->currentImageIndex());
+            window->updateTitle();
+        }
+        return 0;
+    }
+    static zen_color color(bool primary) {
+        if (!window) {
+            return {};
+        }
+        const QColor c = primary ? window->m_colorsPanel->primaryColor() : window->m_colorsPanel->secondaryColor();
+        return {uint8_t(c.blue()), uint8_t(c.green()), uint8_t(c.red()), uint8_t(c.alpha())};
+    }
+    static zen_color primary() { return color(true); }
+    static zen_color secondary() { return color(false); }
+    static void setColor(bool primary, zen_color c) {
+        if (window) {
+            const QColor q(c.r, c.g, c.b, c.a);
+            window->m_colorsPanel->setColors(primary ? q : window->m_colorsPanel->primaryColor(),
+                                             primary ? window->m_colorsPanel->secondaryColor() : q);
+        }
+    }
+    static void setPrimary(zen_color c) { setColor(true, c); }
+    static void setSecondary(zen_color c) { setColor(false, c); }
+    static void message(zen_plugin* /*plugin*/, const char* title, const char* text) {
+        showMessage(window, QString::fromUtf8(title ? title : ""), QString::fromUtf8(text ? text : ""), {tx("OK")}, 0);
+    }
+    static int32_t beginEdit(zen_document* document, const char* name) {
+        auto* d = reinterpret_cast<core::Document*>(document);
+        if (window && d == window->m_document && !plugins::host::insideToolCallback()) {
+            window->canvas()->commitTool(); // a running tool edit ends first
+        }
+        return plugins::host::beginEdit(d, QString::fromUtf8(name ? name : "")) ? 0 : -1;
+    }
+    static int32_t endEdit(zen_document* document, int32_t keep) {
+        return plugins::host::endEdit(reinterpret_cast<core::Document*>(document), keep != 0) ? 0 : -1;
+    }
+    static void showPanel(zen_plugin* plugin, const char* id, int32_t visible) {
+        if (!window || !plugin || !id) {
+            return;
+        }
+        const QString full = plugins::contributionId(QString::fromUtf8(plugin->id), QString::fromUtf8(id));
+        for (const auto& [key, panel] : window->m_pluginPanels) {
+            if (key == full) {
+                window->togglePanel(key, panel, visible != 0);
+            }
+        }
+    }
+    static int32_t runDialog(zen_plugin* /*plugin*/, const char* title, zen_build_fn build, void* user, const char* ok) {
+        return runPluginDialog(window, QString::fromUtf8(title ? title : ""), build, user, QString::fromUtf8(ok ? ok : ""));
+    }
+    static void fill(zen_host_table& t) {
+        fillPluginUi(t);
+        t.zen_show_panel = showPanel;
+        t.zen_run_dialog = runDialog;
+        t.zen_active_document = activeDocument;
+        t.zen_open_document = openDocument;
+        t.zen_primary_color = primary;
+        t.zen_secondary_color = secondary;
+        t.zen_set_primary_color = setPrimary;
+        t.zen_set_secondary_color = setSecondary;
+        t.zen_show_message = message;
+        t.zen_document_begin_edit = beginEdit;
+        t.zen_document_end_edit = endEdit;
+    }
+};
+
+namespace {
+
+/// Zenolith's tools and those of plugins (also in the tool catalog of the panels).
+tools::ToolRegistry toolsWithPlugins(const plugins::PluginManager* manager) {
+    tools::ToolRegistry registry = tools::ToolRegistry::createDefault();
+    std::vector<tools::ToolInfo> extra;
+    if (manager) {
+        for (const auto& tool : manager->contributions().tools) {
+            registry.add(plugins::borrowTool(*tool));
+            extra.push_back(tool->info());
+        }
+    }
+    tools::setExtraTools(std::move(extra));
+    return registry;
+}
+
+/// Menu entries of what plugins add.
+std::vector<ActionCatalog::ExtraAction> pluginActions(const plugins::PluginManager* manager) {
+    std::vector<ActionCatalog::ExtraAction> extra;
+    if (!manager) {
+        return extra;
+    }
+    for (const auto& fx : manager->contributions().effects) {
+        const effects::EffectInfo info = fx->info();
+        ActionCatalog::ExtraAction a;
+        a.spec = {QString::fromStdString(info.inventoryId), QString::fromStdString(info.name),
+                  QString::fromStdString(info.shortcut), QString::fromStdString(info.icon), false, info.hasDialog};
+        const bool adjustment = info.category == "Adjustments";
+        a.menus << (adjustment ? QStringLiteral("Adjustments")
+                               : QStringLiteral("Effects/") + QString::fromStdString(info.category));
+        extra.push_back(std::move(a));
+    }
+    for (const plugins::Page& panel : manager->contributions().panels) {
+        ActionCatalog::ExtraAction a;
+        a.spec = {panel.id, panel.title, QString(), panel.icon, true, false};
+        a.titleBar = true;
+        extra.push_back(std::move(a));
+    }
+    for (const plugins::Command& c : manager->contributions().commands) {
+        ActionCatalog::ExtraAction a;
+        a.spec = {c.id, c.name, c.shortcut, c.icon, false, c.opensDialog};
+        a.menus = c.menus;
+        a.commandBar = c.commandBar;
+        a.titleBar = c.titleBar;
+        extra.push_back(std::move(a));
+    }
+    return extra;
+}
+
+} // namespace
+
 MainWindow::MainWindow(const Options& options, QWidget* parent)
     : QWidget(parent), m_options(options), m_fileTypes(io::FileTypeRegistry::createDefault()),
-      m_tools(tools::ToolRegistry::createDefault()), m_actions(new ActionCatalog(this)),
+      m_tools(toolsWithPlugins(options.plugins)), m_actions(new ActionCatalog(this, pluginActions(options.plugins))),
       m_titleBar(new TitleBar(*m_actions, options.clientSideDecorations, this)),
       m_commandBar(new CommandBar(*m_actions, this)), m_optionsBar(new OptionsBar(this)), m_tabs(new ImageTabBar(this)),
       m_workspace(new Workspace(this)), m_statusBar(new StatusBar(*m_actions, this)),
       m_toolsPanel(new ToolsPanel(m_tools, m_workspace)), m_historyPanel(new HistoryPanel(*m_actions, m_workspace)),
       m_layersPanel(new LayersPanel(*m_actions, m_workspace)), m_colorsPanel(new ColorsPanel(m_workspace)) {
     setObjectName(QStringLiteral("mainWindow"));
+    m_plugins = options.plugins;
+    PluginBridge::window = this;
+    plugins::host::setUiFiller(&PluginBridge::fill);
+    if (m_plugins) {
+        for (const auto& type : m_plugins->contributions().fileTypes) {
+            m_fileTypes.add(plugins::borrowFileType(*type));
+        }
+    }
     setWindowTitle(QString::fromUtf8(build::kProjectName));
     setMinimumSize(720, 480);
     // SHELL-13: regularly back up images with unsaved changes.
@@ -231,6 +385,7 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::autosaveNow);
     // Updates: startUpdateChecks() asks and starts the hourly look whether the daily check is due.
     m_updater = new Updater(this);
+    m_pluginSources = new PluginSources(this);
     m_updateTimer = new QTimer(this);
     m_updateTimer->setInterval(60 * 60 * 1000);
     connect(m_updateTimer, &QTimer::timeout, this, [this] {
@@ -301,6 +456,30 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     for (FloatingPanel* panel : std::initializer_list<FloatingPanel*>{m_toolsPanel, m_colorsPanel, m_historyPanel, m_layersPanel}) {
         m_workspace->addPanel(panel);
     }
+    // Panels of plugins: hidden at first, below History on the right when shown.
+    if (m_plugins) {
+        int n = 0;
+        for (const plugins::Page& page : m_plugins->contributions().panels) {
+            auto* panel = new FloatingPanel(page.title, m_workspace);
+            panel->setObjectName(page.id);
+            // Scrolls when it is taller than the space it gets.
+            auto* scroll = new QScrollArea(panel);
+            scroll->setProperty("flat", true);
+            scroll->setWidgetResizable(true);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            QWidget* content = buildPluginContent(page.build, page.user, scroll);
+            content->setMinimumWidth(240);
+            scroll->setWidget(content);
+            scroll->setMinimumSize(256, std::min(480, content->sizeHint().height()));
+            panel->bodyLayout()->addWidget(scroll);
+            panel->setAnchor(FloatingPanel::Corner::TopRight, margin + QPoint(24 * n, 24 * n));
+            m_workspace->addPanel(panel);
+            panel->hide();
+            m_pluginPanels.append({page.id, panel});
+            ++n;
+        }
+    }
 
     std::vector<tools::ToolInfo> available;
     for (const auto& tool : m_tools.all()) {
@@ -314,6 +493,7 @@ MainWindow::MainWindow(const Options& options, QWidget* parent)
     connect(m_optionsBar, &OptionsBar::finishRequested, m_workspace->canvas(), &render::CanvasView::commitTool);
 
     bindActions();
+    connectPlugins();
 
     auto* canvas = m_workspace->canvas();
     connect(canvas, &render::CanvasView::scaleChanged, this, [this](double scale) {
@@ -552,11 +732,50 @@ void MainWindow::startUpdateChecks() {
 }
 
 void MainWindow::checkForUpdates(UpdateChannel channel, bool manual) {
+    checkPluginUpdates(manual);
     if (m_updater->busy()) {
         return;
     }
     m_manualUpdateCheck = manual;
     m_updater->check(channel);
+}
+
+void MainWindow::checkPluginUpdates(bool manual) {
+    if (!m_plugins || m_pluginUpdateCheck) {
+        return;
+    }
+    m_pluginUpdateCheck = true;
+    QPointer<MainWindow> self(this);
+    m_pluginSources->checkUpdates(*m_plugins, [self, manual](std::map<QString, PluginRelease> updates) {
+        if (!self) {
+            return;
+        }
+        self->m_pluginUpdateCheck = false;
+        self->m_pluginUpdates = std::move(updates);
+        // A notice once per version, unless the user asked or is busy with a dialog.
+        QSettings settings;
+        QStringList names;
+        for (const auto& [id, release] : self->m_pluginUpdates) {
+            const QString key = QStringLiteral("plugins/notifiedUpdates/%1").arg(id);
+            if (settings.value(key).toString() == release.version) {
+                continue;
+            }
+            settings.setValue(key, release.version);
+            for (const plugins::PluginRecord& record : self->m_plugins->plugins()) {
+                if (record.id == id) {
+                    names << tx("%1 %2 (you have %3)").arg(record.name, release.version, record.version);
+                }
+            }
+        }
+        if (names.isEmpty() || manual || QApplication::activeModalWidget()) {
+            return;
+        }
+        if (showMessage(self, tx("Plugin Updates"),
+                        tx("New versions of plugins are out:\n\n%1").arg(names.join(u'\n')),
+                        {tx("Open Settings"), tx("Close")}, 0) == 0) {
+            self->showSettings(7);
+        }
+    });
 }
 
 void MainWindow::showUpdate() {
@@ -590,6 +809,15 @@ void MainWindow::showSettings(int page) {
     };
     hooks.updater = m_updater;
     hooks.plugins = m_plugins;
+    hooks.pluginSources = m_pluginSources;
+    hooks.pluginUpdates = m_pluginUpdates;
+    if (m_plugins) {
+        for (const plugins::Page& extra : m_plugins->contributions().settingsPages) {
+            hooks.pluginPages.push_back({extra.id, extra.title, extra.icon, [build = extra.build, user = extra.user](QWidget* parent) {
+                                             return buildPluginContent(build, user, parent);
+                                         }});
+        }
+    }
     hooks.checkForUpdates = [this](UpdateChannel channel) { checkForUpdates(channel, true); };
     // The update dialog opens after the settings have closed (it may restart the program).
     SettingsDialog* settingsDialog = nullptr;
@@ -606,6 +834,10 @@ void MainWindow::showSettings(int page) {
 }
 
 MainWindow::~MainWindow() {
+    if (PluginBridge::window == this) {
+        PluginBridge::window = nullptr;
+        tools::setExtraTools({});
+    }
     if (m_options.clientSideDecorations) {
         qApp->removeEventFilter(this);
         if (m_resizeCursor) {
@@ -772,6 +1004,23 @@ void MainWindow::bindActions() {
         const effects::Effect* effect = fx.get();
         a.bind(QString::fromStdString(effect->info().inventoryId), [this, effect] { runEffect(*effect, false); });
     }
+    if (m_plugins) {
+        for (const auto& fx : m_plugins->contributions().effects) {
+            const effects::Effect* effect = fx.get();
+            a.bind(QString::fromStdString(effect->info().inventoryId), [this, effect] { runEffect(*effect, false); });
+        }
+        for (const plugins::Command& c : m_plugins->contributions().commands) {
+            const plugins::Command* command = &c;
+            a.bind(c.id, [this, command] {
+                crash::recordAction(QStringLiteral("plugin command %1").arg(command->id));
+                if (m_document) {
+                    canvas()->commitTool();
+                }
+                command->trigger();
+                updateActionStates();
+            });
+        }
+    }
     a.bind(QStringLiteral("FX-MISC-01"), [this] {
         if (const effects::Effect* effect = lastEffect()) {
             runEffect(*effect, true);
@@ -856,6 +1105,18 @@ void MainWindow::bindActions() {
         connect(p, &FloatingPanel::closeRequested, this, [this, sid, p] { togglePanel(sid, p, false); });
         connect(p, &FloatingPanel::detachRequested, this, [this, sid](bool on) { setPanelDetached(sid, on); });
     }
+    for (const auto& [id, panel] : m_pluginPanels) {
+        const QString sid = id;
+        FloatingPanel* p = panel;
+        a.bind(sid, [this, sid, p] { togglePanel(sid, p, m_actions->action(sid)->isChecked()); });
+        connect(p, &FloatingPanel::closeRequested, this, [this, sid, p] { togglePanel(sid, p, false); });
+        connect(p, &FloatingPanel::detachRequested, this, [this, sid](bool on) { setPanelDetached(sid, on); });
+        connect(p, &FloatingPanel::geometryChangedByUser, this, [this, sid, p] {
+            if (p->isDetached() && !m_followingMove) {
+                m_panelOffsets[sid] = p->pos() - pos();
+            }
+        });
+    }
     a.bind(QStringLiteral("WIN-RESET"), [this] { resetPanels(); });
     for (const auto& [id, panel] : panels) {
         const QString key = QString::fromLatin1(id);
@@ -875,10 +1136,11 @@ void MainWindow::bindActions() {
 }
 
 QList<std::pair<QString, FloatingPanel*>> MainWindow::panels() const {
-    return {{QStringLiteral("WIN-TOOLS"), m_toolsPanel},
-            {QStringLiteral("WIN-HIST"), m_historyPanel},
-            {QStringLiteral("WIN-LAYERS"), m_layersPanel},
-            {QStringLiteral("WIN-COLORS"), m_colorsPanel}};
+    return QList<std::pair<QString, FloatingPanel*>>{{QStringLiteral("WIN-TOOLS"), m_toolsPanel},
+                                                     {QStringLiteral("WIN-HIST"), m_historyPanel},
+                                                     {QStringLiteral("WIN-LAYERS"), m_layersPanel},
+                                                     {QStringLiteral("WIN-COLORS"), m_colorsPanel}} +
+           m_pluginPanels;
 }
 
 void MainWindow::setPanelDetached(const QString& key, bool detached) {
@@ -909,7 +1171,7 @@ void MainWindow::resetPanels() {
     for (const auto& [key, panel] : panels()) {
         settings.remove(QStringLiteral("panels/%1/offset").arg(key));
         setPanelDetached(key, false);
-        togglePanel(key, panel, true);
+        togglePanel(key, panel, !key.startsWith(QLatin1String("plugin:")) || panel->isVisible());
     }
 }
 
@@ -974,6 +1236,7 @@ void MainWindow::setTool(const QString& id) {
     m_toolsPanel->setCurrentTool(id);
     m_optionsBar->setTool(info);
     m_statusBar->setToolHint(QString::fromStdString(info.iconName), tx(info.statusHint));
+    pluginEvent(ZEN_EVENT_TOOL_CHANGED, m_document, id);
 }
 
 // --- Document ---------------------------------------------------------------------------------
@@ -1020,6 +1283,7 @@ void MainWindow::addDocument(std::unique_ptr<core::Document> document, const QSt
     m_images.push_back(std::move(image));
     m_tabs->addTab(d, QString(), false);
     updateTab(int(m_images.size()) - 1);
+    pluginEvent(ZEN_EVENT_DOCUMENT_OPENED, d);
     setCurrentImage(int(m_images.size()) - 1);
 }
 
@@ -1062,6 +1326,7 @@ void MainWindow::setCurrentImage(int index) {
     updateSelectionStatus();
     updateTitle();
     updateActionStates();
+    pluginEvent(ZEN_EVENT_DOCUMENT_ACTIVATED, m_document);
 }
 
 void MainWindow::closeImage(int index) {
@@ -1074,6 +1339,7 @@ void MainWindow::closeImage(int index) {
         const int fallback = index + 1 < int(m_images.size()) ? index + 1 : index - 1;
         setCurrentImage(fallback);
     }
+    pluginEvent(ZEN_EVENT_DOCUMENT_CLOSED, m_images[std::size_t(index)]->document.get());
     std::unique_ptr<OpenImage> image = std::move(m_images[std::size_t(index)]);
     m_images.erase(m_images.begin() + index);
     m_tabs->removeTab(index);
@@ -1383,7 +1649,10 @@ void MainWindow::saveAll() {
 }
 
 QString MainWindow::imageName(const OpenImage& image) const {
-    return image.path.isEmpty() ? tx("Untitled") : QFileInfo(image.path).fileName();
+    if (image.path.isEmpty()) {
+        return image.untitledName.isEmpty() ? tx("Untitled") : image.untitledName;
+    }
+    return QFileInfo(image.path).fileName();
 }
 
 void MainWindow::updateTab(int index) {
@@ -1732,6 +2001,7 @@ void MainWindow::onDocumentChanged(const core::DocumentChange& change) {
     if (change.kind == Kind::Selection) {
         updateSelectionStatus();
         updateActionStates();
+        pluginEvent(ZEN_EVENT_SELECTION_CHANGED, m_document);
         return;
     }
     if (change.kind == Kind::Metadata) {
@@ -1747,6 +2017,34 @@ void MainWindow::onDocumentChanged(const core::DocumentChange& change) {
         tab->scheduleThumbnailUpdate();
     }
     updateActionStates();
+    pluginEvent(ZEN_EVENT_DOCUMENT_CHANGED, m_document);
+}
+
+void MainWindow::pluginEvent(int type, core::Document* document, const QString& text) {
+    // Changes in the middle of an edit of a plugin are reported once, after it.
+    if (m_plugins && !(document && plugins::host::editing(document))) {
+        m_plugins->contributions().dispatch(static_cast<zen_event_type>(type), document, text);
+    }
+}
+
+void MainWindow::connectPlugins() {
+    if (!m_plugins) {
+        return;
+    }
+    for (const auto& item : m_plugins->contributions().statusItems) {
+        QLabel* label = m_statusBar->addExtraLabel(item->id);
+        zen_status_item* raw = item.get();
+        item->changed = [label, raw] {
+            label->setText(raw->text);
+            label->setToolTip(raw->tooltip);
+            label->setVisible(!raw->text.isEmpty());
+        };
+        item->changed();
+    }
+    auto colors = [this] { pluginEvent(ZEN_EVENT_COLORS_CHANGED, nullptr); };
+    connect(m_colorsPanel, &ColorsPanel::primaryColorChanged, this, colors);
+    connect(m_colorsPanel, &ColorsPanel::secondaryColorChanged, this, colors);
+    updateActionStates(); // commands that need a document or ask the plugin
 }
 
 void MainWindow::onHistoryChanged() {
@@ -1783,6 +2081,14 @@ void MainWindow::updateActionStates() {
     a.setAvailable(QStringLiteral("VIEW-06"), hasDoc);
     for (const auto& fx : effects::EffectRegistry::builtin().all()) {
         a.setAvailable(QString::fromStdString(fx->info().inventoryId), hasDoc);
+    }
+    if (m_plugins) {
+        for (const auto& fx : m_plugins->contributions().effects) {
+            a.setAvailable(QString::fromStdString(fx->info().inventoryId), hasDoc);
+        }
+        for (const plugins::Command& c : m_plugins->contributions().commands) {
+            a.setAvailable(c.id, (hasDoc || !c.needsDocument) && c.isEnabled());
+        }
     }
     a.setAvailable(QStringLiteral("FX-MISC-01"), hasDoc && lastEffect());
     const bool hasSelection = hasDoc && !m_document->selection().isEmpty();
@@ -2029,6 +2335,7 @@ bool MainWindow::saveTo(const QString& path, const io::FileType& type, bool askO
     m_current->optionsChosen = true;
     addRecentFile(m_current->path);
     updateTitle();
+    pluginEvent(ZEN_EVENT_DOCUMENT_SAVED, m_document, m_current->path);
     return true;
 }
 

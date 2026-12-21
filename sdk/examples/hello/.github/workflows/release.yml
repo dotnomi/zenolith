@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MIT
+# Builds the plugin for x86_64 and aarch64 when a tag v<version> is pushed and attaches
+# <id>-<version>.zenplugin and its .sha256 to the release, which is what Zenolith's
+# "Install from Repository…" and its update check look for.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the plugin SDK
+        uses: actions/checkout@v7
+        with:
+          repository: dotnomi/zenolith
+          sparse-checkout: sdk
+          path: .zenolith
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DZENOLITH_SDK_DIR="$PWD/.zenolith/sdk"
+          cmake --build build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lib-${{ matrix.arch }}
+          path: build/*/lib/${{ matrix.arch }}/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: dotnomi/zenolith
+          sparse-checkout: sdk
+          path: .zenolith
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Pack
+        run: |
+          id=$(jq -r .id manifest.json)
+          version=$(jq -r .version manifest.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag $GITHUB_REF_NAME does not match version $version in manifest.json." >&2
+            exit 1
+          fi
+          mkdir -p "package/lib"
+          cp manifest.json package/
+          [ -d translations ] && cp -r translations package/
+          [ -d icons ] && cp -r icons package/
+          [ -f LICENSE ] && cp LICENSE package/
+          for dir in artifacts/lib-*; do
+            arch=${dir#artifacts/lib-}
+            mkdir -p "package/lib/$arch"
+            cp "$dir"/* "package/lib/$arch/"
+          done
+          file="$id-$version.zenplugin"
+          python3 .zenolith/sdk/tools/zenplugin.py pack package -o "$file"
+          sha256sum "$file" > "$file.sha256"
+          echo "FILE=$file" >> "$GITHUB_ENV"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$FILE" "$FILE.sha256" --title "$GITHUB_REF_NAME" --generate-notes

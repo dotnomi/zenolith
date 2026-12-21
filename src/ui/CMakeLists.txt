@@ -45,6 +45,9 @@ add_library(zen_ui STATIC
     zen/ui/CrashReport.cpp zen/ui/CrashReport.h
     zen/ui/CurveEditors.cpp zen/ui/CurveEditors.h
     zen/ui/EffectDialog.cpp zen/ui/EffectDialog.h
+    zen/ui/PluginUi.cpp zen/ui/PluginUi.h
+    zen/ui/PluginRepositoryDialog.cpp zen/ui/PluginRepositoryDialog.h
+    zen/ui/PluginSources.cpp zen/ui/PluginSources.h
     zen/ui/PropertyForm.cpp zen/ui/PropertyForm.h
     zen/ui/FieldWidgets.h
     zen/ui/Integration.cpp zen/ui/Integration.h

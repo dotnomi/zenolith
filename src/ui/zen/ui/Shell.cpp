@@ -173,6 +173,17 @@ TitleBar::TitleBar(ActionCatalog& actions, bool clientSideDecorations, QWidget* 
         button->setAction(a);
         windowsLayout->addWidget(button);
     }
+    // Buttons of plugins come after the panel toggles.
+    for (const ActionCatalog::ExtraAction& extra : actions.extraActions()) {
+        if (extra.titleBar) {
+            auto* button = new IconButton(extra.spec.icon, IconButton::Variant::Ghost, windows);
+            button->setObjectName(extra.spec.id);
+            button->setButtonSize(30);
+            button->setIconSize(15);
+            button->setAction(actions.action(extra.spec.id));
+            windowsLayout->addWidget(button);
+        }
+    }
     right->addWidget(windows);
     // Show all panels again and dock them at their fixed position
     auto* resetPanels = new IconButton(QStringLiteral("reset"), IconButton::Variant::Ghost, m_rightGroup);
@@ -333,6 +344,21 @@ CommandBar::CommandBar(ActionCatalog& actions, QWidget* parent) : QWidget(parent
         if (g + 1 < groups.size()) {
             layout->addWidget(new Divider(this));
         }
+    }
+    // Buttons of plugins: a group of their own at the end.
+    bool divided = false;
+    for (const ActionCatalog::ExtraAction& extra : actions.extraActions()) {
+        if (!extra.commandBar) {
+            continue;
+        }
+        if (!divided) {
+            layout->addWidget(new Divider(this));
+            divided = true;
+        }
+        auto* b = new IconButton(extra.spec.icon, IconButton::Variant::Ghost, this);
+        b->setObjectName(extra.spec.id);
+        b->setAction(actions.action(extra.spec.id));
+        layout->addWidget(b);
     }
     layout->addStretch(1);
 }
@@ -1464,6 +1490,16 @@ StatusBar::StatusBar(ActionCatalog& actions, QWidget* parent)
     setCursorPosition(std::nullopt);
     setSelectionSize(std::nullopt);
     setScale(1.0);
+}
+
+QLabel* StatusBar::addExtraLabel(const QString& objectName) {
+    auto* label = statusLabel(this);
+    label->setObjectName(objectName);
+    label->setTextFormat(Qt::PlainText);
+    label->hide();
+    // after the hint icon and the hint (index 0 and 1)
+    static_cast<QHBoxLayout*>(layout())->insertWidget(2 + m_extraCount++, label);
+    return label;
 }
 
 void StatusBar::setToolHint(const QString& iconName, const QString& text) {

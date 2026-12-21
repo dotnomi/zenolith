@@ -3,6 +3,8 @@
 // files stay editable with Qt Linguist and Weblate.
 #include <zen/ui/Language.h>
 
+#include <zen/plugins/Host.h>
+
 #include <zen/core/Translate.h>
 #include <zen/ui/Translate.h>
 
@@ -107,9 +109,17 @@ QString g_language = QStringLiteral("en");
 
 QString currentLanguage() { return g_language; }
 
+namespace {
+/// Plugins ask for the language too (zen_language, zen_tr).
+void setLanguage(const QString& code) {
+    g_language = code;
+    plugins::host::setLanguage(code);
+}
+} // namespace
+
 int installLanguage(const QString& code) {
     static QList<QTranslator*> installed; // Zenolith translation and Qt's own texts
-    g_language = QStringLiteral("en");
+    setLanguage(QStringLiteral("en"));
     for (QTranslator* t : std::as_const(installed)) {
         QCoreApplication::removeTranslator(t);
         delete t;
@@ -136,7 +146,7 @@ int installLanguage(const QString& code) {
     } else {
         delete qtBase;
     }
-    g_language = code;
+    setLanguage(code);
     return translator->count();
 }
 

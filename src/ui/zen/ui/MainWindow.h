@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <zen/ui/PluginSources.h>
+
 #include <zen/ui/DisplayProfile.h>
 
 #include <zen/ui/Settings.h>
@@ -89,6 +91,8 @@ class MainWindow : public QWidget {
 public:
     struct Options {
         bool clientSideDecorations = true;
+        /// Plugins of this run (main() owns them); what they add appears in menus and panels.
+        const plugins::PluginManager* plugins = nullptr;
     };
 
     explicit MainWindow(const Options& options, QWidget* parent = nullptr);
@@ -141,6 +145,8 @@ public:
     void startUpdateChecks();
     /// Looks for updates in `channel`; `manual` = asked for in the settings (no notice at the end).
     void checkForUpdates(UpdateChannel channel, bool manual);
+    /// Looks for newer releases of plugins installed from a repository (with the update check).
+    void checkPluginUpdates(bool manual);
     /// Shows the update dialog of the update found.
     void showUpdate();
     [[nodiscard]] Updater* updater() const { return m_updater; }
@@ -178,6 +184,7 @@ private:
         int listenerId = 0;
         int recoveryKey = 0;          ///< SHELL-13
         bool recoveryPending = false; ///< changed since the last backup
+        QString untitledName;         ///< name until it is saved (plugins), empty = "Untitled"
     };
     void scheduleAutosave(OpenImage& image);
     void addDocument(std::unique_ptr<core::Document> document, const QString& path, const QString& typeId);
@@ -191,6 +198,10 @@ private:
     void addRecentFile(const QString& path);
     [[nodiscard]] QString currentPath() const { return m_current ? m_current->path : QString(); }
     void onDocumentChanged(const core::DocumentChange& change);
+    /// Tells plugins about an event (zen_event_type).
+    void pluginEvent(int type, core::Document* document, const QString& text = {});
+    void connectPlugins();
+    friend struct PluginBridge;
     void onHistoryChanged();
     void updateSelectionStatus();
     void setUnit(int unit);
@@ -210,6 +221,7 @@ private:
     [[nodiscard]] bool clipboardHasImage() const;
     [[nodiscard]] QString clipboardImageFile() const;
     [[nodiscard]] QList<std::pair<QString, FloatingPanel*>> panels() const;
+    QList<std::pair<QString, FloatingPanel*>> m_pluginPanels; ///< action ID and panel
     void loadPanelOffsets();
     void savePanelOffsets() const;
     void loadPalette(const QString& path);
@@ -266,6 +278,9 @@ private:
     std::unique_ptr<RecoveryStore> m_recovery;
     QTimer* m_autosaveTimer = nullptr;
     Updater* m_updater = nullptr;
+    PluginSources* m_pluginSources = nullptr;
+    std::map<QString, PluginRelease> m_pluginUpdates;
+    bool m_pluginUpdateCheck = false;
     const plugins::PluginManager* m_plugins = nullptr;
     QTimer* m_updateTimer = nullptr;
     bool m_manualUpdateCheck = false;

@@ -63,6 +63,7 @@ export HOME="$PWD/test-home" XDG_RUNTIME_DIR="$PWD/test-home" QT_QPA_PLATFORM=of
 %license LICENSE LICENSES/*
 %doc README.md
 %{_bindir}/zenolith
+%{_libdir}/zenolith/
 %{_datadir}/applications/io.github.dotnomi.zenolith.desktop
 %{_datadir}/icons/hicolor/*/apps/io.github.dotnomi.zenolith.svg
 %{_metainfodir}/io.github.dotnomi.zenolith.metainfo.xml

@@ -1,0 +1,4229 @@
+{
+  "comment": "The Zenolith plugin API: everything plugins may use, and nothing else. Header, exported symbols, deprecation list and reference are generated from this file (tools/scripts/plugin_api.py). Rules: sdk/API-POLICY.md.",
+  "major": 1,
+  "minor": 0,
+  "types": [
+    {
+      "name": "zen_plugin",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "A loaded plugin. Zenolith creates one per plugin and passes it to zen_plugin_init; host functions that act for a plugin take it as their first argument.",
+      "group": "Basics"
+    },
+    {
+      "name": "zen_log_level",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Importance of a log message.",
+      "values": [
+        {
+          "name": "ZEN_LOG_DEBUG",
+          "value": 0,
+          "doc": "Details for plugin developers; written only with --plugin-dev."
+        },
+        {
+          "name": "ZEN_LOG_INFO",
+          "value": 1,
+          "doc": "Normal progress."
+        },
+        {
+          "name": "ZEN_LOG_WARNING",
+          "value": 2,
+          "doc": "Something went wrong, the plugin carries on."
+        },
+        {
+          "name": "ZEN_LOG_ERROR",
+          "value": 3,
+          "doc": "Something failed."
+        }
+      ],
+      "group": "Basics"
+    },
+    {
+      "name": "zen_plugin_info",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a plugin. Returned by zen_plugin_query; must stay valid while the plugin is loaded. Set size to sizeof(zen_plugin_info) and api_major/api_minor to ZEN_PLUGIN_API_MAJOR/ZEN_PLUGIN_API_MINOR of the header you build against. New fields are only ever added at the end.",
+      "fields": [
+        {
+          "name": "size",
+          "type": "uint32_t",
+          "doc": "sizeof(zen_plugin_info) of the header the plugin was built with."
+        },
+        {
+          "name": "api_major",
+          "type": "uint32_t",
+          "doc": "ZEN_PLUGIN_API_MAJOR at build time."
+        },
+        {
+          "name": "api_minor",
+          "type": "uint32_t",
+          "doc": "ZEN_PLUGIN_API_MINOR at build time: the oldest Zenolith that can load the plugin."
+        },
+        {
+          "name": "id",
+          "type": "const char*",
+          "doc": "Stable reverse-domain ID, e.g. \"org.example.glow\"; letters, digits, '.', '-' and '_'."
+        },
+        {
+          "name": "name",
+          "type": "const char*",
+          "doc": "Display name in English."
+        },
+        {
+          "name": "version",
+          "type": "const char*",
+          "doc": "Version of the plugin, e.g. \"1.2.0\"."
+        },
+        {
+          "name": "author",
+          "type": "const char*",
+          "doc": "Author or organization."
+        },
+        {
+          "name": "license",
+          "type": "const char*",
+          "doc": "SPDX license identifier of the plugin, e.g. \"MIT\"."
+        },
+        {
+          "name": "homepage",
+          "type": "const char*",
+          "doc": "Web page of the plugin, or NULL."
+        },
+        {
+          "name": "description",
+          "type": "const char*",
+          "doc": "One or two sentences in English, or NULL."
+        }
+      ],
+      "group": "Basics"
+    },
+    {
+      "name": "zen_color",
+      "group": "Images",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "One pixel or color: 8 bits per channel in the order blue, green, red, alpha, sRGB, not premultiplied (the memory layout of Zenolith's images).",
+      "fields": [
+        {
+          "type": "uint8_t",
+          "name": "b",
+          "doc": "Blue."
+        },
+        {
+          "type": "uint8_t",
+          "name": "g",
+          "doc": "Green."
+        },
+        {
+          "type": "uint8_t",
+          "name": "r",
+          "doc": "Red."
+        },
+        {
+          "type": "uint8_t",
+          "name": "a",
+          "doc": "Alpha: 0 transparent, 255 opaque."
+        }
+      ]
+    },
+    {
+      "name": "zen_rect",
+      "group": "Images",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "A rectangle in pixels; right and bottom edges are exclusive.",
+      "fields": [
+        {
+          "type": "int32_t",
+          "name": "x",
+          "doc": "Left edge."
+        },
+        {
+          "type": "int32_t",
+          "name": "y",
+          "doc": "Top edge."
+        },
+        {
+          "type": "int32_t",
+          "name": "width",
+          "doc": "Width."
+        },
+        {
+          "type": "int32_t",
+          "name": "height",
+          "doc": "Height."
+        }
+      ]
+    },
+    {
+      "name": "zen_point",
+      "group": "Images",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "A point with fractional coordinates.",
+      "fields": [
+        {
+          "type": "double",
+          "name": "x",
+          "doc": "Horizontal position."
+        },
+        {
+          "type": "double",
+          "name": "y",
+          "doc": "Vertical position."
+        }
+      ]
+    },
+    {
+      "name": "zen_bitmap",
+      "group": "Images",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Pixels in memory, row after row. Whoever creates it owns the pixels. Its layout never changes.",
+      "fields": [
+        {
+          "type": "int32_t",
+          "name": "width",
+          "doc": "Width in pixels."
+        },
+        {
+          "type": "int32_t",
+          "name": "height",
+          "doc": "Height in pixels."
+        },
+        {
+          "type": "int32_t",
+          "name": "stride",
+          "doc": "Distance from one row to the next, in pixels (at least width)."
+        },
+        {
+          "type": "zen_color*",
+          "name": "pixels",
+          "doc": "First pixel of the top row."
+        }
+      ]
+    },
+    {
+      "name": "zen_properties",
+      "group": "Properties",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "Collects the values an effect or file format asks for; Zenolith builds the dialog from them (sliders, angle wheel, center field, choices, check boxes, colors). Only valid during the describe callback."
+    },
+    {
+      "name": "zen_values",
+      "group": "Properties",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "The values the user chose for a zen_properties description. Only valid during the callback that receives them."
+    },
+    {
+      "name": "zen_slider_style",
+      "group": "Properties",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Background of a slider.",
+      "values": [
+        {
+          "name": "ZEN_SLIDER_PLAIN",
+          "value": 0,
+          "doc": "Plain track."
+        },
+        {
+          "name": "ZEN_SLIDER_HUE",
+          "value": 1,
+          "doc": "Rainbow of hues."
+        },
+        {
+          "name": "ZEN_SLIDER_SATURATION",
+          "value": 2,
+          "doc": "Gray to full color."
+        },
+        {
+          "name": "ZEN_SLIDER_LIGHTNESS",
+          "value": 3,
+          "doc": "Black to white."
+        },
+        {
+          "name": "ZEN_SLIDER_TEMPERATURE",
+          "value": 4,
+          "doc": "Blue to orange."
+        },
+        {
+          "name": "ZEN_SLIDER_TINT",
+          "value": 5,
+          "doc": "Green to magenta."
+        }
+      ]
+    },
+    {
+      "name": "zen_describe_fn",
+      "group": "Properties",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        }
+      ],
+      "doc": "Adds the values an effect or file format asks for to `properties` (zen_properties_add_*)."
+    },
+    {
+      "name": "zen_render",
+      "group": "Effects",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "One run of an effect, for zen_render_cancelled."
+    },
+    {
+      "name": "zen_effect_env",
+      "group": "Effects",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "What an effect may know about where it runs. Zenolith fills it; new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_effect_env) of the running Zenolith."
+        },
+        {
+          "type": "zen_color",
+          "name": "primary",
+          "doc": "Primary color."
+        },
+        {
+          "type": "zen_color",
+          "name": "secondary",
+          "doc": "Secondary color."
+        },
+        {
+          "type": "int32_t",
+          "name": "image_width",
+          "doc": "Width of the image."
+        },
+        {
+          "type": "int32_t",
+          "name": "image_height",
+          "doc": "Height of the image."
+        },
+        {
+          "type": "zen_rect",
+          "name": "bounds",
+          "doc": "Bounds of the selection, or the whole image if nothing is selected."
+        }
+      ]
+    },
+    {
+      "name": "zen_render_args",
+      "group": "Effects",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "One piece of work for an effect: compute `rect` of `target` from `source`. Zenolith fills it; new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_render_args) of the running Zenolith."
+        },
+        {
+          "type": "const zen_bitmap*",
+          "name": "source",
+          "doc": "The whole layer before the effect; read only."
+        },
+        {
+          "type": "zen_bitmap*",
+          "name": "target",
+          "doc": "Where the result goes; same size as source. Only write inside rect."
+        },
+        {
+          "type": "zen_rect",
+          "name": "rect",
+          "doc": "The rows to compute."
+        },
+        {
+          "type": "const zen_values*",
+          "name": "values",
+          "doc": "Values the user chose."
+        },
+        {
+          "type": "const zen_effect_env*",
+          "name": "env",
+          "doc": "Colors, image size and selection bounds."
+        },
+        {
+          "type": "void*",
+          "name": "prepared",
+          "doc": "What prepare returned, or NULL."
+        },
+        {
+          "type": "zen_render*",
+          "name": "job",
+          "doc": "For zen_render_cancelled."
+        }
+      ]
+    },
+    {
+      "name": "zen_effect_prepare_fn",
+      "group": "Effects",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void*",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const zen_bitmap*",
+          "name": "source"
+        },
+        {
+          "type": "const zen_values*",
+          "name": "values"
+        },
+        {
+          "type": "const zen_effect_env*",
+          "name": "env"
+        }
+      ],
+      "doc": "Runs once per run before rendering, e.g. to build a histogram or a table. Returns data for render, or NULL. Runs on a worker thread."
+    },
+    {
+      "name": "zen_effect_release_fn",
+      "group": "Effects",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "void*",
+          "name": "prepared"
+        }
+      ],
+      "doc": "Frees what prepare returned."
+    },
+    {
+      "name": "zen_effect_render_fn",
+      "group": "Effects",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const zen_render_args*",
+          "name": "args"
+        }
+      ],
+      "doc": "Computes args->rect. Called at the same time on several threads for different rows: must be thread-safe and must not call functions that need the main thread."
+    },
+    {
+      "name": "zen_effect_desc",
+      "group": "Effects",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes an effect or adjustment for zen_register_effect. Set size to sizeof(zen_effect_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_effect_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "const char*",
+          "name": "id",
+          "doc": "ID, unique within the plugin, e.g. \"glow\"."
+        },
+        {
+          "type": "const char*",
+          "name": "name",
+          "doc": "Menu entry and history step, without \"…\"."
+        },
+        {
+          "type": "const char*",
+          "name": "category",
+          "doc": "\"Adjustments\", or a submenu of Effects such as \"Blurs\" or \"Stylize\"; another name adds a submenu."
+        },
+        {
+          "type": "int32_t",
+          "name": "has_dialog",
+          "doc": "Non-zero: the menu entry ends in \"…\" and a dialog with the properties opens."
+        },
+        {
+          "type": "const char*",
+          "name": "shortcut",
+          "doc": "Keyboard shortcut such as \"Ctrl+Shift+K\", or NULL. Ignored if Zenolith already uses it."
+        },
+        {
+          "type": "zen_describe_fn",
+          "name": "describe",
+          "doc": "Describes the values of the dialog, or NULL."
+        },
+        {
+          "type": "zen_effect_prepare_fn",
+          "name": "prepare",
+          "doc": "Optional preparation, or NULL."
+        },
+        {
+          "type": "zen_effect_release_fn",
+          "name": "release",
+          "doc": "Frees what prepare returned, or NULL."
+        },
+        {
+          "type": "zen_effect_render_fn",
+          "name": "render",
+          "doc": "Computes the effect. Required."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to every callback."
+        }
+      ]
+    },
+    {
+      "name": "zen_document",
+      "group": "Documents",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "An image with layers. Documents that Zenolith passes to a callback are only valid during that callback."
+    },
+    {
+      "name": "zen_blend_mode",
+      "group": "Documents",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "How a layer is mixed with the layers below it.",
+      "values": [
+        {
+          "name": "ZEN_BLEND_NORMAL",
+          "value": 0
+        },
+        {
+          "name": "ZEN_BLEND_MULTIPLY",
+          "value": 1
+        },
+        {
+          "name": "ZEN_BLEND_ADDITIVE",
+          "value": 2
+        },
+        {
+          "name": "ZEN_BLEND_COLOR_BURN",
+          "value": 3
+        },
+        {
+          "name": "ZEN_BLEND_COLOR_DODGE",
+          "value": 4
+        },
+        {
+          "name": "ZEN_BLEND_REFLECT",
+          "value": 5
+        },
+        {
+          "name": "ZEN_BLEND_GLOW",
+          "value": 6
+        },
+        {
+          "name": "ZEN_BLEND_OVERLAY",
+          "value": 7
+        },
+        {
+          "name": "ZEN_BLEND_DIFFERENCE",
+          "value": 8
+        },
+        {
+          "name": "ZEN_BLEND_NEGATION",
+          "value": 9
+        },
+        {
+          "name": "ZEN_BLEND_LIGHTEN",
+          "value": 10
+        },
+        {
+          "name": "ZEN_BLEND_DARKEN",
+          "value": 11
+        },
+        {
+          "name": "ZEN_BLEND_SCREEN",
+          "value": 12
+        },
+        {
+          "name": "ZEN_BLEND_XOR",
+          "value": 13
+        }
+      ]
+    },
+    {
+      "name": "zen_error",
+      "group": "File formats",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "Where a file format reports why it failed, with zen_error_set."
+    },
+    {
+      "name": "zen_output",
+      "group": "File formats",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "Where a file format writes the saved file, with zen_output_write."
+    },
+    {
+      "name": "zen_matches_fn",
+      "group": "File formats",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const uint8_t*",
+          "name": "head"
+        },
+        {
+          "type": "size_t",
+          "name": "size"
+        }
+      ],
+      "doc": "Non-zero if the first bytes of a file belong to this format. Files without a known signature are recognized by their extension."
+    },
+    {
+      "name": "zen_load_fn",
+      "group": "File formats",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "zen_document*",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const uint8_t*",
+          "name": "data"
+        },
+        {
+          "type": "size_t",
+          "name": "size"
+        },
+        {
+          "type": "zen_error*",
+          "name": "error"
+        }
+      ],
+      "doc": "Reads a file. Returns a document from zen_document_create (Zenolith takes it over), or NULL after zen_error_set. May run on a worker thread."
+    },
+    {
+      "name": "zen_save_fn",
+      "group": "File formats",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "const zen_values*",
+          "name": "options"
+        },
+        {
+          "type": "zen_output*",
+          "name": "output"
+        },
+        {
+          "type": "zen_error*",
+          "name": "error"
+        }
+      ],
+      "doc": "Writes `document` with zen_output_write. Returns 0, or non-zero after zen_error_set. May run on a worker thread."
+    },
+    {
+      "name": "zen_file_type_desc",
+      "group": "File formats",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a file format for zen_register_file_type. Set size to sizeof(zen_file_type_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_file_type_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "const char*",
+          "name": "id",
+          "doc": "ID, unique within the plugin, e.g. \"qoi\"."
+        },
+        {
+          "type": "const char*",
+          "name": "name",
+          "doc": "Name in the file dialogs, e.g. \"QOI\"."
+        },
+        {
+          "type": "const char* const*",
+          "name": "extensions",
+          "doc": "File extensions without dot, lowercase, NULL-terminated; the first is the default."
+        },
+        {
+          "type": "const char* const*",
+          "name": "mime_types",
+          "doc": "MIME types, NULL-terminated, or NULL."
+        },
+        {
+          "type": "int32_t",
+          "name": "supports_layers",
+          "doc": "Non-zero if the format keeps layers; otherwise Zenolith asks before flattening."
+        },
+        {
+          "type": "zen_matches_fn",
+          "name": "matches",
+          "doc": "Recognizes the format by its first bytes, or NULL."
+        },
+        {
+          "type": "zen_load_fn",
+          "name": "load",
+          "doc": "Reads files. Required."
+        },
+        {
+          "type": "zen_save_fn",
+          "name": "save",
+          "doc": "Writes files, or NULL if the format can only be opened."
+        },
+        {
+          "type": "zen_describe_fn",
+          "name": "describe_options",
+          "doc": "Describes the save options dialog, or NULL for none."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to every callback."
+        }
+      ]
+    },
+    {
+      "name": "zen_command_fn",
+      "group": "Commands",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "Runs a command (main thread)."
+    },
+    {
+      "name": "zen_enabled_fn",
+      "group": "Commands",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "Non-zero if the command can run now; asked whenever menus and buttons are updated, so keep it quick."
+    },
+    {
+      "name": "zen_command_desc",
+      "group": "Commands",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a command for zen_register_command. Set size to sizeof(zen_command_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_command_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "const char*",
+          "name": "id",
+          "doc": "ID, unique within the plugin, e.g. \"export-all\"."
+        },
+        {
+          "type": "const char*",
+          "name": "name",
+          "doc": "Text in menus and the tooltip of buttons."
+        },
+        {
+          "type": "const char*",
+          "name": "icon",
+          "doc": "\"icons/x.svg\" in the plugin folder (24×24 line icon), the name of a built-in icon, or NULL."
+        },
+        {
+          "type": "const char*",
+          "name": "shortcut",
+          "doc": "Keyboard shortcut such as \"Ctrl+Alt+E\", or NULL. Ignored if Zenolith already uses it."
+        },
+        {
+          "type": "int32_t",
+          "name": "needs_document",
+          "doc": "Non-zero: only available while a document is open."
+        },
+        {
+          "type": "int32_t",
+          "name": "opens_dialog",
+          "doc": "Non-zero: the menu entry ends in \"…\"."
+        },
+        {
+          "type": "zen_command_fn",
+          "name": "run",
+          "doc": "Runs the command. Required."
+        },
+        {
+          "type": "zen_enabled_fn",
+          "name": "enabled",
+          "doc": "Decides when the command is available, or NULL."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to every callback."
+        }
+      ]
+    },
+    {
+      "name": "zen_event_type",
+      "group": "Events",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Something that happened in Zenolith.",
+      "values": [
+        {
+          "name": "ZEN_EVENT_DOCUMENT_OPENED",
+          "value": 1,
+          "doc": "A document was opened or created."
+        },
+        {
+          "name": "ZEN_EVENT_DOCUMENT_CLOSED",
+          "value": 2,
+          "doc": "A document is being closed; `document` is still valid."
+        },
+        {
+          "name": "ZEN_EVENT_DOCUMENT_ACTIVATED",
+          "value": 3,
+          "doc": "Another document is shown, or none (`document` NULL)."
+        },
+        {
+          "name": "ZEN_EVENT_DOCUMENT_CHANGED",
+          "value": 4,
+          "doc": "Pixels, layers or the size of the shown document changed."
+        },
+        {
+          "name": "ZEN_EVENT_DOCUMENT_SAVED",
+          "value": 5,
+          "doc": "A document was saved; `text` is the path."
+        },
+        {
+          "name": "ZEN_EVENT_SELECTION_CHANGED",
+          "value": 6,
+          "doc": "The selection of the shown document changed."
+        },
+        {
+          "name": "ZEN_EVENT_TOOL_CHANGED",
+          "value": 7,
+          "doc": "Another tool was chosen; `text` is its ID."
+        },
+        {
+          "name": "ZEN_EVENT_COLORS_CHANGED",
+          "value": 8,
+          "doc": "The primary or secondary color changed."
+        }
+      ]
+    },
+    {
+      "name": "zen_event",
+      "group": "Events",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "An event for zen_subscribe. Only valid during the callback; new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_event) of the running Zenolith."
+        },
+        {
+          "type": "zen_event_type",
+          "name": "type",
+          "doc": "What happened."
+        },
+        {
+          "type": "zen_document*",
+          "name": "document",
+          "doc": "The document concerned, or NULL."
+        },
+        {
+          "type": "const char*",
+          "name": "text",
+          "doc": "Path or tool ID (see zen_event_type), or NULL."
+        }
+      ]
+    },
+    {
+      "name": "zen_event_fn",
+      "group": "Events",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const zen_event*",
+          "name": "event"
+        }
+      ],
+      "doc": "Called on the main thread for each event subscribed to."
+    },
+    {
+      "name": "zen_status_item",
+      "group": "Status bar and messages",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "A text in the status bar, from zen_add_status_item."
+    },
+    {
+      "name": "zen_tool_context",
+      "group": "Tools",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "Where a tool works: the image view. Only valid during the callback that receives it."
+    },
+    {
+      "name": "zen_cursor",
+      "group": "Tools",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Mouse pointer over the image.",
+      "values": [
+        {
+          "name": "ZEN_CURSOR_ARROW",
+          "value": 0
+        },
+        {
+          "name": "ZEN_CURSOR_CROSSHAIR",
+          "value": 1
+        },
+        {
+          "name": "ZEN_CURSOR_MOVE",
+          "value": 2
+        },
+        {
+          "name": "ZEN_CURSOR_OPEN_HAND",
+          "value": 3
+        },
+        {
+          "name": "ZEN_CURSOR_CLOSED_HAND",
+          "value": 4
+        },
+        {
+          "name": "ZEN_CURSOR_TEXT",
+          "value": 5
+        },
+        {
+          "name": "ZEN_CURSOR_SIZE_HORIZONTAL",
+          "value": 6
+        },
+        {
+          "name": "ZEN_CURSOR_SIZE_VERTICAL",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "zen_pointer_button",
+      "group": "Tools",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Mouse button.",
+      "values": [
+        {
+          "name": "ZEN_BUTTON_NONE",
+          "value": 0
+        },
+        {
+          "name": "ZEN_BUTTON_LEFT",
+          "value": 1
+        },
+        {
+          "name": "ZEN_BUTTON_RIGHT",
+          "value": 2
+        },
+        {
+          "name": "ZEN_BUTTON_MIDDLE",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "zen_modifier",
+      "group": "Tools",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Keys held down, combined with |.",
+      "values": [
+        {
+          "name": "ZEN_MODIFIER_SHIFT",
+          "value": 1
+        },
+        {
+          "name": "ZEN_MODIFIER_CTRL",
+          "value": 2
+        },
+        {
+          "name": "ZEN_MODIFIER_ALT",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "zen_key",
+      "group": "Tools",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Special keys for zen_key_event.",
+      "values": [
+        {
+          "name": "ZEN_KEY_NONE",
+          "value": 0,
+          "doc": "A character: see zen_key_event.text."
+        },
+        {
+          "name": "ZEN_KEY_BACKSPACE",
+          "value": 1
+        },
+        {
+          "name": "ZEN_KEY_DELETE",
+          "value": 2
+        },
+        {
+          "name": "ZEN_KEY_LEFT",
+          "value": 3
+        },
+        {
+          "name": "ZEN_KEY_RIGHT",
+          "value": 4
+        },
+        {
+          "name": "ZEN_KEY_UP",
+          "value": 5
+        },
+        {
+          "name": "ZEN_KEY_DOWN",
+          "value": 6
+        },
+        {
+          "name": "ZEN_KEY_HOME",
+          "value": 7
+        },
+        {
+          "name": "ZEN_KEY_END",
+          "value": 8
+        },
+        {
+          "name": "ZEN_KEY_RETURN",
+          "value": 9
+        },
+        {
+          "name": "ZEN_KEY_ESCAPE",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "name": "zen_tool_option",
+      "group": "Tools",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Built-in options a tool can show in the tool bar and read with zen_tool_setting.",
+      "values": [
+        {
+          "name": "ZEN_TOOL_OPTION_BRUSH_WIDTH",
+          "value": 1,
+          "doc": "Brush width in pixels."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_HARDNESS",
+          "value": 2,
+          "doc": "Hardness in percent."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_ANTIALIAS",
+          "value": 3,
+          "doc": "Antialiasing: 0 or 1."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_BLEND",
+          "value": 4,
+          "doc": "Blend mode: a zen_blend_mode, or -1 for overwrite."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_TOLERANCE",
+          "value": 5,
+          "doc": "Tolerance in percent."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_FLOOD_MODE",
+          "value": 6,
+          "doc": "0 contiguous, 1 global."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_SAMPLING",
+          "value": 7,
+          "doc": "0 layer, 1 image."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_SELECTION_MODE",
+          "value": 8,
+          "doc": "0 replace, 1 union, 2 exclude, 3 intersect, 4 invert."
+        },
+        {
+          "name": "ZEN_TOOL_OPTION_PRESSURE",
+          "value": 9,
+          "doc": "Use pen pressure: 0 or 1."
+        }
+      ]
+    },
+    {
+      "name": "zen_pointer_event",
+      "group": "Tools",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Mouse or pen over the image. Only valid during the callback; new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_pointer_event) of the running Zenolith."
+        },
+        {
+          "type": "double",
+          "name": "x",
+          "doc": "Position in image pixels (fractional; may lie outside the image)."
+        },
+        {
+          "type": "double",
+          "name": "y",
+          "doc": "Position in image pixels."
+        },
+        {
+          "type": "zen_pointer_button",
+          "name": "button",
+          "doc": "The button pressed or released, or the one held while moving."
+        },
+        {
+          "type": "uint32_t",
+          "name": "modifiers",
+          "doc": "zen_modifier values combined with |."
+        },
+        {
+          "type": "double",
+          "name": "pressure",
+          "doc": "Pen pressure from 0 to 1; 1 for a mouse."
+        }
+      ]
+    },
+    {
+      "name": "zen_key_event",
+      "group": "Tools",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "A key while the tool is active. Only valid during the callback; new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_key_event) of the running Zenolith."
+        },
+        {
+          "type": "zen_key",
+          "name": "key",
+          "doc": "A special key, or ZEN_KEY_NONE for characters."
+        },
+        {
+          "type": "const char*",
+          "name": "text",
+          "doc": "Typed characters (UTF-8) with ZEN_KEY_NONE, otherwise \"\"."
+        },
+        {
+          "type": "uint32_t",
+          "name": "modifiers",
+          "doc": "zen_modifier values combined with |."
+        }
+      ]
+    },
+    {
+      "name": "zen_tool_fn",
+      "group": "Tools",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        }
+      ],
+      "doc": "Activating, deactivating, finishing (Enter) or canceling (Esc) a tool."
+    },
+    {
+      "name": "zen_tool_pointer_fn",
+      "group": "Tools",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        },
+        {
+          "type": "const zen_pointer_event*",
+          "name": "event"
+        }
+      ],
+      "doc": "Pressing, moving or releasing the mouse or pen."
+    },
+    {
+      "name": "zen_tool_key_fn",
+      "group": "Tools",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        },
+        {
+          "type": "const zen_key_event*",
+          "name": "event"
+        }
+      ],
+      "doc": "A key; return non-zero if the tool used it."
+    },
+    {
+      "name": "zen_tool_desc",
+      "group": "Tools",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a tool for zen_register_tool. Set size to sizeof(zen_tool_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_tool_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "const char*",
+          "name": "id",
+          "doc": "ID, unique within the plugin, e.g. \"spray\"."
+        },
+        {
+          "type": "const char*",
+          "name": "name",
+          "doc": "Name in the Tools panel."
+        },
+        {
+          "type": "const char*",
+          "name": "icon",
+          "doc": "\"icons/x.svg\" in the plugin folder (24×24 line icon) or the name of a built-in icon. Required."
+        },
+        {
+          "type": "char",
+          "name": "shortcut_key",
+          "doc": "Letter that selects the tool (cycles with built-in tools of the same letter), or 0."
+        },
+        {
+          "type": "const char*",
+          "name": "status_hint",
+          "doc": "Hint in the status bar, or NULL."
+        },
+        {
+          "type": "const zen_tool_option*",
+          "name": "options",
+          "doc": "Options shown in the tool bar, or NULL."
+        },
+        {
+          "type": "uint32_t",
+          "name": "option_count",
+          "doc": "Number of options."
+        },
+        {
+          "type": "zen_tool_fn",
+          "name": "activate",
+          "doc": "The tool was chosen, or NULL."
+        },
+        {
+          "type": "zen_tool_fn",
+          "name": "deactivate",
+          "doc": "Another tool was chosen, or NULL."
+        },
+        {
+          "type": "zen_tool_pointer_fn",
+          "name": "pointer_down",
+          "doc": "Button pressed, or NULL."
+        },
+        {
+          "type": "zen_tool_pointer_fn",
+          "name": "pointer_move",
+          "doc": "Moved (with or without a button), or NULL."
+        },
+        {
+          "type": "zen_tool_pointer_fn",
+          "name": "pointer_up",
+          "doc": "Button released, or NULL."
+        },
+        {
+          "type": "zen_tool_fn",
+          "name": "commit",
+          "doc": "Enter, or before another command runs: finish what is in progress, or NULL."
+        },
+        {
+          "type": "zen_tool_fn",
+          "name": "cancel",
+          "doc": "Esc: drop what is in progress, or NULL."
+        },
+        {
+          "type": "zen_tool_key_fn",
+          "name": "key",
+          "doc": "Keys, or NULL."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to every callback."
+        }
+      ]
+    },
+    {
+      "name": "zen_widget",
+      "group": "Panels, dialogs and settings pages",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "A building block of a panel, dialog or settings page. Valid while what contains it is open; using it afterwards is ignored."
+    },
+    {
+      "name": "zen_build_fn",
+      "group": "Panels, dialogs and settings pages",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_widget*",
+          "name": "root"
+        }
+      ],
+      "doc": "Fills `root` (a column) with building blocks. Called each time the panel, dialog or page is created."
+    },
+    {
+      "name": "zen_panel_desc",
+      "group": "Panels, dialogs and settings pages",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a floating panel for zen_register_panel. Set size to sizeof(zen_panel_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_panel_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "const char*",
+          "name": "id",
+          "doc": "ID, unique within the plugin."
+        },
+        {
+          "type": "const char*",
+          "name": "title",
+          "doc": "Title of the panel."
+        },
+        {
+          "type": "const char*",
+          "name": "icon",
+          "doc": "\"icons/x.svg\" in the plugin folder or the name of a built-in icon, for the button in the title bar that shows and hides the panel. Required."
+        },
+        {
+          "type": "zen_build_fn",
+          "name": "build",
+          "doc": "Fills the panel. Required."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to build."
+        }
+      ]
+    },
+    {
+      "name": "zen_settings_page_desc",
+      "group": "Panels, dialogs and settings pages",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a page in Settings for zen_register_settings_page. Set size to sizeof(zen_settings_page_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_settings_page_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "const char*",
+          "name": "id",
+          "doc": "ID, unique within the plugin."
+        },
+        {
+          "type": "const char*",
+          "name": "title",
+          "doc": "Name in the list of pages."
+        },
+        {
+          "type": "const char*",
+          "name": "icon",
+          "doc": "\"icons/x.svg\" in the plugin folder or the name of a built-in icon, or NULL."
+        },
+        {
+          "type": "zen_build_fn",
+          "name": "build",
+          "doc": "Fills the page; store changes right away (zen_set_setting_*). Required."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to build."
+        }
+      ]
+    },
+    {
+      "name": "zen_widget_fn",
+      "group": "Building blocks",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        }
+      ],
+      "doc": "The user clicked or changed a building block (main thread)."
+    },
+    {
+      "name": "zen_painter",
+      "group": "Drawing",
+      "kind": "opaque",
+      "since": "1.0",
+      "doc": "Draws on a canvas building block. Only valid during the draw callback."
+    },
+    {
+      "name": "zen_theme_role",
+      "group": "Drawing",
+      "kind": "enum",
+      "since": "1.0",
+      "doc": "Colors of the current theme, so that drawings fit light and dark mode.",
+      "values": [
+        {
+          "name": "ZEN_THEME_BACKGROUND",
+          "value": 0,
+          "doc": "Background of panels."
+        },
+        {
+          "name": "ZEN_THEME_SURFACE",
+          "value": 1,
+          "doc": "Background of fields."
+        },
+        {
+          "name": "ZEN_THEME_TEXT",
+          "value": 2,
+          "doc": "Text."
+        },
+        {
+          "name": "ZEN_THEME_SECONDARY_TEXT",
+          "value": 3,
+          "doc": "Less important text."
+        },
+        {
+          "name": "ZEN_THEME_BORDER",
+          "value": 4,
+          "doc": "Lines and borders."
+        },
+        {
+          "name": "ZEN_THEME_ACCENT",
+          "value": 5,
+          "doc": "Accent color of the user."
+        }
+      ]
+    },
+    {
+      "name": "zen_draw_fn",
+      "group": "Drawing",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_widget*",
+          "name": "canvas"
+        },
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        }
+      ],
+      "doc": "Draws the canvas (coordinates in its pixels, 0, 0 at the top left)."
+    },
+    {
+      "name": "zen_canvas_pointer_fn",
+      "group": "Drawing",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_widget*",
+          "name": "canvas"
+        },
+        {
+          "type": "const zen_pointer_event*",
+          "name": "event"
+        }
+      ],
+      "doc": "Mouse or pen on the canvas; x and y are in canvas pixels."
+    },
+    {
+      "name": "zen_canvas_key_fn",
+      "group": "Drawing",
+      "kind": "callback",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "zen_widget*",
+          "name": "canvas"
+        },
+        {
+          "type": "const zen_key_event*",
+          "name": "event"
+        }
+      ],
+      "doc": "A key while the canvas has the focus; return non-zero if it was used."
+    },
+    {
+      "name": "zen_canvas_desc",
+      "group": "Drawing",
+      "kind": "struct",
+      "since": "1.0",
+      "doc": "Describes a canvas for zen_ui_canvas. Set size to sizeof(zen_canvas_desc); new fields are only added at the end.",
+      "fields": [
+        {
+          "type": "uint32_t",
+          "name": "size",
+          "doc": "sizeof(zen_canvas_desc) of the header the plugin was built with."
+        },
+        {
+          "type": "int32_t",
+          "name": "width",
+          "doc": "Preferred width in pixels."
+        },
+        {
+          "type": "int32_t",
+          "name": "height",
+          "doc": "Preferred (and minimal) height in pixels."
+        },
+        {
+          "type": "zen_draw_fn",
+          "name": "draw",
+          "doc": "Draws the canvas. Required."
+        },
+        {
+          "type": "zen_canvas_pointer_fn",
+          "name": "pointer_down",
+          "doc": "Button pressed, or NULL."
+        },
+        {
+          "type": "zen_canvas_pointer_fn",
+          "name": "pointer_move",
+          "doc": "Moved while a button is held, or NULL."
+        },
+        {
+          "type": "zen_canvas_pointer_fn",
+          "name": "pointer_up",
+          "doc": "Button released, or NULL."
+        },
+        {
+          "type": "zen_canvas_key_fn",
+          "name": "key",
+          "doc": "Keys, or NULL."
+        },
+        {
+          "type": "void*",
+          "name": "user",
+          "doc": "Passed to every callback."
+        }
+      ]
+    }
+  ],
+  "host_functions": [
+    {
+      "name": "zen_api_version",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "uint32_t*",
+          "name": "major"
+        },
+        {
+          "type": "uint32_t*",
+          "name": "minor"
+        }
+      ],
+      "doc": "The plugin API version of the running Zenolith. Either pointer may be NULL.",
+      "group": "Basics"
+    },
+    {
+      "name": "zen_host_version",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [],
+      "doc": "Version of the running Zenolith, e.g. \"2027.3.412\" or \"2027.3.412+nightly.5.1a2b3c4\". For messages only: test features with zen_api_version.",
+      "group": "Basics"
+    },
+    {
+      "name": "zen_log",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "zen_log_level",
+          "name": "level"
+        },
+        {
+          "type": "const char*",
+          "name": "message"
+        }
+      ],
+      "doc": "Writes a message (UTF-8) to the log of Zenolith, marked with the plugin. Messages of level ZEN_LOG_WARNING and above also go into crash reports.",
+      "group": "Basics"
+    },
+    {
+      "name": "zen_plugin_directory",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        }
+      ],
+      "doc": "Folder the plugin was loaded from (UTF-8, no trailing slash), e.g. to find its own data files. Valid while the plugin is loaded.",
+      "group": "Basics"
+    },
+    {
+      "name": "zen_language",
+      "group": "Basics",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [],
+      "doc": "Language of the user interface as a code such as \"de\" or \"en\"."
+    },
+    {
+      "name": "zen_tr",
+      "group": "Basics",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "`text` translated with translations/<language>.json of the plugin folder ({\"English\": \"Translation\"}), or `text` itself. The result stays valid while the plugin is loaded."
+    },
+    {
+      "name": "zen_setting_string",
+      "group": "Basics",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "key"
+        },
+        {
+          "type": "const char*",
+          "name": "fallback"
+        }
+      ],
+      "doc": "A setting stored for the plugin, or `fallback`. Valid until the setting is read again."
+    },
+    {
+      "name": "zen_set_setting_string",
+      "group": "Basics",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "key"
+        },
+        {
+          "type": "const char*",
+          "name": "value"
+        }
+      ],
+      "doc": "Stores a setting for the plugin; NULL removes it."
+    },
+    {
+      "name": "zen_setting_number",
+      "group": "Basics",
+      "since": "1.0",
+      "returns": "double",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "key"
+        },
+        {
+          "type": "double",
+          "name": "fallback"
+        }
+      ],
+      "doc": "A number stored for the plugin, or `fallback`."
+    },
+    {
+      "name": "zen_set_setting_number",
+      "group": "Basics",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "key"
+        },
+        {
+          "type": "double",
+          "name": "value"
+        }
+      ],
+      "doc": "Stores a number for the plugin."
+    },
+    {
+      "name": "zen_properties_add_int",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "int32_t",
+          "name": "minimum"
+        },
+        {
+          "type": "int32_t",
+          "name": "maximum"
+        },
+        {
+          "type": "int32_t",
+          "name": "value"
+        }
+      ],
+      "doc": "Whole number with a slider and a number field."
+    },
+    {
+      "name": "zen_properties_add_double",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "minimum"
+        },
+        {
+          "type": "double",
+          "name": "maximum"
+        },
+        {
+          "type": "double",
+          "name": "value"
+        },
+        {
+          "type": "int32_t",
+          "name": "decimals"
+        }
+      ],
+      "doc": "Decimal number with a slider and a number field showing `decimals` decimals."
+    },
+    {
+      "name": "zen_properties_add_angle",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "degrees"
+        }
+      ],
+      "doc": "Angle in degrees (-180 to 180) with an angle wheel."
+    },
+    {
+      "name": "zen_properties_add_pan",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        }
+      ],
+      "doc": "Center or offset: two values from -1 to 1 (0 is the middle) with a field showing the image."
+    },
+    {
+      "name": "zen_properties_add_choice",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "const char* const*",
+          "name": "choices"
+        },
+        {
+          "type": "uint32_t",
+          "name": "count"
+        },
+        {
+          "type": "int32_t",
+          "name": "index"
+        }
+      ],
+      "doc": "One of `count` choices, shown as a drop-down list; the value is the index."
+    },
+    {
+      "name": "zen_properties_add_bool",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "int32_t",
+          "name": "value"
+        }
+      ],
+      "doc": "Check box."
+    },
+    {
+      "name": "zen_properties_add_color",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "zen_color",
+          "name": "value"
+        },
+        {
+          "type": "int32_t",
+          "name": "alpha"
+        }
+      ],
+      "doc": "Color with a color wheel; non-zero `alpha` also offers transparency."
+    },
+    {
+      "name": "zen_properties_add_seed",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "button"
+        }
+      ],
+      "doc": "Random seed with a button that picks a new one (e.g. \"Reseed\")."
+    },
+    {
+      "name": "zen_properties_add_note",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "A line of explanatory text."
+    },
+    {
+      "name": "zen_properties_set_tab",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "tab"
+        }
+      ],
+      "doc": "Shows the value `id` on the tab named `tab`; values without a tab come first."
+    },
+    {
+      "name": "zen_properties_set_style",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "zen_slider_style",
+          "name": "style"
+        }
+      ],
+      "doc": "Background of the slider of `id`."
+    },
+    {
+      "name": "zen_properties_enable_when",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_properties*",
+          "name": "properties"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "const char*",
+          "name": "flag"
+        }
+      ],
+      "doc": "The value `id` can only be changed while the check box `flag` is checked."
+    },
+    {
+      "name": "zen_values_number",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "double",
+      "params": [
+        {
+          "type": "const zen_values*",
+          "name": "values"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        }
+      ],
+      "doc": "A number, angle, choice index or check box (0 or 1)."
+    },
+    {
+      "name": "zen_values_int",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_values*",
+          "name": "values"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        }
+      ],
+      "doc": "A whole number, choice index or check box (0 or 1)."
+    },
+    {
+      "name": "zen_values_color",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "zen_color",
+      "params": [
+        {
+          "type": "const zen_values*",
+          "name": "values"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        }
+      ],
+      "doc": "A color."
+    },
+    {
+      "name": "zen_values_point",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "zen_point",
+      "params": [
+        {
+          "type": "const zen_values*",
+          "name": "values"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        }
+      ],
+      "doc": "A center or offset."
+    },
+    {
+      "name": "zen_values_seed",
+      "group": "Properties",
+      "since": "1.0",
+      "returns": "uint32_t",
+      "params": [
+        {
+          "type": "const zen_values*",
+          "name": "values"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        }
+      ],
+      "doc": "A random seed."
+    },
+    {
+      "name": "zen_register_effect",
+      "group": "Effects",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const zen_effect_desc*",
+          "name": "effect"
+        }
+      ],
+      "doc": "Adds an effect to the Adjustments or Effects menu. Only during zen_plugin_init. Returns 0, or -1 if the description is incomplete (see the log)."
+    },
+    {
+      "name": "zen_render_cancelled",
+      "group": "Effects",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_render_args*",
+          "name": "args"
+        }
+      ],
+      "doc": "Non-zero once the user canceled or changed a value: return from render as soon as possible."
+    },
+    {
+      "name": "zen_document_create",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "zen_document*",
+      "params": [
+        {
+          "type": "int32_t",
+          "name": "width"
+        },
+        {
+          "type": "int32_t",
+          "name": "height"
+        }
+      ],
+      "doc": "A new document without layers (1 to 65535 pixels per side), or NULL. Free it with zen_document_destroy unless it is handed to Zenolith."
+    },
+    {
+      "name": "zen_document_destroy",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        }
+      ],
+      "doc": "Frees a document from zen_document_create. Does nothing for documents of Zenolith."
+    },
+    {
+      "name": "zen_document_width",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        }
+      ],
+      "doc": "Width in pixels."
+    },
+    {
+      "name": "zen_document_height",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        }
+      ],
+      "doc": "Height in pixels."
+    },
+    {
+      "name": "zen_document_dpi",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "double*",
+          "name": "x"
+        },
+        {
+          "type": "double*",
+          "name": "y"
+        }
+      ],
+      "doc": "Resolution in pixels per inch."
+    },
+    {
+      "name": "zen_document_set_dpi",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        }
+      ],
+      "doc": "Sets the resolution in pixels per inch."
+    },
+    {
+      "name": "zen_document_layer_count",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        }
+      ],
+      "doc": "Number of layers; layer 0 is the bottom one."
+    },
+    {
+      "name": "zen_document_active_layer",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        }
+      ],
+      "doc": "Index of the layer the user works on."
+    },
+    {
+      "name": "zen_document_set_active_layer",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "index"
+        }
+      ],
+      "doc": "Makes a layer the one the user works on."
+    },
+    {
+      "name": "zen_document_add_layer",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "const char*",
+          "name": "name"
+        },
+        {
+          "type": "int32_t",
+          "name": "index"
+        }
+      ],
+      "doc": "Adds a transparent layer at `index` (-1 = on top). Returns its index, or -1."
+    },
+    {
+      "name": "zen_document_remove_layer",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "index"
+        }
+      ],
+      "doc": "Removes a layer; the last layer cannot be removed. Returns 0, or -1."
+    },
+    {
+      "name": "zen_document_render",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "zen_bitmap*",
+          "name": "target"
+        }
+      ],
+      "doc": "Mixes all visible layers into `target`, which must have the size of the document. Returns 0, or -1."
+    },
+    {
+      "name": "zen_document_selection",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "zen_rect*",
+          "name": "bounds"
+        }
+      ],
+      "doc": "Non-zero if something is selected; `bounds` (may be NULL) receives the bounds of the selection."
+    },
+    {
+      "name": "zen_document_select_rect",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "zen_rect",
+          "name": "rect"
+        }
+      ],
+      "doc": "Selects a rectangle; an empty one selects nothing."
+    },
+    {
+      "name": "zen_layer_name",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        }
+      ],
+      "doc": "Name of a layer, valid until the next call on the same thread."
+    },
+    {
+      "name": "zen_layer_set_name",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        },
+        {
+          "type": "const char*",
+          "name": "name"
+        }
+      ],
+      "doc": "Renames a layer."
+    },
+    {
+      "name": "zen_layer_visible",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        }
+      ],
+      "doc": "Non-zero if the layer is visible."
+    },
+    {
+      "name": "zen_layer_set_visible",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        },
+        {
+          "type": "int32_t",
+          "name": "visible"
+        }
+      ],
+      "doc": "Shows or hides a layer."
+    },
+    {
+      "name": "zen_layer_opacity",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "uint8_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        }
+      ],
+      "doc": "Opacity of a layer: 0 transparent, 255 opaque."
+    },
+    {
+      "name": "zen_layer_set_opacity",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        },
+        {
+          "type": "uint8_t",
+          "name": "opacity"
+        }
+      ],
+      "doc": "Sets the opacity of a layer."
+    },
+    {
+      "name": "zen_layer_blend_mode",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "zen_blend_mode",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        }
+      ],
+      "doc": "Blend mode of a layer."
+    },
+    {
+      "name": "zen_layer_set_blend_mode",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        },
+        {
+          "type": "zen_blend_mode",
+          "name": "mode"
+        }
+      ],
+      "doc": "Sets the blend mode of a layer."
+    },
+    {
+      "name": "zen_layer_read",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "const zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        },
+        {
+          "type": "int32_t",
+          "name": "x"
+        },
+        {
+          "type": "int32_t",
+          "name": "y"
+        },
+        {
+          "type": "zen_bitmap*",
+          "name": "target"
+        }
+      ],
+      "doc": "Copies the pixels at x, y (the size of `target`) into `target`; outside the image they are transparent. Returns 0, or -1."
+    },
+    {
+      "name": "zen_layer_write",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "layer"
+        },
+        {
+          "type": "int32_t",
+          "name": "x"
+        },
+        {
+          "type": "int32_t",
+          "name": "y"
+        },
+        {
+          "type": "const zen_bitmap*",
+          "name": "source"
+        }
+      ],
+      "doc": "Copies `source` into the layer at x, y; what lies outside the image is left out. Returns 0, or -1."
+    },
+    {
+      "name": "zen_active_document",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "zen_document*",
+      "params": [],
+      "doc": "The document the user sees, or NULL. Valid until control returns to Zenolith. Main thread only."
+    },
+    {
+      "name": "zen_document_begin_edit",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "const char*",
+          "name": "name"
+        }
+      ],
+      "doc": "Starts changing a document of Zenolith; everything up to zen_document_end_edit becomes one step `name` in the history. Returns 0, or -1 if an edit is already running."
+    },
+    {
+      "name": "zen_document_end_edit",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "int32_t",
+          "name": "keep"
+        }
+      ],
+      "doc": "Ends the edit: non-zero `keep` adds it to the history, 0 undoes it. Returns 0, or -1 without a running edit."
+    },
+    {
+      "name": "zen_open_document",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_document*",
+          "name": "document"
+        },
+        {
+          "type": "const char*",
+          "name": "name"
+        }
+      ],
+      "doc": "Shows a document from zen_document_create as a new, unsaved image named `name`; Zenolith takes it over. Returns 0, or -1. Main thread only."
+    },
+    {
+      "name": "zen_primary_color",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "zen_color",
+      "params": [],
+      "doc": "The primary color."
+    },
+    {
+      "name": "zen_secondary_color",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "zen_color",
+      "params": [],
+      "doc": "The secondary color."
+    },
+    {
+      "name": "zen_set_primary_color",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_color",
+          "name": "color"
+        }
+      ],
+      "doc": "Sets the primary color."
+    },
+    {
+      "name": "zen_set_secondary_color",
+      "group": "Documents",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_color",
+          "name": "color"
+        }
+      ],
+      "doc": "Sets the secondary color."
+    },
+    {
+      "name": "zen_register_file_type",
+      "group": "File formats",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const zen_file_type_desc*",
+          "name": "type"
+        }
+      ],
+      "doc": "Adds a file format to Open and Save As. Only during zen_plugin_init. Returns 0, or -1 if the description is incomplete (see the log)."
+    },
+    {
+      "name": "zen_error_set",
+      "group": "File formats",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_error*",
+          "name": "error"
+        },
+        {
+          "type": "const char*",
+          "name": "message"
+        }
+      ],
+      "doc": "Tells the user why a file could not be read or written (one sentence, translated by the plugin)."
+    },
+    {
+      "name": "zen_output_write",
+      "group": "File formats",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_output*",
+          "name": "output"
+        },
+        {
+          "type": "const void*",
+          "name": "data"
+        },
+        {
+          "type": "size_t",
+          "name": "size"
+        }
+      ],
+      "doc": "Appends bytes to the saved file. Returns 0, or -1 if the file would get too large."
+    },
+    {
+      "name": "zen_register_command",
+      "group": "Commands",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const zen_command_desc*",
+          "name": "command"
+        }
+      ],
+      "doc": "Adds a command, which can then be placed in menus and bars. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_add_menu_item",
+      "group": "Commands",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "command"
+        },
+        {
+          "type": "const char*",
+          "name": "menu"
+        }
+      ],
+      "doc": "Puts a command at the end of a menu: \"File\", \"Edit\", \"View\", \"Image\", \"Layers\", \"Adjustments\", \"Effects\", a submenu such as \"Effects/Render\", or a new menu. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_add_command_bar_button",
+      "group": "Commands",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "command"
+        }
+      ],
+      "doc": "Puts a button for a command (which needs an icon) at the end of the command bar. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_add_title_bar_button",
+      "group": "Commands",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "command"
+        }
+      ],
+      "doc": "Puts a button for a command (which needs an icon) next to the window buttons of the title bar. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_subscribe",
+      "group": "Events",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "zen_event_type",
+          "name": "type"
+        },
+        {
+          "type": "zen_event_fn",
+          "name": "callback"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "Calls `callback` for every event of `type`. Returns 0, or -1."
+    },
+    {
+      "name": "zen_add_status_item",
+      "group": "Status bar and messages",
+      "since": "1.0",
+      "returns": "zen_status_item*",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        }
+      ],
+      "doc": "Adds an empty text to the status bar. Only during zen_plugin_init. Returns NULL if the ID is used."
+    },
+    {
+      "name": "zen_status_item_set_text",
+      "group": "Status bar and messages",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_status_item*",
+          "name": "item"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        },
+        {
+          "type": "const char*",
+          "name": "tooltip"
+        }
+      ],
+      "doc": "Changes the text and tooltip (may be NULL); an empty text hides the item. Main thread only."
+    },
+    {
+      "name": "zen_show_message",
+      "group": "Status bar and messages",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "title"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "Shows a message the user has to confirm. Main thread only."
+    },
+    {
+      "name": "zen_register_tool",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const zen_tool_desc*",
+          "name": "tool"
+        }
+      ],
+      "doc": "Adds a tool at the end of the Tools panel. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_tool_document",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "zen_document*",
+      "params": [
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        }
+      ],
+      "doc": "The document the tool works on, or NULL. Change it between zen_document_begin_edit and zen_document_end_edit."
+    },
+    {
+      "name": "zen_tool_scale",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "double",
+      "params": [
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        }
+      ],
+      "doc": "Zoom: screen pixels per image pixel."
+    },
+    {
+      "name": "zen_tool_set_cursor",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        },
+        {
+          "type": "zen_cursor",
+          "name": "cursor"
+        }
+      ],
+      "doc": "Sets the mouse pointer over the image."
+    },
+    {
+      "name": "zen_tool_set_overlay_rect",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        },
+        {
+          "type": "double",
+          "name": "width"
+        },
+        {
+          "type": "double",
+          "name": "height"
+        }
+      ],
+      "doc": "Shows a dashed rectangle over the image (image pixels); a width or height of 0 hides it."
+    },
+    {
+      "name": "zen_tool_set_overlay_points",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        },
+        {
+          "type": "const zen_point*",
+          "name": "points"
+        },
+        {
+          "type": "uint32_t",
+          "name": "count"
+        },
+        {
+          "type": "int32_t",
+          "name": "connect"
+        }
+      ],
+      "doc": "Shows handles at `points` (image pixels), joined by a dashed line if `connect` is non-zero; 0 points hides them."
+    },
+    {
+      "name": "zen_tool_setting",
+      "group": "Tools",
+      "since": "1.0",
+      "returns": "double",
+      "params": [
+        {
+          "type": "zen_tool_context*",
+          "name": "context"
+        },
+        {
+          "type": "zen_tool_option",
+          "name": "option"
+        }
+      ],
+      "doc": "Current value of a built-in tool option (see zen_tool_option)."
+    },
+    {
+      "name": "zen_register_panel",
+      "group": "Panels, dialogs and settings pages",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const zen_panel_desc*",
+          "name": "panel"
+        }
+      ],
+      "doc": "Adds a floating panel, hidden at first, with a button in the title bar. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_show_panel",
+      "group": "Panels, dialogs and settings pages",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "id"
+        },
+        {
+          "type": "int32_t",
+          "name": "visible"
+        }
+      ],
+      "doc": "Shows or hides a panel of the plugin. Main thread only."
+    },
+    {
+      "name": "zen_register_settings_page",
+      "group": "Panels, dialogs and settings pages",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const zen_settings_page_desc*",
+          "name": "page"
+        }
+      ],
+      "doc": "Adds a page to Settings, after Zenolith's own. Only during zen_plugin_init. Returns 0, or -1."
+    },
+    {
+      "name": "zen_run_dialog",
+      "group": "Panels, dialogs and settings pages",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        },
+        {
+          "type": "const char*",
+          "name": "title"
+        },
+        {
+          "type": "zen_build_fn",
+          "name": "build"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        },
+        {
+          "type": "const char*",
+          "name": "ok"
+        }
+      ],
+      "doc": "Shows a dialog filled by `build`, with the buttons `ok` (e.g. \"Apply\"; NULL: \"OK\") and Cancel. Returns 1 for ok, 0 for Cancel. The building blocks can still be read in `build`'s callbacks only. Main thread only."
+    },
+    {
+      "name": "zen_close_dialog",
+      "group": "Panels, dialogs and settings pages",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "int32_t",
+          "name": "ok"
+        }
+      ],
+      "doc": "Closes the dialog that contains `widget`, as if ok (non-zero) or Cancel was clicked."
+    },
+    {
+      "name": "zen_ui_row",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        }
+      ],
+      "doc": "Puts the following building blocks side by side."
+    },
+    {
+      "name": "zen_ui_column",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        }
+      ],
+      "doc": "Puts the following building blocks one below the other."
+    },
+    {
+      "name": "zen_ui_grid",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "int32_t",
+          "name": "columns"
+        }
+      ],
+      "doc": "Puts the following building blocks in rows of `columns`."
+    },
+    {
+      "name": "zen_ui_group",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "title"
+        }
+      ],
+      "doc": "A column with a heading."
+    },
+    {
+      "name": "zen_ui_tabs",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        }
+      ],
+      "doc": "Tabs; add them with zen_ui_tab."
+    },
+    {
+      "name": "zen_ui_tab",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "tabs"
+        },
+        {
+          "type": "const char*",
+          "name": "title"
+        }
+      ],
+      "doc": "A tab (a column) of zen_ui_tabs."
+    },
+    {
+      "name": "zen_ui_text",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "Text, wrapped to the width."
+    },
+    {
+      "name": "zen_ui_button",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_click"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A button."
+    },
+    {
+      "name": "zen_ui_toggle",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "int32_t",
+          "name": "checked"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A switch; its value is 0 or 1."
+    },
+    {
+      "name": "zen_ui_slider",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "minimum"
+        },
+        {
+          "type": "double",
+          "name": "maximum"
+        },
+        {
+          "type": "double",
+          "name": "value"
+        },
+        {
+          "type": "int32_t",
+          "name": "decimals"
+        },
+        {
+          "type": "zen_slider_style",
+          "name": "style"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A slider with a number field."
+    },
+    {
+      "name": "zen_ui_number",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "minimum"
+        },
+        {
+          "type": "double",
+          "name": "maximum"
+        },
+        {
+          "type": "double",
+          "name": "value"
+        },
+        {
+          "type": "int32_t",
+          "name": "decimals"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A number field."
+    },
+    {
+      "name": "zen_ui_text_field",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A line of text to edit."
+    },
+    {
+      "name": "zen_ui_choice",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "const char* const*",
+          "name": "items"
+        },
+        {
+          "type": "uint32_t",
+          "name": "count"
+        },
+        {
+          "type": "int32_t",
+          "name": "index"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A drop-down list; its value is the index."
+    },
+    {
+      "name": "zen_ui_color",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "zen_color",
+          "name": "color"
+        },
+        {
+          "type": "int32_t",
+          "name": "alpha"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A color with the color wheel; non-zero `alpha` also offers transparency."
+    },
+    {
+      "name": "zen_ui_angle",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "degrees"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "An angle wheel; its value is in degrees."
+    },
+    {
+      "name": "zen_ui_pan",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "label"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A center field; its point goes from -1 to 1 on both axes."
+    },
+    {
+      "name": "zen_ui_list",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const char* const*",
+          "name": "items"
+        },
+        {
+          "type": "uint32_t",
+          "name": "count"
+        },
+        {
+          "type": "int32_t",
+          "name": "index"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A list; its value is the index of the chosen item, or -1."
+    },
+    {
+      "name": "zen_ui_tree",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "zen_widget_fn",
+          "name": "on_change"
+        },
+        {
+          "type": "void*",
+          "name": "user"
+        }
+      ],
+      "doc": "A tree; add items with zen_widget_add_item. Its value is the index of the chosen item, or -1."
+    },
+    {
+      "name": "zen_ui_image",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const zen_bitmap*",
+          "name": "image"
+        }
+      ],
+      "doc": "Shows an image (copied), scaled down to fit."
+    },
+    {
+      "name": "zen_ui_progress",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "double",
+          "name": "value"
+        }
+      ],
+      "doc": "A progress bar from 0 to 1."
+    },
+    {
+      "name": "zen_ui_canvas",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_widget*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "parent"
+        },
+        {
+          "type": "const zen_canvas_desc*",
+          "name": "canvas"
+        }
+      ],
+      "doc": "An area the plugin draws on itself."
+    },
+    {
+      "name": "zen_widget_value",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "double",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        }
+      ],
+      "doc": "Value of a toggle, slider, number, choice, angle, list, tree or progress bar."
+    },
+    {
+      "name": "zen_widget_set_value",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "double",
+          "name": "value"
+        }
+      ],
+      "doc": "Sets the value (without calling on_change)."
+    },
+    {
+      "name": "zen_widget_point",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_point",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        }
+      ],
+      "doc": "Point of a center field."
+    },
+    {
+      "name": "zen_widget_set_point",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "zen_point",
+          "name": "point"
+        }
+      ],
+      "doc": "Sets the point of a center field."
+    },
+    {
+      "name": "zen_widget_color",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "zen_color",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        }
+      ],
+      "doc": "Color of a color field."
+    },
+    {
+      "name": "zen_widget_set_color",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "zen_color",
+          "name": "color"
+        }
+      ],
+      "doc": "Sets the color of a color field."
+    },
+    {
+      "name": "zen_widget_text",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "const char*",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        }
+      ],
+      "doc": "Text of a text, button, text field or group; valid until the next call on the same thread."
+    },
+    {
+      "name": "zen_widget_set_text",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "Changes that text."
+    },
+    {
+      "name": "zen_widget_set_items",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "const char* const*",
+          "name": "items"
+        },
+        {
+          "type": "uint32_t",
+          "name": "count"
+        }
+      ],
+      "doc": "Replaces the items of a choice or list."
+    },
+    {
+      "name": "zen_widget_add_item",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "int32_t",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "tree"
+        },
+        {
+          "type": "int32_t",
+          "name": "parent"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "Adds an item to a tree below item `parent` (-1 = top level). Returns its index."
+    },
+    {
+      "name": "zen_widget_set_image",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "const zen_bitmap*",
+          "name": "image"
+        }
+      ],
+      "doc": "Replaces the image of an image block."
+    },
+    {
+      "name": "zen_widget_set_enabled",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "int32_t",
+          "name": "enabled"
+        }
+      ],
+      "doc": "Enables or disables a building block and what it contains."
+    },
+    {
+      "name": "zen_widget_set_visible",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "int32_t",
+          "name": "visible"
+        }
+      ],
+      "doc": "Shows or hides a building block."
+    },
+    {
+      "name": "zen_widget_set_tooltip",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        }
+      ],
+      "doc": "Text shown when the pointer rests on it."
+    },
+    {
+      "name": "zen_widget_set_name",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "widget"
+        },
+        {
+          "type": "const char*",
+          "name": "name"
+        }
+      ],
+      "doc": "A name for automated tests and accessibility tools."
+    },
+    {
+      "name": "zen_widget_update",
+      "group": "Building blocks",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_widget*",
+          "name": "canvas"
+        }
+      ],
+      "doc": "Draws a canvas again."
+    },
+    {
+      "name": "zen_theme_color",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "zen_color",
+      "params": [
+        {
+          "type": "zen_theme_role",
+          "name": "role"
+        }
+      ],
+      "doc": "A color of the current theme."
+    },
+    {
+      "name": "zen_draw_size",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        },
+        {
+          "type": "double*",
+          "name": "width"
+        },
+        {
+          "type": "double*",
+          "name": "height"
+        }
+      ],
+      "doc": "Size of the canvas in pixels."
+    },
+    {
+      "name": "zen_draw_line",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        },
+        {
+          "type": "double",
+          "name": "x0"
+        },
+        {
+          "type": "double",
+          "name": "y0"
+        },
+        {
+          "type": "double",
+          "name": "x1"
+        },
+        {
+          "type": "double",
+          "name": "y1"
+        },
+        {
+          "type": "zen_color",
+          "name": "color"
+        },
+        {
+          "type": "double",
+          "name": "width"
+        }
+      ],
+      "doc": "Draws a line."
+    },
+    {
+      "name": "zen_draw_rect",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        },
+        {
+          "type": "double",
+          "name": "width"
+        },
+        {
+          "type": "double",
+          "name": "height"
+        },
+        {
+          "type": "zen_color",
+          "name": "color"
+        },
+        {
+          "type": "int32_t",
+          "name": "filled"
+        }
+      ],
+      "doc": "Draws or fills a rectangle."
+    },
+    {
+      "name": "zen_draw_ellipse",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        },
+        {
+          "type": "double",
+          "name": "width"
+        },
+        {
+          "type": "double",
+          "name": "height"
+        },
+        {
+          "type": "zen_color",
+          "name": "color"
+        },
+        {
+          "type": "int32_t",
+          "name": "filled"
+        }
+      ],
+      "doc": "Draws or fills the ellipse in a rectangle."
+    },
+    {
+      "name": "zen_draw_text",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        },
+        {
+          "type": "const char*",
+          "name": "text"
+        },
+        {
+          "type": "zen_color",
+          "name": "color"
+        }
+      ],
+      "doc": "Draws text in the user interface font; x, y is the top left."
+    },
+    {
+      "name": "zen_draw_bitmap",
+      "group": "Drawing",
+      "since": "1.0",
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_painter*",
+          "name": "painter"
+        },
+        {
+          "type": "double",
+          "name": "x"
+        },
+        {
+          "type": "double",
+          "name": "y"
+        },
+        {
+          "type": "double",
+          "name": "width"
+        },
+        {
+          "type": "double",
+          "name": "height"
+        },
+        {
+          "type": "const zen_bitmap*",
+          "name": "image"
+        }
+      ],
+      "doc": "Draws an image scaled into a rectangle."
+    }
+  ],
+  "plugin_functions": [
+    {
+      "name": "zen_plugin_query",
+      "since": "1.0",
+      "required": true,
+      "returns": "const zen_plugin_info*",
+      "params": [],
+      "doc": "Describes the plugin. Called before zen_plugin_init; must not do anything else."
+    },
+    {
+      "name": "zen_plugin_init",
+      "since": "1.0",
+      "required": true,
+      "returns": "int",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        }
+      ],
+      "doc": "Starts the plugin. Return 0 on success; any other value stops the plugin and Zenolith shows it as failed."
+    },
+    {
+      "name": "zen_plugin_shutdown",
+      "since": "1.0",
+      "required": false,
+      "returns": "void",
+      "params": [
+        {
+          "type": "zen_plugin*",
+          "name": "plugin"
+        }
+      ],
+      "doc": "Called once before Zenolith exits. Optional."
+    }
+  ],
+  "removed": []
+}

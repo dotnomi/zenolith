@@ -8,9 +8,12 @@
 
 #include <QAction>
 #include <QFileInfo>
+#include <QKeySequence>
 #include <QMenu>
 #include <QMenuBar>
 #include <QWidget>
+
+#include <algorithm>
 
 namespace zen::ui {
 
@@ -179,8 +182,20 @@ const std::vector<MenuSpec>& ActionCatalog::menuSpecs() {
     return kMenus;
 }
 
-ActionCatalog::ActionCatalog(QWidget* window) : QObject(window), m_window(window) {
-    for (const ActionSpec& spec : actionSpecs()) {
+ActionCatalog::ActionCatalog(QWidget* window, std::vector<ExtraAction> extra)
+    : QObject(window), m_extra(std::move(extra)), m_window(window) {
+    std::vector<ActionSpec> specs = actionSpecs();
+    for (const ExtraAction& e : m_extra) {
+        // A plugin cannot take a shortcut Zenolith already uses.
+        ActionSpec spec = e.spec;
+        if (std::ranges::any_of(specs, [&](const ActionSpec& s) {
+                return !spec.shortcut.isEmpty() && QKeySequence(s.shortcut) == QKeySequence(spec.shortcut);
+            })) {
+            spec.shortcut.clear();
+        }
+        specs.push_back(spec);
+    }
+    for (const ActionSpec& spec : specs) {
         const QByteArray id = spec.id.toUtf8(); // context: one action may need its own wording
         auto* a = new QAction(spec.opensDialog ? tx("%1…").arg(tx(spec.text, id.constData())) : tx(spec.text, id.constData()), this);
         a->setObjectName(spec.id);
@@ -235,6 +250,7 @@ void ActionCatalog::addItems(QMenu* menu, const std::vector<MenuItemSpec>& items
             break;
         case MenuItemSpec::Kind::Submenu: {
             QMenu* sub = menu->addMenu(tx(item.title));
+            sub->setObjectName(item.title);
             addItems(sub, item.items);
             if (item.title == QStringLiteral("Open Recent")) {
                 connect(sub, &QMenu::aboutToShow, sub, [this, sub] {
@@ -274,7 +290,54 @@ void ActionCatalog::setRecentFiles(std::function<QStringList()> list, std::funct
 
 void ActionCatalog::populateMenuBar(QMenuBar* bar) const {
     for (const MenuSpec& spec : menuSpecs()) {
-        addItems(bar->addMenu(tx(spec.title)), spec.items);
+        QMenu* menu = bar->addMenu(tx(spec.title));
+        menu->setObjectName(QString(spec.title).remove(u'&'));
+        addItems(menu, spec.items);
+    }
+    addExtraItems(bar);
+}
+
+void ActionCatalog::addExtraItems(QMenuBar* bar) const {
+    auto child = [](QWidget* parent, const QString& name) -> QMenu* {
+        for (QMenu* m : parent->findChildren<QMenu*>(Qt::FindDirectChildrenOnly)) {
+            if (m->objectName() == name) {
+                return m;
+            }
+        }
+        return nullptr;
+    };
+    // Entries of plugins come after Zenolith's own, separated by a line.
+    auto separate = [](QMenu* menu) {
+        if (!menu->property("pluginMenu").toBool() && !menu->property("pluginSeparator").toBool() && !menu->isEmpty()) {
+            menu->addSeparator();
+            menu->setProperty("pluginSeparator", true);
+        }
+    };
+    for (const ExtraAction& e : m_extra) {
+        for (const QString& path : e.menus) {
+            const QStringList parts = path.split(u'/', Qt::SkipEmptyParts);
+            if (parts.isEmpty()) {
+                continue;
+            }
+            QMenu* menu = child(bar, parts[0]);
+            if (!menu) {
+                menu = bar->addMenu(tx(parts[0]));
+                menu->setObjectName(parts[0]);
+                menu->setProperty("pluginMenu", true);
+            }
+            if (parts.size() > 1) {
+                QMenu* sub = child(menu, parts[1]);
+                if (!sub) {
+                    separate(menu);
+                    sub = menu->addMenu(tx(parts[1]));
+                    sub->setObjectName(parts[1]);
+                    sub->setProperty("pluginMenu", true);
+                }
+                menu = sub;
+            }
+            separate(menu);
+            menu->addAction(action(e.spec.id));
+        }
     }
 }
 

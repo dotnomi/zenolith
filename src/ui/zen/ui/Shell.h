@@ -249,6 +249,8 @@ public:
     void setUnit(MeasurementUnit unit, double dpi);
     void setScale(double scale);
     void setZoomEnabled(bool enabled);
+    /// A text of a plugin, right of the tool hint; hidden while empty.
+    QLabel* addExtraLabel(const QString& objectName);
 
 signals:
     void scaleRequested(double scale);
@@ -259,6 +261,7 @@ protected:
 private:
     QString m_hintIcon;
     QLabel* m_hint;
+    int m_extraCount = 0;
     QLabel* m_selection;
     QLabel* m_cursor;
     Chip* m_unitChip;

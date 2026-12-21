@@ -48,9 +48,20 @@ class ActionCatalog : public QObject {
     Q_OBJECT
 
 public:
-    explicit ActionCatalog(QWidget* window);
+    /// An action that does not belong to Zenolith itself (plugins): created after the built-in ones
+    /// and added at the end of each of `menus` ("File", "Edit", …, "Effects", a submenu such as
+    /// "Effects/Render" or a new menu; created if missing), and as buttons in the bars.
+    struct ExtraAction {
+        ActionSpec spec;
+        QStringList menus;
+        bool commandBar = false;
+        bool titleBar = false;
+    };
+
+    explicit ActionCatalog(QWidget* window, std::vector<ExtraAction> extra = {});
 
     [[nodiscard]] QAction* action(const QString& id) const;
+    [[nodiscard]] const std::vector<ExtraAction>& extraActions() const { return m_extra; }
     [[nodiscard]] bool contains(const QString& id) const { return m_actions.contains(id); }
     /// Binds a function and enables the action.
     void bind(const QString& id, std::function<void()> handler);
@@ -72,6 +83,9 @@ public:
 private:
     void addItems(QMenu* menu, const std::vector<MenuItemSpec>& items) const;
 
+    void addExtraItems(QMenuBar* bar) const;
+
+    std::vector<ExtraAction> m_extra;
     std::function<QStringList()> m_recentList;
     std::function<void(const QString&)> m_recentOpen;
     QHash<QString, QAction*> m_actions;

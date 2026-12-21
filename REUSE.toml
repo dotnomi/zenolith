@@ -14,3 +14,11 @@ path = ["resources/icons/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "Zenolith contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# The plugin SDK (header, API definition, documentation) is MIT so that plugins under any license
+# can use it (PLUGIN-EXCEPTION.md).
+[[annotations]]
+path = ["sdk/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "Zenolith contributors"
+SPDX-License-Identifier = "MIT"

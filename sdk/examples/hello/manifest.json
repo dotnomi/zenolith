@@ -1,0 +1,11 @@
+{
+  "id": "org.example.hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "api": "1.0",
+  "library": "hello.so",
+  "author": "Example Author",
+  "license": "MIT",
+  "homepage": "https://example.org/hello",
+  "description": "Shows how a plugin adds an adjustment and a command."
+}

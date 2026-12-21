@@ -9,8 +9,12 @@
 
 namespace zen::tools {
 
-/// All tools in the order of the Tools panel (TOOL-01 … TOOL-19).
+/// All tools in the order of the Tools panel (TOOL-01 … TOOL-19), then those of plugins.
 [[nodiscard]] const std::vector<ToolInfo>& toolCatalog();
+/// Zenolith's own tools only.
+[[nodiscard]] const std::vector<ToolInfo>& builtinToolCatalog();
+/// Tools of plugins, shown after the built-in ones; empty removes them again.
+void setExtraTools(std::vector<ToolInfo> extra);
 
 /// Registered (implemented) tools. Extension point of the future plugin API.
 class ToolRegistry {

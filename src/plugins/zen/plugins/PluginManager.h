@@ -14,6 +14,7 @@
 #include <QStringList>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,11 +34,29 @@ struct DeprecatedUse {
 
 /// ZEN_PLUGIN_PATH (folders separated by ':') if set; otherwise the plugins folder of the user
 /// (~/.local/share/zenolith/plugins) and the one for all users (<libdir>/zenolith/plugins).
-[[nodiscard]] /// The repository ("owner/name") in `directory`/source.json, empty if there is none or it is invalid.
-[[nodiscard]] QString readSource(const QString& directory);
-/// Writes `directory`/source.json for a plugin installed from `repository`.
-bool writeSource(const QString& directory, const QString& repository);
-QStringList defaultPluginDirectories();
+[[nodiscard]] QStringList defaultPluginDirectories();
+
+/// Where an installed plugin came from: `directory`/source.json, written when it is installed.
+struct PluginSource {
+    QString repository; ///< GitHub repository ("owner/name") it was installed from, if any
+    QString catalog;    ///< address of the catalog it was installed from, if any
+    QString sha256;     ///< checksum of the installed package (lower-case hex), if known
+    bool closedSource = false; ///< the catalog says its source code is not public
+};
+/// source.json of `directory`; fields that are missing or invalid stay empty.
+[[nodiscard]] PluginSource readSource(const QString& directory);
+bool writeSource(const QString& directory, const PluginSource& source);
+
+/// A plugin version a catalog withdrew (its "blocked" list), saved until the catalog is read again.
+struct BlockedPlugin {
+    QString id;      ///< plugin ID; with `version` empty: every version
+    QString version;
+    QString sha256;  ///< instead of id/version: this package
+    QString reason;  ///< as the catalog gives it
+    /// Catalog that blocked it: it only applies to plugins installed from there. Empty: the
+    /// official catalog, which applies to every plugin.
+    QString catalog;
+};
 
 struct PluginRecord {
     enum class Status {
@@ -47,6 +66,7 @@ struct PluginRecord {
         Off,                ///< plugins are turned off (--no-plugins)
         Failed,             ///< could not be loaded or started (see error)
         Incompatible,       ///< built for another API version or computer (see error)
+        Blocked,            ///< withdrawn by a catalog (see error)
     };
 
     QString id;
@@ -58,6 +78,9 @@ struct PluginRecord {
     QString description;
     /// GitHub repository ("owner/name") it was installed from (source.json), empty otherwise.
     QString repository;
+    QString catalog;      ///< address of the catalog it was installed from (source.json)
+    QString packageSha256; ///< checksum of the installed package (source.json)
+    bool closedSource = false;
     QString directory; ///< folder of the plugin (for a single file: the plugins folder)
     QString library;   ///< path of the shared library
     bool system = false; ///< installed for all users
@@ -121,6 +144,12 @@ public:
     /// True the first time it is asked for this plugin and function: for the one notice that a
     /// deprecated function the plugin uses can be removed after the next stable release.
     [[nodiscard]] static bool takeRemovalNotice(const QString& id, const QString& function);
+
+    /// Versions the catalogs withdrew. Blocked plugins are not loaded and cannot be turned on.
+    [[nodiscard]] static std::vector<BlockedPlugin> blockedPlugins();
+    static void setBlockedPlugins(const std::vector<BlockedPlugin>& blocked);
+    /// Why `record` is blocked (the catalog's reason, or a general one); nullopt if it is not.
+    [[nodiscard]] static std::optional<QString> blockReason(const PluginRecord& record);
 
     /// The plugin whose library appears in a crash stack (lines of backtrace_symbols with the
     /// path of each library), judged by the plugin folders. Empty = none.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <zen/ui/PluginSources.h>
 
+#include <zen/plugins/ApiData.h>
+#include <zen/plugins/ElfImports.h>
 #include <zen/plugins/PluginManager.h>
 #include <zen/ui/BuildInfo.h>
 #include <zen/ui/Translate.h>
@@ -13,8 +15,10 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QSettings>
 
 #include <memory>
@@ -24,16 +28,34 @@ namespace zen::ui {
 namespace {
 
 constexpr int kTimeoutMs = 30'000;
-constexpr qint64 kMaxJson = 1 << 20;
+constexpr qint64 kMaxJson = 4 << 20;
+constexpr auto kOfficialCatalogRepository = "dotnomi/zenolith-plugin-catalog";
 
 QUrl apiBase() {
     const QString overridden = qEnvironmentVariable("ZEN_PLUGIN_GITHUB_API");
     return QUrl(overridden.isEmpty() ? QStringLiteral("https://api.github.com") : overridden);
 }
 
-QUrl rawBase() {
-    const QString overridden = qEnvironmentVariable("ZEN_PLUGIN_RAW_URL");
-    return QUrl(overridden.isEmpty() ? QStringLiteral("https://raw.githubusercontent.com") : overridden);
+/// Where catalogs given as "owner/name" are published (GitHub Pages of that repository).
+QUrl pagesUrl(const QString& repository) {
+    const QString overridden = qEnvironmentVariable("ZEN_PLUGIN_PAGES_URL");
+    const qsizetype slash = repository.indexOf(u'/');
+    if (!overridden.isEmpty()) {
+        QUrl url(overridden);
+        QString path = url.path();
+        if (!path.endsWith(u'/')) {
+            path += u'/';
+        }
+        url.setPath(path + repository + QStringLiteral("/catalog.json"));
+        return url;
+    }
+    return QUrl(QStringLiteral("https://%1.github.io/%2/catalog.json")
+                    .arg(repository.left(slash).toLower(), repository.mid(slash + 1)));
+}
+
+bool isSha256(const QByteArray& hex) {
+    static const QRegularExpression pattern(QStringLiteral("^[0-9a-f]{64}$"));
+    return pattern.match(QString::fromLatin1(hex)).hasMatch();
 }
 
 /// https, or file:// while the GitHub addresses point to local folders (tests).
@@ -187,31 +209,66 @@ void PluginSources::latestRelease(const QString& repository,
     });
 }
 
-void PluginSources::download(const PluginRelease& release, const QString& file, std::function<void(QString)> done) {
-    auto shared = std::make_shared<std::function<void(QString)>>(std::move(done));
+void PluginSources::download(const PluginRelease& release, const QString& file,
+                             std::function<void(QString, QByteArray)> done) {
+    auto shared = std::make_shared<std::function<void(QString, QByteArray)>>(std::move(done));
     whenFinished(get(release.checksum, 4096, false), [this, release, file, shared](const QByteArray& sum, const QString& error) {
         const QByteArray expected = sum.trimmed().split(' ').value(0).toLower();
-        if (!error.isEmpty() || expected.size() != 64) {
-            (*shared)(tx("The checksum of the plugin could not be downloaded: %1").arg(error.isEmpty() ? tx("It is damaged.") : error));
+        if (!error.isEmpty() || !isSha256(expected)) {
+            (*shared)(tx("The checksum of the plugin could not be downloaded: %1").arg(error.isEmpty() ? tx("It is damaged.") : error),
+                      {});
             return;
         }
-        whenFinished(get(release.package, kMaxPackage, false), [file, expected, shared](const QByteArray& data, const QString& error2) {
-            if (!error2.isEmpty()) {
-                (*shared)(tx("The plugin could not be downloaded: %1").arg(error2));
-                return;
-            }
-            if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != expected) {
-                (*shared)(tx("The downloaded plugin does not match its checksum. It was not installed."));
-                return;
-            }
-            QSaveFile out(file);
-            if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
-                (*shared)(tx("The file could not be saved."));
-                return;
-            }
-            (*shared)({});
+        download(release.package, expected, file, [shared, expected](const QString& error2) {
+            (*shared)(error2, error2.isEmpty() ? expected : QByteArray());
         });
     });
+}
+
+void PluginSources::download(const QUrl& url, const QByteArray& sha256, const QString& file,
+                             std::function<void(QString)> done) {
+    if (!allowed(url) || !isSha256(sha256)) {
+        done(tx("The plugin could not be downloaded: %1").arg(tx("Its address or checksum is not valid.")));
+        return;
+    }
+    whenFinished(get(url, kMaxPackage, false), [file, sha256, done = std::move(done)](const QByteArray& data, const QString& error) {
+        if (!error.isEmpty()) {
+            done(tx("The plugin could not be downloaded: %1").arg(error));
+            return;
+        }
+        if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != sha256) {
+            done(tx("The downloaded plugin does not match its checksum. It was not installed."));
+            return;
+        }
+        QSaveFile out(file);
+        if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
+            done(tx("The file could not be saved."));
+            return;
+        }
+        done({});
+    });
+}
+
+const CatalogVersion* CatalogPlugin::newestUsable() const {
+    const CatalogVersion* best = nullptr;
+    for (const CatalogVersion& v : versions) {
+        const bool runsHere = v.architectures.contains(plugins::hostArchitecture()) && v.apiMajor == plugins::api::kMajor &&
+                              v.apiMinor <= plugins::api::kMinor;
+        if (runsHere && (!best || compareVersions(v.version, best->version) > 0)) {
+            best = &v;
+        }
+    }
+    return best;
+}
+
+QUrl PluginSources::officialCatalog() { return catalogUrl(QString::fromLatin1(kOfficialCatalogRepository)); }
+
+bool PluginSources::officialCatalogEnabled() {
+    return QSettings().value(QStringLiteral("plugins/officialCatalog"), true).toBool();
+}
+
+void PluginSources::setOfficialCatalogEnabled(bool enabled) {
+    QSettings().setValue(QStringLiteral("plugins/officialCatalog"), enabled);
 }
 
 QStringList PluginSources::catalogSources() {
@@ -233,90 +290,210 @@ QUrl PluginSources::catalogUrl(const QString& source) {
     if (repo.isEmpty()) {
         return {};
     }
-    const QUrl url = join(rawBase(), repo + QStringLiteral("/HEAD/catalog.json"));
+    const QUrl url = pagesUrl(repo);
     return allowed(url) ? url : QUrl();
 }
 
+void PluginSources::parseCatalog(const QByteArray& json, Catalog& c) {
+    static const QRegularExpression idPattern(QStringLiteral(R"(^[a-z0-9]+(?:[._-][a-z0-9]+)+$)"));
+    const QJsonObject o = QJsonDocument::fromJson(json).object();
+    if (o.value(QLatin1String("format")).toInt() != 1) {
+        c.error = tx("This is not a plugin catalog, or it needs a newer version.");
+        return;
+    }
+    c.name = o.value(QLatin1String("name")).toString(c.source);
+    const QString scope = c.official ? QString() : c.url.toString();
+    for (const QJsonValue& value : o.value(QLatin1String("plugins")).toArray()) {
+        const QJsonObject p = value.toObject();
+        CatalogPlugin plugin;
+        plugin.id = p.value(QLatin1String("id")).toString();
+        plugin.name = p.value(QLatin1String("name")).toString(plugin.id);
+        plugin.description = p.value(QLatin1String("description")).toString();
+        plugin.author = p.value(QLatin1String("author")).toString();
+        plugin.license = p.value(QLatin1String("license")).toString();
+        plugin.homepage = p.value(QLatin1String("homepage")).toString();
+        plugin.repository = parseRepository(p.value(QLatin1String("repository")).toString());
+        plugin.closedSource = p.value(QLatin1String("source")).toString() == QLatin1String("closed");
+        for (const QJsonValue& v : p.value(QLatin1String("versions")).toArray()) {
+            const QJsonObject vo = v.toObject();
+            CatalogVersion version;
+            version.version = vo.value(QLatin1String("version")).toString();
+            const QStringList api = vo.value(QLatin1String("api")).toString().split(u'.');
+            version.apiMajor = api.value(0).toInt();
+            version.apiMinor = api.value(1).toInt();
+            for (const QJsonValue& arch : vo.value(QLatin1String("architectures")).toArray()) {
+                version.architectures << arch.toString();
+            }
+            version.package = QUrl(vo.value(QLatin1String("url")).toString());
+            version.sha256 = vo.value(QLatin1String("sha256")).toString().toLower().toLatin1();
+            if (!version.version.isEmpty() && api.size() == 2 && allowed(version.package) && isSha256(version.sha256)) {
+                plugin.versions.push_back(version);
+            }
+        }
+        if (idPattern.match(plugin.id).hasMatch() && !plugin.versions.empty()) {
+            c.plugins.push_back(plugin);
+        }
+    }
+    for (const QJsonValue& value : o.value(QLatin1String("blocked")).toArray()) {
+        const QJsonObject b = value.toObject();
+        plugins::BlockedPlugin blocked;
+        blocked.id = b.value(QLatin1String("id")).toString();
+        blocked.version = b.value(QLatin1String("version")).toString();
+        blocked.sha256 = b.value(QLatin1String("sha256")).toString().toLower();
+        blocked.reason = b.value(QLatin1String("reason")).toString();
+        blocked.catalog = scope;
+        if (!blocked.id.isEmpty() || isSha256(blocked.sha256.toLatin1())) {
+            c.blocked.push_back(blocked);
+        }
+    }
+}
+
+namespace {
+
+/// Replaces the saved withdrawn versions of the catalogs that could be read; those of catalogs
+/// that could not be read stay, those of catalogs the user removed go.
+void saveBlocked(const std::vector<Catalog>& catalogs) {
+    std::vector<plugins::BlockedPlugin> kept;
+    QSet<QString> known{QString()}; // the official catalog
+    QSet<QString> read;
+    for (const Catalog& c : catalogs) {
+        const QString scope = c.official ? QString() : c.url.toString();
+        known.insert(scope);
+        if (c.error.isEmpty()) {
+            read.insert(scope);
+        }
+    }
+    for (const plugins::BlockedPlugin& b : plugins::PluginManager::blockedPlugins()) {
+        if (known.contains(b.catalog) && !read.contains(b.catalog)) {
+            kept.push_back(b);
+        }
+    }
+    for (const Catalog& c : catalogs) {
+        if (c.error.isEmpty()) {
+            kept.insert(kept.end(), c.blocked.begin(), c.blocked.end());
+        }
+    }
+    plugins::PluginManager::setBlockedPlugins(kept);
+}
+
+} // namespace
+
 void PluginSources::loadCatalogs(std::function<void(std::vector<Catalog>)> done) {
-    const QStringList sources = catalogSources();
-    auto results = std::make_shared<std::vector<Catalog>>(sources.size());
-    auto left = std::make_shared<int>(int(sources.size()));
+    std::vector<Catalog> wanted;
+    if (officialCatalogEnabled()) {
+        Catalog official;
+        official.official = true;
+        official.url = officialCatalog();
+        official.source = official.url.toString();
+        official.name = tx("Zenolith Plugins");
+        wanted.push_back(official);
+    }
+    for (const QString& source : catalogSources()) {
+        Catalog c;
+        c.source = source;
+        c.name = source;
+        c.url = catalogUrl(source);
+        if (c.url == officialCatalog()) {
+            continue; // already there
+        }
+        wanted.push_back(c);
+    }
+    auto results = std::make_shared<std::vector<Catalog>>(std::move(wanted));
+    auto left = std::make_shared<int>(int(results->size()));
     auto shared = std::make_shared<std::function<void(std::vector<Catalog>)>>(std::move(done));
-    if (sources.isEmpty()) {
+    if (results->empty()) {
         (*shared)({});
         return;
     }
-    for (qsizetype i = 0; i < sources.size(); ++i) {
-        Catalog& catalog = (*results)[size_t(i)];
-        catalog.source = sources[i];
-        catalog.name = sources[i];
-        const QUrl url = catalogUrl(sources[i]);
-        auto finish = [results, left, shared] {
-            if (--*left == 0) {
-                (*shared)(std::move(*results));
-            }
-        };
-        if (url.isEmpty()) {
+    auto finish = [results, left, shared] {
+        if (--*left == 0) {
+            saveBlocked(*results);
+            (*shared)(std::move(*results));
+        }
+    };
+    for (size_t i = 0; i < results->size(); ++i) {
+        Catalog& catalog = (*results)[i];
+        if (catalog.url.isEmpty()) {
             catalog.error = tx("This is not a catalog address.");
             finish();
             continue;
         }
-        whenFinished(get(url, kMaxJson, false), [results, i, finish](const QByteArray& body, const QString& error) {
-            Catalog& c = (*results)[size_t(i)];
-            const QJsonObject o = QJsonDocument::fromJson(body).object();
+        whenFinished(get(catalog.url, kMaxJson, false), [results, i, finish](const QByteArray& body, const QString& error) {
+            Catalog& c = (*results)[i];
             if (!error.isEmpty()) {
                 c.error = error;
-            } else if (o.value(QLatin1String("format")).toInt() != 1) {
-                c.error = tx("This is not a plugin catalog, or it needs a newer version.");
             } else {
-                c.name = o.value(QLatin1String("name")).toString(c.source);
-                for (const QJsonValue& value : o.value(QLatin1String("plugins")).toArray()) {
-                    const QJsonObject p = value.toObject();
-                    CatalogPlugin plugin;
-                    plugin.repository = parseRepository(p.value(QLatin1String("repository")).toString());
-                    plugin.id = p.value(QLatin1String("id")).toString();
-                    plugin.name = p.value(QLatin1String("name")).toString(plugin.id);
-                    plugin.description = p.value(QLatin1String("description")).toString();
-                    plugin.author = p.value(QLatin1String("author")).toString();
-                    plugin.license = p.value(QLatin1String("license")).toString();
-                    if (!plugin.repository.isEmpty() && !plugin.name.isEmpty()) {
-                        c.plugins.push_back(plugin);
-                    }
-                }
+                parseCatalog(body, c);
             }
             finish();
         });
     }
 }
 
-void PluginSources::checkUpdates(const plugins::PluginManager& manager,
-                                 std::function<void(std::map<QString, PluginRelease>)> done) {
-    std::vector<std::pair<QString, QString>> wanted; // id, installed version
-    std::vector<QString> repositories;
+void PluginSources::checkUpdates(const plugins::PluginManager& manager, std::function<void(PluginCheck)> done) {
+    struct Installed {
+        QString id, version, repository, catalog;
+    };
+    auto installed = std::make_shared<std::vector<Installed>>();
     for (const plugins::PluginRecord& record : manager.plugins()) {
-        if (!record.repository.isEmpty()) {
-            wanted.emplace_back(record.id, record.version);
-            repositories.push_back(record.repository);
+        if (!record.id.isEmpty() && !record.directory.isEmpty()) {
+            installed->push_back({record.id, record.version, record.repository, record.catalog});
         }
     }
-    auto found = std::make_shared<std::map<QString, PluginRelease>>();
-    auto left = std::make_shared<int>(int(wanted.size()));
-    auto shared = std::make_shared<std::function<void(std::map<QString, PluginRelease>)>>(std::move(done));
-    if (wanted.empty()) {
-        (*shared)({});
+    if (installed->empty()) {
+        done({});
         return;
     }
-    for (size_t i = 0; i < wanted.size(); ++i) {
-        latestRelease(repositories[i], [found, left, shared, id = wanted[i].first,
-                                        installed = wanted[i].second](std::optional<PluginRelease> release, const QString&) {
-            if (release && compareVersions(release->version, installed) > 0) {
-                found->emplace(id, *release);
+    // Withdrawn versions are judged with the records as they were loaded.
+    auto records = std::make_shared<std::vector<plugins::PluginRecord>>(manager.plugins());
+    auto shared = std::make_shared<std::function<void(PluginCheck)>>(std::move(done));
+    QPointer<PluginSources> self(this);
+    loadCatalogs([self, installed, records, shared](const std::vector<Catalog>& catalogs) {
+        auto check = std::make_shared<PluginCheck>();
+        for (const plugins::PluginRecord& record : *records) {
+            if (record.status != plugins::PluginRecord::Status::Blocked) {
+                if (const std::optional<QString> reason = plugins::PluginManager::blockReason(record)) {
+                    check->newlyBlocked.emplace_back(record.id, *reason);
+                }
             }
-            if (--*left == 0) {
-                (*shared)(std::move(*found));
+        }
+        std::vector<const Installed*> fromRepositories;
+        for (const Installed& plugin : *installed) {
+            if (!plugin.catalog.isEmpty()) {
+                for (const Catalog& catalog : catalogs) {
+                    if (catalog.url.toString() != plugin.catalog || !catalog.error.isEmpty()) {
+                        continue;
+                    }
+                    for (const CatalogPlugin& listed : catalog.plugins) {
+                        const CatalogVersion* newest = listed.id == plugin.id ? listed.newestUsable() : nullptr;
+                        if (newest && compareVersions(newest->version, plugin.version) > 0) {
+                            check->updates[plugin.id] = {newest->version,
+                                                         CatalogChoice{catalog.url, catalog.name, catalog.official, listed, *newest},
+                                                         std::nullopt};
+                        }
+                    }
+                }
+            } else if (!plugin.repository.isEmpty()) {
+                fromRepositories.push_back(&plugin);
             }
-        });
-    }
+        }
+        if (fromRepositories.empty() || !self) {
+            (*shared)(std::move(*check));
+            return;
+        }
+        auto left = std::make_shared<int>(int(fromRepositories.size()));
+        for (const Installed* plugin : fromRepositories) {
+            self->latestRelease(plugin->repository, [check, left, shared, id = plugin->id, version = plugin->version](
+                                                        std::optional<PluginRelease> release, const QString&) {
+                if (release && compareVersions(release->version, version) > 0) {
+                    check->updates[id] = {release->version, std::nullopt, *release};
+                }
+                if (--*left == 0) {
+                    (*shared)(std::move(*check));
+                }
+            });
+        }
+    });
 }
 
 } // namespace zen::ui

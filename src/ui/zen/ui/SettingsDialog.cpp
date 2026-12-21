@@ -20,6 +20,7 @@
 #include <QButtonGroup>
 #include <QConicalGradient>
 #include <QCheckBox>
+#include <QCryptographicHash>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDateTime>
@@ -845,8 +846,14 @@ QWidget* SettingsDialog::buildPluginsPage() {
             facts << record.license;
         }
         facts << (record.system ? tx("installed for all users") : tx("installed for you"));
-        if (!record.repository.isEmpty()) {
-            facts << tx("from github.com/%1").arg(record.repository);
+        if (!record.catalog.isEmpty()) {
+            facts << (QUrl(record.catalog) == PluginSources::officialCatalog() ? tx("from the official catalog")
+                                                                              : tx("from the catalog %1").arg(record.catalog));
+        } else if (!record.repository.isEmpty()) {
+            facts << tx("from github.com/%1 (not reviewed)").arg(record.repository);
+        }
+        if (record.closedSource) {
+            facts << tx("source code not public");
         }
         addLine(facts.join(QStringLiteral(" · ")), true);
         if (!record.description.isEmpty()) {
@@ -858,7 +865,7 @@ QWidget* SettingsDialog::buildPluginsPage() {
         if (!record.error.isEmpty()) {
             QLabel* error = addLine(record.error, false, QStringLiteral("pluginError"));
             if (record.status == PluginRecord::Status::Failed || record.status == PluginRecord::Status::Incompatible ||
-                record.status == PluginRecord::Status::DisabledAfterCrash) {
+                record.status == PluginRecord::Status::DisabledAfterCrash || record.status == PluginRecord::Status::Blocked) {
                 error->setStyleSheet(QStringLiteral("color: %1;").arg(danger));
             }
         }
@@ -883,7 +890,9 @@ QWidget* SettingsDialog::buildPluginsPage() {
         if (record.status != PluginRecord::Status::Off) {
             auto* enabled = new QCheckBox(tx("Turned on"), card);
             enabled->setObjectName(QStringLiteral("pluginEnabled"));
-            enabled->setChecked(PluginManager::isEnabled(record.id) && !PluginManager::crashed(record.id));
+            enabled->setChecked(PluginManager::isEnabled(record.id) && !PluginManager::crashed(record.id) &&
+                                record.status != PluginRecord::Status::Blocked);
+            enabled->setEnabled(record.status != PluginRecord::Status::Blocked);
             const QString id = record.id;
             connect(enabled, &QCheckBox::toggled, this, [id, restart](bool on) {
                 PluginManager::setEnabled(id, on);
@@ -897,15 +906,20 @@ QWidget* SettingsDialog::buildPluginsPage() {
             auto* button = new QPushButton(tx("Update to %1").arg(update->second.version), card);
             button->setObjectName(QStringLiteral("pluginUpdate"));
             button->setProperty("primary", true);
-            const QString repository = update->second.repository;
-            connect(button, &QPushButton::clicked, this, [this, repository, button] {
+            const PluginUpdate pluginUpdate = update->second;
+            connect(button, &QPushButton::clicked, this, [this, pluginUpdate, button] {
                 button->setEnabled(false);
                 QPointer<QPushButton> guard(button);
-                installFromRepository(repository, [guard](bool ok) {
+                auto done = [guard](bool ok) {
                     if (guard && !ok) {
                         guard->setEnabled(true);
                     }
-                });
+                };
+                if (pluginUpdate.fromCatalog) {
+                    installFromCatalog(*pluginUpdate.fromCatalog, done);
+                } else if (pluginUpdate.fromRepository) {
+                    installFromRepository(pluginUpdate.fromRepository->repository, done);
+                }
             });
             actions->addWidget(button);
         }
@@ -965,7 +979,12 @@ QWidget* SettingsDialog::buildPluginsPage() {
         fromRepository->setObjectName(QStringLiteral("installFromRepository"));
         connect(fromRepository, &QPushButton::clicked, this, [this] {
             PluginRepositoryDialog dialog(*m_hooks.pluginSources, this);
-            if (dialog.exec() == QDialog::Accepted) {
+            if (dialog.exec() != QDialog::Accepted) {
+                return;
+            }
+            if (dialog.catalogChoice()) {
+                installFromCatalog(*dialog.catalogChoice());
+            } else {
                 installFromRepository(dialog.repository());
             }
         });
@@ -983,15 +1002,23 @@ QWidget* SettingsDialog::buildPluginsPage() {
     return page;
 }
 
-bool SettingsDialog::installPlugin(const QString& file, const QString& repository) {
+bool SettingsDialog::installPlugin(const QString& file, const PluginOrigin& origin) {
     const plugins::PackageInfo info = plugins::inspectPackage(file);
     if (!info.error.isEmpty()) {
         showError(this, tx("The plugin could not be installed"), info.error);
         return false;
     }
+    if (origin.catalog && (info.id != origin.catalog->plugin.id || info.version != origin.catalog->version.version)) {
+        showError(this, tx("The plugin could not be installed"),
+                  tx("The downloaded plugin is %1 %2, but the catalog lists %3 %4.")
+                      .arg(info.id, info.version, origin.catalog->plugin.id, origin.catalog->version.version));
+        return false;
+    }
     const QString root = plugins::PluginManager::userDirectory();
     const QString folder = QDir(root).filePath(info.id);
-    if (!repository.isEmpty()) {
+    const QString program = QString::fromUtf8(build::kProjectName);
+    const bool replaces = QFileInfo::exists(folder);
+    if (origin.catalog || !origin.repository.isEmpty()) {
         QStringList facts{info.name + u' ' + info.version};
         if (!info.author.isEmpty()) {
             facts << tx("by %1").arg(info.author);
@@ -999,18 +1026,40 @@ bool SettingsDialog::installPlugin(const QString& file, const QString& repositor
         if (!info.license.isEmpty()) {
             facts << info.license;
         }
-        const QString text =
-            tx("Install %1 from github.com/%2?").arg(facts.join(QStringLiteral(" · ")), repository) + QStringLiteral("\n\n") +
-            tx("Plugins run inside %1 with your rights: only install plugins from sources you trust.")
-                .arg(QString::fromUtf8(build::kProjectName));
-        if (showMessage(this, tx("Install Plugin"), text, {tx("Install"), tx("Cancel")}, 1) != 0) {
+        const QString plugin = facts.join(QStringLiteral(" · "));
+        QStringList text;
+        if (origin.catalog && origin.catalog->official) {
+            text << tx("Install %1 from the official catalog?").arg(plugin);
+            text << (origin.catalog->plugin.closedSource
+                         ? tx("The maintainers of %1 reviewed this version. Its source code is not public, so only the plugin itself could be checked, which cannot rule out every problem.").arg(program)
+                         : tx("The maintainers of %1 reviewed this version and its source code.").arg(program));
+        } else if (origin.catalog) {
+            text << tx("Install %1 from the catalog %2?").arg(plugin, origin.catalog->catalogName);
+            text << tx("The maintainers of %1 do not review this catalog: only install plugins from sources you trust.").arg(program);
+            if (origin.catalog->plugin.closedSource) {
+                text << tx("Its source code is not public.");
+            }
+        } else {
+            text << tx("Install %1 from github.com/%2?").arg(plugin, origin.repository);
+            text << tx("Nobody has reviewed this plugin, and its later releases are offered as updates without a review either: only install plugins from sources you trust.");
+        }
+        text << tx("Plugins run inside %1 with your rights.").arg(program);
+        if (replaces) {
+            text << tx("It replaces the installed version.");
+        }
+        if (showMessage(this, tx("Install Plugin"), text.join(QStringLiteral("\n\n")), {tx("Install"), tx("Cancel")}, 1) != 0) {
             return false;
         }
-    } else if (QFileInfo::exists(folder) &&
-        showMessage(this, tx("Install Plugin"),
-                    tx("The plugin %1 is already installed. Replace it with version %2?").arg(info.name, info.version),
-                    {tx("Replace"), tx("Cancel")}, 1) != 0) {
+    } else if (replaces &&
+               showMessage(this, tx("Install Plugin"),
+                           tx("The plugin %1 is already installed. Replace it with version %2?").arg(info.name, info.version),
+                           {tx("Replace"), tx("Cancel")}, 1) != 0) {
         return false;
+    }
+    QFile packed(file);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (packed.open(QIODevice::ReadOnly)) {
+        hash.addData(&packed);
     }
     QDir().mkpath(root);
     QString error;
@@ -1018,9 +1067,12 @@ bool SettingsDialog::installPlugin(const QString& file, const QString& repositor
         showError(this, tx("The plugin could not be installed"), error);
         return false;
     }
-    if (!repository.isEmpty()) {
-        plugins::writeSource(folder, repository);
-    }
+    plugins::PluginSource source;
+    source.repository = origin.catalog ? origin.catalog->plugin.repository : origin.repository;
+    source.catalog = origin.catalog ? origin.catalog->catalog.toString() : QString();
+    source.sha256 = QString::fromLatin1(hash.result().toHex());
+    source.closedSource = origin.catalog && origin.catalog->plugin.closedSource;
+    plugins::writeSource(folder, source);
     plugins::PluginManager::setEnabled(info.id, true);
     if (m_pluginsRestartNote) {
         m_pluginsRestartNote->setVisible(true);
@@ -1028,11 +1080,16 @@ bool SettingsDialog::installPlugin(const QString& file, const QString& repositor
     return true;
 }
 
+void SettingsDialog::setPluginsBusy(const QString& text) {
+    if (m_pluginsBusy) {
+        m_pluginsBusy->setText(text);
+        m_pluginsBusy->setVisible(!text.isEmpty());
+    }
+}
+
 void SettingsDialog::installFromRepository(const QString& repository, std::function<void(bool)> done) {
     auto finish = [this, done](bool ok) {
-        if (m_pluginsBusy) {
-            m_pluginsBusy->setVisible(false);
-        }
+        setPluginsBusy({});
         if (done) {
             done(ok);
         }
@@ -1041,10 +1098,7 @@ void SettingsDialog::installFromRepository(const QString& repository, std::funct
         finish(false);
         return;
     }
-    if (m_pluginsBusy) {
-        m_pluginsBusy->setText(tx("Downloading the plugin from %1…").arg(repository));
-        m_pluginsBusy->setVisible(true);
-    }
+    setPluginsBusy(tx("Downloading the plugin from %1…").arg(repository));
     QPointer<SettingsDialog> self(this);
     PluginSources* sources = m_hooks.pluginSources;
     sources->latestRelease(repository, [self, sources, finish](std::optional<PluginRelease> release, const QString& error) {
@@ -1058,7 +1112,7 @@ void SettingsDialog::installFromRepository(const QString& repository, std::funct
         }
         auto dir = std::make_shared<QTemporaryDir>();
         const QString file = dir->filePath(release->assetName);
-        sources->download(*release, file, [self, dir, file, repo = release->repository, finish](const QString& downloadError) {
+        sources->download(*release, file, [self, dir, file, repo = release->repository, finish](const QString& downloadError, const QByteArray&) {
             if (!self) {
                 return;
             }
@@ -1067,9 +1121,38 @@ void SettingsDialog::installFromRepository(const QString& repository, std::funct
                 finish(false);
                 return;
             }
-            finish(self->installPlugin(file, repo));
+            finish(self->installPlugin(file, PluginOrigin{repo, std::nullopt}));
         });
     });
+}
+
+void SettingsDialog::installFromCatalog(const CatalogChoice& choice, std::function<void(bool)> done) {
+    auto finish = [this, done](bool ok) {
+        setPluginsBusy({});
+        if (done) {
+            done(ok);
+        }
+    };
+    if (!m_hooks.pluginSources) {
+        finish(false);
+        return;
+    }
+    setPluginsBusy(tx("Downloading %1 %2…").arg(choice.plugin.name, choice.version.version));
+    QPointer<SettingsDialog> self(this);
+    auto dir = std::make_shared<QTemporaryDir>();
+    const QString file = dir->filePath(choice.plugin.id + QStringLiteral(".zenplugin"));
+    m_hooks.pluginSources->download(choice.version.package, choice.version.sha256, file,
+                                    [self, dir, file, choice, finish](const QString& error) {
+                                        if (!self) {
+                                            return;
+                                        }
+                                        if (!error.isEmpty()) {
+                                            showError(self, tx("The plugin could not be installed"), error);
+                                            finish(false);
+                                            return;
+                                        }
+                                        finish(self->installPlugin(file, PluginOrigin{{}, choice}));
+                                    });
 }
 
 // --- Color management --------------------------------------------------------------------------

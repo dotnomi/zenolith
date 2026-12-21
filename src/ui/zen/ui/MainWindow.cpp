@@ -746,24 +746,46 @@ void MainWindow::checkPluginUpdates(bool manual) {
     }
     m_pluginUpdateCheck = true;
     QPointer<MainWindow> self(this);
-    m_pluginSources->checkUpdates(*m_plugins, [self, manual](std::map<QString, PluginRelease> updates) {
+    m_pluginSources->checkUpdates(*m_plugins, [self, manual](PluginCheck check) {
         if (!self) {
             return;
         }
         self->m_pluginUpdateCheck = false;
-        self->m_pluginUpdates = std::move(updates);
+        self->m_pluginUpdates = std::move(check.updates);
+        auto nameOf = [&self](const QString& id) {
+            for (const plugins::PluginRecord& record : self->m_plugins->plugins()) {
+                if (record.id == id) {
+                    return record.name;
+                }
+            }
+            return id;
+        };
+        // A withdrawn plugin is not loaded at the next start; say so right away, every time.
+        if (!check.newlyBlocked.empty()) {
+            QStringList lines;
+            for (const auto& [id, reason] : check.newlyBlocked) {
+                lines << tx("%1: %2").arg(nameOf(id), reason);
+            }
+            if (showMessage(self, tx("Plugin Withdrawn"),
+                            tx("A catalog withdrew plugins you have installed. They are no longer loaded from the next start; restart %1 to stop them now.\n\n%2")
+                                .arg(QString::fromUtf8(build::kProjectName), lines.join(u'\n')),
+                            {tx("Open Settings"), tx("Close")}, 0) == 0) {
+                self->showSettings(7);
+            }
+            return;
+        }
         // A notice once per version, unless the user asked or is busy with a dialog.
         QSettings settings;
         QStringList names;
-        for (const auto& [id, release] : self->m_pluginUpdates) {
+        for (const auto& [id, update] : self->m_pluginUpdates) {
             const QString key = QStringLiteral("plugins/notifiedUpdates/%1").arg(id);
-            if (settings.value(key).toString() == release.version) {
+            if (settings.value(key).toString() == update.version) {
                 continue;
             }
-            settings.setValue(key, release.version);
+            settings.setValue(key, update.version);
             for (const plugins::PluginRecord& record : self->m_plugins->plugins()) {
                 if (record.id == id) {
-                    names << tx("%1 %2 (you have %3)").arg(record.name, release.version, record.version);
+                    names << tx("%1 %2 (you have %3)").arg(record.name, update.version, record.version);
                 }
             }
         }

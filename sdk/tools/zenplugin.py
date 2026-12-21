@@ -3,12 +3,15 @@
 """Packs a plugin folder into a .zenplugin file that Zenolith can install.
 
     zenplugin.py pack <folder> [-o <file>.zenplugin]
-    zenplugin.py check <file>.zenplugin
+    zenplugin.py check <file>.zenplugin [--json]
+
+check --json prints what a catalog entry needs (id, version, api, architectures, sha256, …).
 
 The folder holds manifest.json, lib/<architecture>/<library> (one or more architectures) and
 optionally translations/, icons/, README and LICENSE files. Nothing else is packed.
 """
 import argparse
+import hashlib
 import json
 import pathlib
 import re
@@ -69,7 +72,7 @@ def pack(folder, output):
     print(f"{output}: {manifest['id']} {manifest['version']} for {', '.join(architectures)}")
 
 
-def check(file):
+def check(file, as_json=False):
     with zipfile.ZipFile(file) as archive:
         names = archive.namelist()
         if "manifest.json" not in names:
@@ -79,6 +82,13 @@ def check(file):
                 fail(f"{name}: path not allowed")
         manifest = json.loads(archive.read("manifest.json"))
         architectures = check_manifest(manifest, names)
+    if as_json:
+        info = {key: manifest.get(key, "") for key in
+                ("id", "name", "version", "api", "library", "author", "license", "homepage", "description")}
+        info["architectures"] = architectures
+        info["sha256"] = hashlib.sha256(pathlib.Path(file).read_bytes()).hexdigest()
+        print(json.dumps(info, indent=2, ensure_ascii=False))
+        return
     print(f"{file}: {manifest['id']} {manifest['version']} for {', '.join(architectures)}")
 
 
@@ -90,11 +100,12 @@ def main():
     p.add_argument("-o", "--output")
     c = sub.add_parser("check", help="check a .zenplugin file")
     c.add_argument("file")
+    c.add_argument("--json", action="store_true", help="print the facts as JSON")
     args = parser.parse_args()
     if args.command == "pack":
         pack(args.folder, args.output)
     else:
-        check(args.file)
+        check(args.file, args.json)
 
 
 if __name__ == "__main__":

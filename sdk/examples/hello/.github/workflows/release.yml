@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Builds the plugin for x86_64 and aarch64 when a tag v<version> is pushed and attaches
 # <id>-<version>.zenplugin and its .sha256 to the release, which is what Zenolith's
-# "Install from Repository…" and its update check look for.
+# "Install from Repository…", its update check and the catalog's update bot look for.
+# It also attests where the package was built (GitHub artifact attestation): the official catalog
+# checks with `gh attestation verify` that a package was built from this repository by this
+# workflow. That works for public repositories; for private ones it needs GitHub Enterprise.
 name: Release
 
 on:
@@ -42,6 +45,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write     # for the attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -74,6 +79,10 @@ jobs:
           python3 .zenolith/sdk/tools/zenplugin.py pack package -o "$file"
           sha256sum "$file" > "$file.sha256"
           echo "FILE=$file" >> "$GITHUB_ENV"
+      - name: Attest where it was built
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ env.FILE }}
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

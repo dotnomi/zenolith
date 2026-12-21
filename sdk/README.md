@@ -165,23 +165,38 @@ A plugin that should be installable from its repository follows the layout of
 [`examples/hello/`](examples/hello/) (`manifest.json`, `CMakeLists.txt`, `src/`, optional
 `translations/` and `icons/`, `LICENSE`) and keeps its
 [release workflow](examples/hello/.github/workflows/release.yml). Pushing a tag `v<version>`
-that matches the version in `manifest.json` builds the plugin for x86_64 and aarch64 and attaches
-two files to the GitHub release:
+that matches the version in `manifest.json` builds the plugin for x86_64 and aarch64, attaches
+two files to the GitHub release and attests that the package was built there
+([artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)):
 
 - `<id>-<version>.zenplugin`
 - `<id>-<version>.zenplugin.sha256` (the output of `sha256sum`)
 
-Zenolith reads the newest release through the GitHub API, downloads both, installs the package only
-if the checksum matches, and writes `source.json` into the plugin folder. With the update check of
-Zenolith turned on, it looks for newer releases of these plugins too and offers them in
-Settings → Plugins. The checksum protects against broken downloads, not against a repository
-that was taken over: trust the repository, as you would trust any program you install.
+Typed in as `owner/name` under **Install from Repository…**, Zenolith reads the newest release
+through the GitHub API, downloads both, installs the package only if the checksum matches, and
+writes `source.json` into the plugin folder. With the update check of Zenolith turned on, it
+offers newer releases of such plugins in Settings → Plugins. Nobody reviews these: the checksum
+protects against broken downloads, not against a repository that was taken over. Catalogs are
+the reviewed way.
 
 ## Catalogs
 
-A catalog lists plugin repositories so that users can pick them in **Install from Repository…**.
-It is a file `catalog.json`, either at the top of a GitHub repository (added as `owner/name`) or
-at any https address:
+A catalog lists plugins with every version it approved. Users pick them in **Install from
+Repository…**, and a plugin installed from a catalog is only ever updated to versions that same
+catalog lists: a release that nobody approved, for example from a stolen account, reaches no one.
+
+**The official catalog** is
+[github.com/dotnomi/zenolith-plugin-catalog](https://github.com/dotnomi/zenolith-plugin-catalog).
+Zenolith uses it from the start (users can turn it off). To be listed, open a pull request there;
+its README explains the review. Plugins whose source code is not public can be listed too: the
+maintainers then review the packages themselves, and Zenolith tells users that the source code is
+not public.
+
+**Other catalogs** can be added by users, as `owner/name` (the `catalog.json` that repository
+publishes on GitHub Pages, `https://owner.github.io/name/catalog.json`) or as any https address.
+Forking the official catalog's repository gives the same checks and update bot.
+
+A catalog is one file, `catalog.json`:
 
 ```json
 {
@@ -189,19 +204,40 @@ at any https address:
   "name": "My Plugins",
   "plugins": [
     {
-      "repository": "example/hello",
       "id": "org.example.hello",
       "name": "Hello",
       "description": "Shows how a plugin adds an adjustment and a command.",
       "author": "Example Author",
-      "license": "MIT"
+      "license": "MIT",
+      "homepage": "https://example.org/hello",
+      "repository": "example/hello",
+      "source": "open",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": "1.0",
+          "architectures": ["x86_64", "aarch64"],
+          "url": "https://github.com/example/hello/releases/download/v1.0.0/org.example.hello-1.0.0.zenplugin",
+          "sha256": "…"
+        }
+      ]
     }
+  ],
+  "blocked": [
+    { "id": "org.example.bad", "version": "2.0.1", "reason": "Sends files away." },
+    { "sha256": "…", "reason": "A damaged package." }
   ]
 }
 ```
 
-`repository` and `name` are required. Zenolith adds no catalog on its own: users add the ones
-they trust.
+- `id`, `name` and at least one version with `version`, `api`, `architectures`, an https `url`
+  and its `sha256` are required. `zenplugin.py check --json <file>` prints these facts of a
+  package. Zenolith installs the newest version that runs on the computer and checks that the
+  package has that ID, version and checksum.
+- `source` is `open` or `closed` (the source code is not public).
+- `blocked` withdraws versions: by `id` (every version, or the one `version`) or by the `sha256`
+  of a package. Zenolith stops loading them from its next start and tells the user once. A catalog
+  only withdraws plugins installed from it; the official catalog withdraws any.
 
 ## Rules
 

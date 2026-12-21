@@ -46,8 +46,8 @@ public:
         const plugins::PluginManager* plugins = nullptr;
         /// Repositories and catalogs of plugins (may be null: install from file only).
         PluginSources* pluginSources = nullptr;
-        /// Newer releases of installed plugins, by plugin ID (from the update check).
-        std::map<QString, PluginRelease> pluginUpdates;
+        /// Newer versions of installed plugins, by plugin ID (from the update check).
+        std::map<QString, PluginUpdate> pluginUpdates;
         /// Pages of plugins, after Zenolith's own.
         struct Page {
             QString id;
@@ -64,14 +64,21 @@ public:
     /// Select a page (0 = User Interface … 6 = Updates, 7 = Plugins, 8 = Diagnostics).
     void setPage(int index);
     [[nodiscard]] int pageCount() const;
-    /// Installs a .zenplugin into the user's plugin folder (asks before replacing one). For the
+    /// Where a package to install comes from: a file (both empty), a repository or a catalog.
+    struct PluginOrigin {
+        QString repository; ///< "owner/name"
+        std::optional<CatalogChoice> catalog;
+    };
+    /// Installs a .zenplugin into the user's plugin folder. From a file it asks only before
+    /// replacing a plugin; from a repository or catalog it always asks first, naming where the
+    /// plugin comes from and whether anybody reviewed it, and remembers that for updates. For the
     /// "Install Plugin…" button and tests.
-    /// With `repository` ("owner/name"), it always asks first, naming where the plugin comes from,
-    /// and remembers the repository for updates.
-    bool installPlugin(const QString& file, const QString& repository = {});
+    bool installPlugin(const QString& file, const PluginOrigin& origin = {});
     /// Downloads the newest release of `repository` and installs it (asks first). `done` gets
     /// whether it was installed.
     void installFromRepository(const QString& repository, std::function<void(bool)> done = {});
+    /// Downloads the version picked from a catalog and installs it (asks first).
+    void installFromCatalog(const CatalogChoice& choice, std::function<void(bool)> done = {});
     /// Text of the diagnostics page (for "Copy to Clipboard").
     [[nodiscard]] QString diagnosticsText() const;
 
@@ -84,6 +91,7 @@ private:
     QWidget* buildPluginsPage();
     QWidget* m_pluginsRestartNote = nullptr;
     QLabel* m_pluginsBusy = nullptr;
+    void setPluginsBusy(const QString& text);
     QWidget* buildColorPage();
     QWidget* buildUpdatesPage();
     QWidget* buildDiagnosticsPage();

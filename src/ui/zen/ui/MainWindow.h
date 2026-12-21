@@ -279,7 +279,7 @@ private:
     QTimer* m_autosaveTimer = nullptr;
     Updater* m_updater = nullptr;
     PluginSources* m_pluginSources = nullptr;
-    std::map<QString, PluginRelease> m_pluginUpdates;
+    std::map<QString, PluginUpdate> m_pluginUpdates;
     bool m_pluginUpdateCheck = false;
     const plugins::PluginManager* m_plugins = nullptr;
     QTimer* m_updateTimer = nullptr;

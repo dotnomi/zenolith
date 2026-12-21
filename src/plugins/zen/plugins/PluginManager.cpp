@@ -9,11 +9,12 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QSaveFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
@@ -39,6 +40,7 @@ constexpr const char* kSettingsCrashed = "plugins/crashed";
 constexpr const char* kSettingsNotified = "plugins/notified";
 /// The plugin whose zen_plugin_init is running: still set at the next start = it crashed there.
 constexpr const char* kSettingsStarting = "plugins/starting";
+constexpr const char* kSettingsBlocked = "plugins/blocked";
 
 // --- Functions of Zenolith for plugins (behind libzenolith-plugin) --------------------------------
 
@@ -223,24 +225,49 @@ QString statusText(PluginRecord::Status status) {
         return tx("Failed");
     case PluginRecord::Status::Incompatible:
         return tx("Incompatible");
+    case PluginRecord::Status::Blocked:
+        return tx("Blocked");
     }
     return {};
 }
 
-QString readSource(const QString& directory) {
+PluginSource readSource(const QString& directory) {
     QFile file(directory + QStringLiteral("/source.json"));
     if (!file.open(QIODevice::ReadOnly) || file.size() > 4096) {
         return {};
     }
-    const QString repository = QJsonDocument::fromJson(file.readAll()).object().value(QLatin1String("repository")).toString();
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"));
-    return pattern.match(repository).hasMatch() ? repository : QString();
+    const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
+    static const QRegularExpression repositoryPattern(QStringLiteral("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"));
+    static const QRegularExpression sumPattern(QStringLiteral("^[0-9a-f]{64}$"));
+    PluginSource source;
+    source.repository = o.value(QLatin1String("repository")).toString();
+    if (!repositoryPattern.match(source.repository).hasMatch()) {
+        source.repository.clear();
+    }
+    source.catalog = o.value(QLatin1String("catalog")).toString();
+    source.sha256 = o.value(QLatin1String("sha256")).toString();
+    if (!sumPattern.match(source.sha256).hasMatch()) {
+        source.sha256.clear();
+    }
+    source.closedSource = o.value(QLatin1String("closed_source")).toBool();
+    return source;
 }
 
-bool writeSource(const QString& directory, const QString& repository) {
+bool writeSource(const QString& directory, const PluginSource& source) {
     QSaveFile file(directory + QStringLiteral("/source.json"));
     QJsonObject o;
-    o.insert(QStringLiteral("repository"), repository);
+    if (!source.repository.isEmpty()) {
+        o.insert(QStringLiteral("repository"), source.repository);
+    }
+    if (!source.catalog.isEmpty()) {
+        o.insert(QStringLiteral("catalog"), source.catalog);
+    }
+    if (!source.sha256.isEmpty()) {
+        o.insert(QStringLiteral("sha256"), source.sha256);
+    }
+    if (source.closedSource) {
+        o.insert(QStringLiteral("closed_source"), true);
+    }
     return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(o).toJson()) > 0 && file.commit();
 }
 
@@ -279,6 +306,53 @@ void PluginManager::setEnabled(const QString& id, bool enabled) {
         setSettingsList(kSettingsCrashed, crashedIds);
     }
     setSettingsList(kSettingsDisabled, disabled);
+}
+
+std::vector<BlockedPlugin> PluginManager::blockedPlugins() {
+    std::vector<BlockedPlugin> blocked;
+    const QJsonArray list = QJsonDocument::fromJson(QSettings().value(QLatin1String(kSettingsBlocked)).toByteArray()).array();
+    for (const QJsonValue& value : list) {
+        const QJsonObject o = value.toObject();
+        BlockedPlugin b;
+        b.id = o.value(QLatin1String("id")).toString();
+        b.version = o.value(QLatin1String("version")).toString();
+        b.sha256 = o.value(QLatin1String("sha256")).toString().toLower();
+        b.reason = o.value(QLatin1String("reason")).toString();
+        b.catalog = o.value(QLatin1String("catalog")).toString();
+        if (!b.id.isEmpty() || !b.sha256.isEmpty()) {
+            blocked.push_back(b);
+        }
+    }
+    return blocked;
+}
+
+void PluginManager::setBlockedPlugins(const std::vector<BlockedPlugin>& blocked) {
+    QJsonArray list;
+    for (const BlockedPlugin& b : blocked) {
+        QJsonObject o;
+        o.insert(QStringLiteral("id"), b.id);
+        o.insert(QStringLiteral("version"), b.version);
+        o.insert(QStringLiteral("sha256"), b.sha256);
+        o.insert(QStringLiteral("reason"), b.reason);
+        o.insert(QStringLiteral("catalog"), b.catalog);
+        list.append(o);
+    }
+    QSettings().setValue(QLatin1String(kSettingsBlocked), QJsonDocument(list).toJson(QJsonDocument::Compact));
+}
+
+std::optional<QString> PluginManager::blockReason(const PluginRecord& record) {
+    for (const BlockedPlugin& b : blockedPlugins()) {
+        if (!b.catalog.isEmpty() && b.catalog != record.catalog) {
+            continue; // another catalog only speaks for its own plugins
+        }
+        const bool byPackage = !b.sha256.isEmpty() && b.sha256 == record.packageSha256;
+        const bool byVersion = !b.id.isEmpty() && b.id == record.id && (b.version.isEmpty() || b.version == record.version);
+        if (byPackage || byVersion) {
+            const QString general = tx("A catalog withdrew this version of the plugin.");
+            return b.reason.isEmpty() ? general : general + u' ' + tx("Reason: %1").arg(b.reason);
+        }
+    }
+    return std::nullopt;
 }
 
 bool PluginManager::crashed(const QString& id) { return settingsList(kSettingsCrashed).contains(id); }
@@ -396,7 +470,11 @@ void PluginManager::discover() {
             record.license = m.value(QLatin1String("license")).toString();
             record.homepage = m.value(QLatin1String("homepage")).toString();
             record.description = m.value(QLatin1String("description")).toString();
-            record.repository = readSource(record.directory);
+            const PluginSource source = readSource(record.directory);
+            record.repository = source.repository;
+            record.catalog = source.catalog;
+            record.packageSha256 = source.sha256;
+            record.closedSource = source.closedSource;
             record.apiMajor = apiVersion[0].toInt();
             record.apiMinor = apiVersion[1].toInt();
             if (!idPattern().match(record.id).hasMatch() || library.contains(u'/')) {
@@ -503,6 +581,11 @@ void PluginManager::load(PluginRecord& record, Loaded& loaded) {
     if (!m_options.enabled) {
         record.status = PluginRecord::Status::Off;
         record.error = tx("%1 was started without plugins (--no-plugins).").arg(programName());
+        return;
+    }
+    if (const std::optional<QString> reason = blockReason(record)) {
+        record.status = PluginRecord::Status::Blocked;
+        record.error = *reason;
         return;
     }
     if (crashed(record.id)) {

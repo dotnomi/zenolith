@@ -67,8 +67,9 @@ with the current nightly build:
 - **Undo anything** in the history panel, and get your unsaved images back after a crash. If
   Zenolith crashes, it offers a prefilled bug report.
 - **Add plugins** with new effects, file formats, tools, commands, windows and settings, installed
-  from a file or straight from a plugin's GitHub repository, with updates. Writing your own starts
-  in the [plugin SDK](sdk/).
+  from the reviewed [plugin catalog](https://github.com/dotnomi/zenolith-plugin-catalog), from a
+  file or from a plugin's GitHub repository, with updates. Writing your own starts in the
+  [plugin SDK](sdk/).
 - **Feel at home on Linux:** light and dark theme, accent colors, thumbnails for `.pdn` files in the
   file manager, drag and drop, printing, scanning, HiDPI screens, English and German.
 

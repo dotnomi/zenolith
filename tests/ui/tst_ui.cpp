@@ -227,20 +227,60 @@ QMenu* menuNamed(QWidget* parent, const QString& name) {
 struct FakeGitHub {
     QTemporaryDir dir;
     QByteArray oldApi = qgetenv("ZEN_PLUGIN_GITHUB_API");
-    QByteArray oldRaw = qgetenv("ZEN_PLUGIN_RAW_URL");
+    QByteArray oldPages = qgetenv("ZEN_PLUGIN_PAGES_URL");
     FakeGitHub() {
         qputenv("ZEN_PLUGIN_GITHUB_API", QUrl::fromLocalFile(dir.filePath(QStringLiteral("api"))).toString().toUtf8());
-        qputenv("ZEN_PLUGIN_RAW_URL", QUrl::fromLocalFile(dir.filePath(QStringLiteral("raw"))).toString().toUtf8());
+        qputenv("ZEN_PLUGIN_PAGES_URL", QUrl::fromLocalFile(dir.filePath(QStringLiteral("pages"))).toString().toUtf8());
+        setOfficial({});
     }
     ~FakeGitHub() {
         qputenv("ZEN_PLUGIN_GITHUB_API", oldApi);
-        qputenv("ZEN_PLUGIN_RAW_URL", oldRaw);
+        qputenv("ZEN_PLUGIN_PAGES_URL", oldPages);
     }
     static void write(const QString& path, const QByteArray& data) {
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(data);
+    }
+    /// Writes catalog.json of "owner/name" (published like GitHub Pages).
+    void setCatalog(const QString& repository, const QString& name, const QJsonArray& plugins,
+                    const QJsonArray& blocked = {}) {
+        write(dir.filePath(QStringLiteral("pages/%1/catalog.json").arg(repository)),
+              QJsonDocument(QJsonObject{{QStringLiteral("format"), 1},
+                                        {QStringLiteral("name"), name},
+                                        {QStringLiteral("plugins"), plugins},
+                                        {QStringLiteral("blocked"), blocked}})
+                  .toJson());
+    }
+    void setOfficial(const QJsonArray& plugins, const QJsonArray& blocked = {}) {
+        setCatalog(QStringLiteral("dotnomi/zenolith-plugin-catalog"), QStringLiteral("Zenolith Plugins"), plugins, blocked);
+    }
+    QString packagePath(const QString& version) const {
+        return dir.filePath(QStringLiteral("dl/v%1/org.example.hello-%1.zenplugin").arg(version));
+    }
+    /// A catalog entry of a version published before (`sha256` replaces its checksum).
+    QJsonObject catalogVersion(const QString& version, const QString& architecture = zen::plugins::hostArchitecture(),
+                               const QString& sha256 = {}) const {
+        QFile packed(packagePath(version));
+        const QByteArray sum = packed.open(QIODevice::ReadOnly)
+                                   ? QCryptographicHash::hash(packed.readAll(), QCryptographicHash::Sha256).toHex()
+                                   : QByteArray();
+        return {{QStringLiteral("version"), version},
+                {QStringLiteral("api"), QStringLiteral("1.0")},
+                {QStringLiteral("architectures"), QJsonArray{architecture}},
+                {QStringLiteral("url"), QUrl::fromLocalFile(packagePath(version)).toString()},
+                {QStringLiteral("sha256"), sha256.isEmpty() ? QString::fromLatin1(sum) : sha256}};
+    }
+    static QJsonObject catalogPlugin(const QJsonArray& versions, bool closed = false) {
+        return {{QStringLiteral("id"), QStringLiteral("org.example.hello")},
+                {QStringLiteral("name"), QStringLiteral("Hello")},
+                {QStringLiteral("description"), QStringLiteral("Says hello.")},
+                {QStringLiteral("author"), QStringLiteral("Example Author")},
+                {QStringLiteral("license"), QStringLiteral("MIT")},
+                {QStringLiteral("repository"), QStringLiteral("example/hello")},
+                {QStringLiteral("source"), closed ? QStringLiteral("closed") : QStringLiteral("open")},
+                {QStringLiteral("versions"), versions}};
     }
     /// Publishes the example as release v<version> of example/hello. `badSum`: a wrong checksum.
     bool publish(const QString& version, bool badSum = false) {
@@ -258,7 +298,7 @@ struct FakeGitHub {
         m.insert(QStringLiteral("version"), version);
         write(folder + QStringLiteral("/manifest.json"), QJsonDocument(m).toJson());
         const QString name = QStringLiteral("org.example.hello-%1.zenplugin").arg(version);
-        const QString package = dir.filePath(QStringLiteral("dl/v%1/%2").arg(version, name));
+        const QString package = packagePath(version);
         QDir().mkpath(QFileInfo(package).absolutePath());
         if (QProcess::execute(QStringLiteral(ZEN_PYTHON),
                               {QStringLiteral(ZEN_ZENPLUGIN_TOOL), QStringLiteral("pack"), folder, QStringLiteral("-o"), package}) != 0) {
@@ -286,6 +326,37 @@ struct FakeGitHub {
         return true;
     }
 };
+
+/// Clicks `button` in the next message box, looking without blocking: the box may only open once
+/// a download has finished. `text` gets what the box says.
+void answerLater(const QString& button, QString* text = nullptr) {
+    // Only the pending timers own the function (no cycle through its own capture).
+    auto look = std::make_shared<std::function<void(int)>>();
+    *look = [button, text, weak = std::weak_ptr<std::function<void(int)>>(look)](int tries) {
+        QWidget* modal = QApplication::activeModalWidget();
+        if (!modal || qobject_cast<SettingsDialog*>(modal)) {
+            if (tries > 0) {
+                QTimer::singleShot(20, [again = weak.lock(), tries] { (*again)(tries - 1); });
+            }
+            return;
+        }
+        if (text) {
+            QStringList all;
+            for (auto* l : modal->findChildren<QLabel*>()) {
+                all << l->text();
+            }
+            *text = all.join(u'\n');
+        }
+        for (auto* b : modal->findChildren<QPushButton*>()) {
+            if (b->text() == button) {
+                b->click();
+                return;
+            }
+        }
+        qobject_cast<QDialog*>(modal)->reject();
+    };
+    QTimer::singleShot(0, [look] { (*look)(500); });
+}
 
 /// Version in the manifest.json of a plugin folder.
 QString inspectVersion(const QString& folder) {
@@ -3097,36 +3168,6 @@ private slots:
         FakeGitHub github;
         QVERIFY(github.publish(QStringLiteral("1.0.0")));
         const QString folder = zen::plugins::PluginManager::userDirectory() + QStringLiteral("/org.example.hello");
-        // Clicks `button` in the next message box, looking without blocking: the box may only open
-        // once a download has finished.
-        auto answer = [](const QString& button, QString* text = nullptr) {
-            // Only the pending timers own the function (no cycle through its own capture).
-            auto look = std::make_shared<std::function<void(int)>>();
-            *look = [button, text, weak = std::weak_ptr<std::function<void(int)>>(look)](int tries) {
-                QWidget* modal = QApplication::activeModalWidget();
-                if (!modal || qobject_cast<SettingsDialog*>(modal)) {
-                    if (tries > 0) {
-                        QTimer::singleShot(20, [again = weak.lock(), tries] { (*again)(tries - 1); });
-                    }
-                    return;
-                }
-                if (text) {
-                    QStringList all;
-                    for (auto* l : modal->findChildren<QLabel*>()) {
-                        all << l->text();
-                    }
-                    *text = all.join(u'\n');
-                }
-                for (auto* b : modal->findChildren<QPushButton*>()) {
-                    if (b->text() == button) {
-                        b->click();
-                        return;
-                    }
-                }
-                qobject_cast<QDialog*>(modal)->reject();
-            };
-            QTimer::singleShot(0, [look] { (*look)(500); });
-        };
         PluginSources sources;
         SettingsDialog::Hooks hooks;
         hooks.pluginSources = &sources;
@@ -3134,33 +3175,37 @@ private slots:
         {
             SettingsDialog dialog(AppSettings{}, hooks, nullptr);
             QVERIFY(dialog.findChild<QPushButton*>(QStringLiteral("installFromRepository")));
-            // The user is told where it comes from and can say no
+            // The user is told where it comes from, that nobody reviewed it, and can say no
             QString asked;
-            answer(QStringLiteral("Cancel"), &asked);
+            answerLater(QStringLiteral("Cancel"), &asked);
             std::optional<bool> result;
             dialog.installFromRepository(QStringLiteral("example/hello"), [&](bool ok) { result = ok; });
             QTRY_VERIFY(result.has_value());
             QVERIFY(!*result);
             QVERIFY(asked.contains(QStringLiteral("github.com/example/hello")));
             QVERIFY(asked.contains(QStringLiteral("Example Author")));
+            QVERIFY(asked.contains(QStringLiteral("Nobody has reviewed")));
             QVERIFY(!QFileInfo::exists(folder));
             // … or yes
             result.reset();
-            answer(QStringLiteral("Install"));
+            answerLater(QStringLiteral("Install"));
             dialog.installFromRepository(QStringLiteral("https://github.com/example/hello"), [&](bool ok) { result = ok; });
             QTRY_VERIFY(result.has_value());
             QVERIFY(*result);
-            QCOMPARE(zen::plugins::readSource(folder), QStringLiteral("example/hello"));
+            const zen::plugins::PluginSource source = zen::plugins::readSource(folder);
+            QCOMPARE(source.repository, QStringLiteral("example/hello"));
+            QVERIFY(source.catalog.isEmpty());
+            QCOMPARE(source.sha256.size(), 64);
             // No such repository; a checksum that does not match
             result.reset();
-            answer(QStringLiteral("OK"), &asked);
+            answerLater(QStringLiteral("OK"), &asked);
             dialog.installFromRepository(QStringLiteral("example/missing"), [&](bool ok) { result = ok; });
             QTRY_VERIFY(result.has_value());
             QVERIFY(!*result);
             QVERIFY(asked.contains(QStringLiteral("example/missing")));
             QVERIFY(github.publish(QStringLiteral("1.0.1"), true));
             result.reset();
-            answer(QStringLiteral("OK"), &asked);
+            answerLater(QStringLiteral("OK"), &asked);
             dialog.installFromRepository(QStringLiteral("example/hello"), [&](bool ok) { result = ok; });
             QTRY_VERIFY(result.has_value());
             QVERIFY(!*result);
@@ -3171,13 +3216,15 @@ private slots:
         QVERIFY(github.publish(QStringLiteral("1.1.0")));
         zen::plugins::PluginManager manager;
         manager.loadAll();
-        std::optional<std::map<QString, PluginRelease>> updates;
-        sources.checkUpdates(manager, [&](std::map<QString, PluginRelease> found) { updates = std::move(found); });
-        QTRY_VERIFY(updates.has_value());
-        QCOMPARE(updates->size(), size_t(1));
-        QCOMPARE(updates->at(QStringLiteral("org.example.hello")).version, QStringLiteral("1.1.0"));
+        std::optional<PluginCheck> check;
+        sources.checkUpdates(manager, [&](PluginCheck found) { check = std::move(found); });
+        QTRY_VERIFY(check.has_value());
+        QCOMPARE(check->updates.size(), size_t(1));
+        QCOMPARE(check->updates.at(QStringLiteral("org.example.hello")).version, QStringLiteral("1.1.0"));
+        QVERIFY(check->updates.at(QStringLiteral("org.example.hello")).fromRepository.has_value());
+        QVERIFY(check->newlyBlocked.empty());
         hooks.plugins = &manager;
-        hooks.pluginUpdates = *updates;
+        hooks.pluginUpdates = check->updates;
         {
             SettingsDialog dialog(AppSettings{}, hooks, nullptr);
             dialog.setPage(7);
@@ -3185,7 +3232,7 @@ private slots:
             QVERIFY(update);
             QCOMPARE(update->text(), QStringLiteral("Update to 1.1.0"));
             maybeSaveShot(dialog, QStringLiteral("dialog-settings-plugins-update"));
-            answer(QStringLiteral("Install"));
+            answerLater(QStringLiteral("Install"));
             update->click();
             QTRY_COMPARE(zen::plugins::PluginManager::isEnabled(QStringLiteral("org.example.hello")), true);
             QTRY_VERIFY(QFile(folder + QStringLiteral("/manifest.json")).open(QIODevice::ReadOnly) &&
@@ -3194,70 +3241,257 @@ private slots:
         }
         manager.shutdown();
         zen::plugins::PluginManager updated;
-        std::optional<std::map<QString, PluginRelease>> none;
-        sources.checkUpdates(updated, [&](std::map<QString, PluginRelease> found) { none = std::move(found); });
+        std::optional<PluginCheck> none;
+        sources.checkUpdates(updated, [&](PluginCheck found) { none = std::move(found); });
         QTRY_VERIFY(none.has_value());
-        QVERIFY(none->empty());
+        QVERIFY(none->updates.empty());
+    }
+
+    void installPluginFromCatalog() {
+        QTemporaryDir data;
+        const QByteArray oldData = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", data.path().toUtf8());
+        const auto restoreData = qScopeGuard([oldData] { qputenv("XDG_DATA_HOME", oldData); });
+        const auto clear = qScopeGuard([] {
+            PluginSources::setCatalogSources({});
+            zen::plugins::PluginManager::setBlockedPlugins({});
+        });
+        FakeGitHub github;
+        QVERIFY(github.publish(QStringLiteral("1.0.0")));
+        QVERIFY(github.publish(QStringLiteral("1.1.0"))); // released, but not in the catalog yet
+        github.setOfficial({FakeGitHub::catalogPlugin({github.catalogVersion(QStringLiteral("1.0.0"))})});
+        const QString folder = zen::plugins::PluginManager::userDirectory() + QStringLiteral("/org.example.hello");
+        PluginSources sources;
+        auto loadChoice = [&sources]() -> std::optional<CatalogChoice> {
+            std::optional<std::vector<Catalog>> catalogs;
+            sources.loadCatalogs([&](std::vector<Catalog> loaded) { catalogs = std::move(loaded); });
+            if (!QTest::qWaitFor([&] { return catalogs.has_value(); })) {
+                return std::nullopt;
+            }
+            if (!catalogs || catalogs->empty() || catalogs->front().plugins.empty()) {
+                return std::nullopt;
+            }
+            const Catalog& c = catalogs->front();
+            const CatalogVersion* version = c.plugins.front().newestUsable();
+            if (!version) {
+                return std::nullopt;
+            }
+            return CatalogChoice{c.url, c.name, c.official, c.plugins.front(), *version};
+        };
+        SettingsDialog::Hooks hooks;
+        hooks.pluginSources = &sources;
+        {
+            SettingsDialog dialog(AppSettings{}, hooks, nullptr);
+            const std::optional<CatalogChoice> choice = loadChoice();
+            QVERIFY(choice);
+            QVERIFY(choice->official);
+            QCOMPARE(choice->version.version, QStringLiteral("1.0.0")); // pinned, not the newest release
+            QString asked;
+            answerLater(QStringLiteral("Install"), &asked);
+            std::optional<bool> result;
+            dialog.installFromCatalog(*choice, [&](bool ok) { result = ok; });
+            QTRY_VERIFY(result.has_value());
+            QVERIFY(*result);
+            QVERIFY(asked.contains(QStringLiteral("from the official catalog")));
+            QVERIFY(asked.contains(QStringLiteral("reviewed this version and its source code")));
+            const zen::plugins::PluginSource source = zen::plugins::readSource(folder);
+            QCOMPARE(source.catalog, PluginSources::officialCatalog().toString());
+            QCOMPARE(source.sha256, QString::fromLatin1(choice->version.sha256));
+            QVERIFY(!source.closedSource);
+
+            // A package that does not match the catalog's checksum is not installed
+            CatalogChoice tampered = *choice;
+            tampered.version.sha256 = QByteArray(64, 'a');
+            result.reset();
+            answerLater(QStringLiteral("OK"), &asked);
+            dialog.installFromCatalog(tampered, [&](bool ok) { result = ok; });
+            QTRY_VERIFY(result.has_value());
+            QVERIFY(!*result);
+            QVERIFY(asked.contains(QStringLiteral("checksum")));
+            // Nor one that is another version than the catalog says
+            CatalogChoice other = *choice;
+            other.version.version = QStringLiteral("9.9.9");
+            result.reset();
+            answerLater(QStringLiteral("OK"), &asked);
+            dialog.installFromCatalog(other, [&](bool ok) { result = ok; });
+            QTRY_VERIFY(result.has_value());
+            QVERIFY(!*result);
+            QVERIFY(asked.contains(QStringLiteral("the catalog lists")));
+        }
+
+        // Updates come from the catalog only: the newer release is not offered until it is listed
+        {
+            zen::plugins::PluginManager manager;
+            manager.loadAll();
+            const auto stop = qScopeGuard([&manager] { manager.shutdown(); });
+            QCOMPARE(manager.plugins().front().catalog, PluginSources::officialCatalog().toString());
+            std::optional<PluginCheck> check;
+            sources.checkUpdates(manager, [&](PluginCheck found) { check = std::move(found); });
+            QTRY_VERIFY(check.has_value());
+            QVERIFY(check->updates.empty());
+            github.setOfficial({FakeGitHub::catalogPlugin({github.catalogVersion(QStringLiteral("1.0.0")),
+                                                           github.catalogVersion(QStringLiteral("1.1.0"))})});
+            check.reset();
+            sources.checkUpdates(manager, [&](PluginCheck found) { check = std::move(found); });
+            QTRY_VERIFY(check.has_value());
+            QCOMPARE(check->updates.size(), size_t(1));
+            const PluginUpdate& update = check->updates.at(QStringLiteral("org.example.hello"));
+            QCOMPARE(update.version, QStringLiteral("1.1.0"));
+            QVERIFY(update.fromCatalog.has_value());
+            QVERIFY(!update.fromRepository.has_value());
+        }
+
+        // Another catalog cannot withdraw a plugin from the official one …
+        github.setCatalog(QStringLiteral("example/other"), QStringLiteral("Other"), {},
+                          {QJsonObject{{QStringLiteral("id"), QStringLiteral("org.example.hello")}}});
+        PluginSources::setCatalogSources({QStringLiteral("example/other")});
+        {
+            zen::plugins::PluginManager manager;
+            manager.loadAll();
+            const auto stop = qScopeGuard([&manager] { manager.shutdown(); });
+            std::optional<PluginCheck> check;
+            sources.checkUpdates(manager, [&](PluginCheck found) { check = std::move(found); });
+            QTRY_VERIFY(check.has_value());
+            QVERIFY(check->newlyBlocked.empty());
+        }
+        // … the official catalog can: the plugin is named once, then no longer loaded
+        github.setOfficial({FakeGitHub::catalogPlugin({github.catalogVersion(QStringLiteral("1.0.0"))})},
+                           {QJsonObject{{QStringLiteral("id"), QStringLiteral("org.example.hello")},
+                                        {QStringLiteral("version"), QStringLiteral("1.0.0")},
+                                        {QStringLiteral("reason"), QStringLiteral("Test withdrawal.")}}});
+        {
+            zen::plugins::PluginManager manager;
+            manager.loadAll();
+            const auto stop = qScopeGuard([&manager] { manager.shutdown(); });
+            QCOMPARE(manager.activeCount(), 1);
+            std::optional<PluginCheck> check;
+            sources.checkUpdates(manager, [&](PluginCheck found) { check = std::move(found); });
+            QTRY_VERIFY(check.has_value());
+            QCOMPARE(check->newlyBlocked.size(), size_t(1));
+            QCOMPARE(check->newlyBlocked.front().first, QStringLiteral("org.example.hello"));
+            QVERIFY(check->newlyBlocked.front().second.contains(QStringLiteral("Test withdrawal.")));
+        }
+        {
+            zen::plugins::PluginManager manager;
+            manager.loadAll();
+            const auto stop = qScopeGuard([&manager] { manager.shutdown(); });
+            QCOMPARE(manager.activeCount(), 0);
+            QCOMPARE(manager.plugins().front().status, zen::plugins::PluginRecord::Status::Blocked);
+            QVERIFY(manager.plugins().front().error.contains(QStringLiteral("Test withdrawal.")));
+            hooks.plugins = &manager;
+            SettingsDialog dialog(AppSettings{}, hooks, nullptr);
+            dialog.setPage(7);
+            auto* enabled = dialog.findChild<QCheckBox*>(QStringLiteral("pluginEnabled"));
+            QVERIFY(enabled);
+            QVERIFY(!enabled->isEnabled());
+            QVERIFY(!enabled->isChecked());
+            QCOMPARE(dialog.findChild<QLabel*>(QStringLiteral("pluginStatus"))->text(), QStringLiteral("Blocked"));
+            maybeSaveShot(dialog, QStringLiteral("dialog-settings-plugins-blocked"));
+            // The withdrawn version stays blocked while the catalog cannot be read
+            std::optional<PluginCheck> check;
+            QFile::remove(github.dir.filePath(QStringLiteral("pages/dotnomi/zenolith-plugin-catalog/catalog.json")));
+            sources.checkUpdates(manager, [&](PluginCheck found) { check = std::move(found); });
+            QTRY_VERIFY(check.has_value());
+            QVERIFY(zen::plugins::PluginManager::blockReason(manager.plugins().front()).has_value());
+            hooks.plugins = nullptr;
+        }
+
+        // A plugin whose source code is not public says so before it is installed
+        github.setOfficial({FakeGitHub::catalogPlugin({github.catalogVersion(QStringLiteral("1.1.0"))}, true)});
+        {
+            SettingsDialog dialog(AppSettings{}, hooks, nullptr);
+            const std::optional<CatalogChoice> choice = loadChoice();
+            QVERIFY(choice);
+            QVERIFY(choice->plugin.closedSource);
+            QString asked;
+            answerLater(QStringLiteral("Install"), &asked);
+            std::optional<bool> result;
+            dialog.installFromCatalog(*choice, [&](bool ok) { result = ok; });
+            QTRY_VERIFY(result.has_value());
+            QVERIFY(*result);
+            QVERIFY(asked.contains(QStringLiteral("source code is not public")));
+            QVERIFY(asked.contains(QStringLiteral("replaces the installed version")));
+            QVERIFY(zen::plugins::readSource(folder).closedSource);
+        }
     }
 
     void pluginCatalogs() {
         FakeGitHub github;
-        const QJsonObject catalog{
-            {QStringLiteral("format"), 1},
-            {QStringLiteral("name"), QStringLiteral("Test Catalog")},
-            {QStringLiteral("plugins"),
-             QJsonArray{QJsonObject{{QStringLiteral("repository"), QStringLiteral("example/hello")},
-                                    {QStringLiteral("id"), QStringLiteral("org.example.hello")},
-                                    {QStringLiteral("name"), QStringLiteral("Hello")},
-                                    {QStringLiteral("description"), QStringLiteral("Says hello.")},
-                                    {QStringLiteral("author"), QStringLiteral("Example Author")},
-                                    {QStringLiteral("license"), QStringLiteral("MIT")}},
-                        QJsonObject{{QStringLiteral("repository"), QStringLiteral("not a repository")},
-                                    {QStringLiteral("name"), QStringLiteral("Broken")}}}}};
-        FakeGitHub::write(github.dir.filePath(QStringLiteral("raw/example/catalog/HEAD/catalog.json")),
-                          QJsonDocument(catalog).toJson());
+        QVERIFY(github.publish(QStringLiteral("1.0.0")));
+        QJsonObject unusable = FakeGitHub::catalogPlugin({github.catalogVersion(QStringLiteral("1.0.0"), QStringLiteral("sparc"))});
+        unusable.insert(QStringLiteral("id"), QStringLiteral("org.example.elsewhere"));
+        unusable.insert(QStringLiteral("name"), QStringLiteral("Elsewhere"));
+        github.setCatalog(QStringLiteral("example/catalog"), QStringLiteral("Test Catalog"),
+                          {FakeGitHub::catalogPlugin({github.catalogVersion(QStringLiteral("1.0.0"))}), unusable,
+                           QJsonObject{{QStringLiteral("id"), QStringLiteral("no versions")}, {QStringLiteral("name"), QStringLiteral("Broken")}}});
         const QString missing = QUrl::fromLocalFile(github.dir.filePath(QStringLiteral("missing.json"))).toString();
         PluginSources::setCatalogSources({});
-        const auto clear = qScopeGuard([] { PluginSources::setCatalogSources({}); });
+        const auto clear = qScopeGuard([] {
+            PluginSources::setCatalogSources({});
+            PluginSources::setOfficialCatalogEnabled(true);
+        });
         PluginSources sources;
         PluginRepositoryDialog dialog(sources, nullptr);
         dialog.show();
         auto* state = dialog.findChild<QLabel*>(QStringLiteral("catalogState"));
-        QCOMPARE(state->text(), QStringLiteral("No catalogs are added yet."));
+        QTRY_COMPARE(state->text(), QStringLiteral("The catalogs list no plugins yet.")); // the official one, empty
+        auto* catalogs = dialog.findChild<QListWidget*>(QStringLiteral("catalogList"));
+        QCOMPARE(catalogs->count(), 1);
+        QCOMPARE(catalogs->item(0)->checkState(), Qt::Checked);
+        auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("removeCatalog"));
+        catalogs->setCurrentRow(0);
+        QVERIFY(!remove->isEnabled()); // turned off, not removed
+        catalogs->item(0)->setCheckState(Qt::Unchecked);
+        QVERIFY(!PluginSources::officialCatalogEnabled());
+        QCOMPARE(state->text(), QStringLiteral("No catalog is turned on."));
+        catalogs->item(0)->setCheckState(Qt::Checked);
+        QVERIFY(PluginSources::officialCatalogEnabled());
+
         auto* field = dialog.findChild<QLineEdit*>(QStringLiteral("catalogField"));
         auto* add = dialog.findChild<QPushButton*>(QStringLiteral("addCatalog"));
         field->setText(QStringLiteral("nonsense"));
         add->click();
         QVERIFY(state->text().contains(QStringLiteral("not a catalog")));
+        field->setText(QStringLiteral("dotnomi/zenolith-plugin-catalog")); // the official one is not added twice
+        add->click();
         field->setText(QStringLiteral("example/catalog"));
         add->click();
         field->setText(missing);
         add->click();
         QCOMPARE(PluginSources::catalogSources(), (QStringList{QStringLiteral("example/catalog"), missing}));
+        QCOMPARE(catalogs->count(), 3);
         auto* list = dialog.findChild<QListWidget*>(QStringLiteral("catalogPlugins"));
-        QTRY_COMPARE(list->count(), 1);
-        QVERIFY(list->item(0)->text().startsWith(QStringLiteral("Hello\nexample/hello · Example Author · MIT · Test Catalog")));
+        QTRY_COMPARE(list->count(), 2);
+        QVERIFY(list->item(0)->text().startsWith(QStringLiteral("Hello 1.0.0\nExample Author · MIT · open source · Test Catalog")));
+        QVERIFY(list->item(1)->text().contains(QStringLiteral("No version of it runs on this computer")));
+        QVERIFY(!(list->item(1)->flags() & Qt::ItemIsEnabled));
         QVERIFY(state->text().contains(missing)); // the catalog that cannot be read is named
         maybeSaveShot(dialog, QStringLiteral("dialog-plugin-repository"));
         // Removing the broken catalog
-        auto* catalogs = dialog.findChild<QListWidget*>(QStringLiteral("catalogList"));
-        catalogs->setCurrentRow(1);
-        dialog.findChild<QPushButton*>(QStringLiteral("removeCatalog"))->click();
+        catalogs->setCurrentRow(2);
+        QVERIFY(remove->isEnabled());
+        remove->click();
         QCOMPARE(PluginSources::catalogSources(), QStringList{QStringLiteral("example/catalog")});
         QTRY_COMPARE(state->text(), QStringLiteral("Plugins in the catalogs: 1"));
-        // Typing a repository, or picking one
+        // Typing a repository, or picking a plugin
         auto* repo = dialog.findChild<QLineEdit*>(QStringLiteral("repositoryField"));
         auto* install = dialog.findChild<QPushButton*>(QStringLiteral("installRepository"));
         repo->setText(QStringLiteral("no repository"));
         QVERIFY(!install->isEnabled());
         auto* selected = dialog.findChild<QPushButton*>(QStringLiteral("installSelected"));
-        QTRY_COMPARE(list->count(), 1);
+        QTRY_COMPARE(list->count(), 2);
+        QVERIFY(!selected->isEnabled());
+        list->setCurrentRow(1);
         QVERIFY(!selected->isEnabled());
         list->setCurrentRow(0);
         QVERIFY(selected->isEnabled());
         selected->click();
         QCOMPARE(dialog.result(), int(QDialog::Accepted));
-        QCOMPARE(dialog.repository(), QStringLiteral("example/hello"));
+        QVERIFY(dialog.repository().isEmpty());
+        QVERIFY(dialog.catalogChoice().has_value());
+        QCOMPARE(dialog.catalogChoice()->plugin.id, QStringLiteral("org.example.hello"));
+        QCOMPARE(dialog.catalogChoice()->version.version, QStringLiteral("1.0.0"));
+        QVERIFY(!dialog.catalogChoice()->official);
     }
 
     void pluginsPage() {

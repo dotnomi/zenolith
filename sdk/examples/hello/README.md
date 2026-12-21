@@ -6,8 +6,8 @@ counts the layers of the image, with a German translation and an icon.
 
 ## Layout of a plugin repository
 
-Zenolith's **Install from Repository…** expects this layout, and catalogs list repositories like
-this one:
+Zenolith's **Install from Repository…** expects this layout, and the official plugin catalog
+lists the releases of repositories like this one:
 
 | Path | What it is |
 |---|---|
@@ -24,10 +24,15 @@ this one:
 1. Set `version` in `manifest.json`, for example `1.1.0`.
 2. Push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
 
-The workflow builds the plugin for x86_64 and aarch64 and attaches
-`<id>-<version>.zenplugin` and `<id>-<version>.zenplugin.sha256` to the release. Users install it
-with **Settings → Plugins → Install from Repository…** and the name of the repository
-(`owner/name`); Zenolith offers newer releases with its update check.
+The workflow builds the plugin for x86_64 and aarch64, attaches
+`<id>-<version>.zenplugin` and `<id>-<version>.zenplugin.sha256` to the release and attests where
+the package was built.
+
+To be listed in the [official catalog](https://github.com/dotnomi/zenolith-plugin-catalog), open a
+pull request there once. After that, its bot proposes every new release, and the maintainers
+approve it before users are offered the update. Without a catalog, users can still type in the
+repository (`owner/name`) under **Settings → Plugins → Install from Repository…**; nobody reviews
+it then.
 
 ## Building locally
 
